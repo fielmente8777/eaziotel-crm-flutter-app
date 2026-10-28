@@ -80,6 +80,18 @@ class CallsController extends GetxController {
   String get hotelId => _hotelId;
 
   // ============================================================
+  // SORT (latest call on top)
+  // ============================================================
+
+  DateTime _callTime(CallModel c) =>
+      DateTime.tryParse('${c.startTime ?? ''}') ??
+      DateTime.fromMillisecondsSinceEpoch(0);
+
+  void _sortCallsLatestFirst() {
+    calls.sort((a, b) => _callTime(b).compareTo(_callTime(a)));
+  }
+
+  // ============================================================
   // LOAD FIRST PAGE (also used by pull to refresh)
   // ============================================================
 
@@ -111,6 +123,7 @@ class CallsController extends GetxController {
       _page = 1;
 
       calls.assignAll(result.calls);
+      _sortCallsLatestFirst();
       total.value = result.pagination.total;
       hasNextPage.value = result.pagination.hasNextPage;
     } catch (e) {
@@ -148,6 +161,7 @@ class CallsController extends GetxController {
       _page++;
 
       calls.addAll(result.calls);
+      _sortCallsLatestFirst();
       total.value = result.pagination.total;
       hasNextPage.value = result.pagination.hasNextPage;
     } catch (e) {
@@ -256,6 +270,7 @@ class CallsController extends GetxController {
       );
     }
   }
+
   Future<void> stopRecording() async {
     loadingRecordingId.value = '';
 
