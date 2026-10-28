@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 class WhatsappTemplateScreen extends StatefulWidget {
-  WhatsappTemplateScreen({
+  const WhatsappTemplateScreen({
     super.key,
     this.onTemplateSelected,
     this.onSend,

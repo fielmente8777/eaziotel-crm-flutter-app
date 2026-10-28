@@ -5,7 +5,6 @@ import 'package:eazotel/features/whatsapp/models/whatsappMessegesLeads.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/whatsappbotumwidget/whatsappLocationPicker.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/whatsappbotumwidget/whatsappTemplate.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/whatsappbotumwidget/whatsappTemplateParams.dart';
-import 'package:eazotel/features/whatsapp/services/whatsappMessegSand.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/whatsapp_ui.dart';
 import 'package:flutter/material.dart';

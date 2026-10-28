@@ -11,12 +11,6 @@ import 'package:eazotel/features/dashboard_screen/screens/dashboardScreen/screen
 import 'package:eazotel/features/dashboard_screen/screens/dashboardScreen/screens/dashboardwidget/dashboard_hero.dart';
 import 'package:eazotel/features/dashboard_screen/screens/dashboardScreen/screens/drawerScreen/drawerScreen.dart';
 import 'package:eazotel/features/dashboard_screen/screens/dashboardScreen/widgets/client_accounts_list.dart';
-import 'package:eazotel/features/googleAnalytis/controller/analytisController.dart';
-import 'package:eazotel/features/googleAnalytis/screen/analytics_line_chart.dart';
-import 'package:eazotel/features/googleAnalytis/screen/widgets/analytics_layout.dart';
-import 'package:eazotel/features/googleAnalytis/screen/widgets/metric_tabs.dart';
-import 'package:eazotel/features/googleAnalytis/screen/widgets/traffic_channels_card.dart';
-import 'package:eazotel/utils/res/t_responsive_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 

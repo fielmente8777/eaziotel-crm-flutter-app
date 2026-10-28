@@ -2,7 +2,6 @@ import 'package:eazotel/features/whatsapp/controller/WhatsappConversationMesseg.
 import 'package:eazotel/features/whatsapp/controller/whatsappController.dart';
 import 'package:eazotel/features/whatsapp/controller/whatsappTemplateController.dart';
 import 'package:eazotel/features/whatsapp/controller/whatsapp_handling_controller.dart';
-import 'package:eazotel/features/whatsapp/models/WhatsappMessagesResponseModel.dart';
 import 'package:eazotel/features/whatsapp/models/whatsappMessegesLeads.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/whatsappHeadeerWidget/whatsappConversationHeader.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/whatsappbotumwidget/whatsappMessageInput.dart';

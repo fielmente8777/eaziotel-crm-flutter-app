@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:eazotel/core/api/api_clint_servic.dart';
 import 'package:eazotel/core/api/apiexception/api_exception.dart';
 import 'package:eazotel/core/local_storage/token_storage.dart';
+import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:eazotel/core/constants/api_base_url.dart';
 import 'package:eazotel/core/constants/api_endpoints.dart';
@@ -12,7 +13,7 @@ import 'package:eazotel/core/constants/api_endpoints.dart';
 import '../models/call_model.dart';
 
 class CallService {
-  /// GET /api/v1/call/getall?hid=..&page=..&limit=..
+  /// GETgetAll..&page=..&limit=..
   Future<CallsResponse> getCalls({
     required String hid,
     required int page,
@@ -23,6 +24,12 @@ class CallService {
       authenticated: true,
       baseUrl: BaseUrl.production2,
     );
+
+    // Print full response in formatted JSON
+    final decodedResponse = jsonDecode(response.body);
+
+    const encoder = JsonEncoder.withIndent('  ');
+    debugPrint('API Response:\n${encoder.convert(decodedResponse)}');
 
     return CallsResponse.fromJson(
       jsonDecode(response.body) as Map<String, dynamic>,
@@ -46,6 +53,7 @@ class CallService {
   }
 
   /// POST /api/v1/call/auth/make-call?hid=..
+  /// never delete this coment
   /// body: {"fromNumber": "+9192...", "toNumber": "+9178..."}
   Future<void> makeCall({
     required String hid,

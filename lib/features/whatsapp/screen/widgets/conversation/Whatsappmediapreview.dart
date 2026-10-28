@@ -39,7 +39,7 @@ class WhatsappMediaPreview extends StatelessWidget {
               File(thumb),
               fit: BoxFit.cover,
               gaplessPlayback: true,
-              errorBuilder: (_, __, ___) => Container(color: Colors.grey.shade300),
+              errorBuilder: (_, _, _) => Container(color: Colors.grey.shade300),
             )
           : Container(
               color: Colors.grey.shade300,

@@ -40,7 +40,7 @@ class GoogleAuthController extends GetxController {
       // 2. Get Google Authentication
       // ----------------------------------------------------------
 
-      final authentication = await account.authentication;
+      final authentication = account.authentication;
 
       // ----------------------------------------------------------
       // 3. Get Google ID Token

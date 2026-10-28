@@ -234,7 +234,7 @@ mixin WhatsappSocketMixin
           'status': _cleanString(data['status']) ?? old.status,
           if (data['unread_count'] != null)
             'unread_count': data['unread_count'],
-          if (lastMessage != null) 'last_message': lastMessage,
+          'last_message': ?lastMessage,
           'updatedAt': _cleanString(data['updatedAt']) ?? now,
         }, toTop: true);
         return;

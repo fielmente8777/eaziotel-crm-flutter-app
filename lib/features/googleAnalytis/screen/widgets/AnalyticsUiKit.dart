@@ -200,7 +200,7 @@ class AnalyticsShell extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (trailing != null) trailing!,
+                    ?trailing,
                   ],
                 ),
                 SizedBox(height: layout.isPhone ? 14 : 18),
@@ -233,7 +233,7 @@ class AnimatedPercentText extends StatelessWidget {
       tween: Tween(begin: 0, end: percent),
       duration: duration,
       curve: Curves.easeOutCubic,
-      builder: (_, v, __) => Text('${v.toStringAsFixed(1)}%', style: style),
+      builder: (_, v, _) => Text('${v.toStringAsFixed(1)}%', style: style),
     );
   }
 }
@@ -262,7 +262,7 @@ class GlowBar extends StatelessWidget {
       tween: Tween(begin: 0, end: ratio.clamp(0.0, 1.0)),
       duration: Duration(milliseconds: 700 + index * 90),
       curve: Curves.easeOutCubic,
-      builder: (_, v, __) => AnimatedContainer(
+      builder: (_, v, _) => AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         height: active ? height + 2 : height,
         decoration: BoxDecoration(

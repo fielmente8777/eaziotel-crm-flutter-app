@@ -208,7 +208,7 @@ class _DashboardStatCardState extends State<DashboardStatCard> {
           tween: Tween(begin: 0, end: p),
           duration: const Duration(milliseconds: 800),
           curve: Curves.easeOutCubic,
-          builder: (_, v, __) => ClipRRect(
+          builder: (_, v, _) => ClipRRect(
             borderRadius: BorderRadius.circular(4),
             child: LinearProgressIndicator(
               value: v,
@@ -298,7 +298,7 @@ class _CountUpText extends StatelessWidget {
       tween: Tween(begin: 0, end: target),
       duration: const Duration(milliseconds: 800),
       curve: Curves.easeOutCubic,
-      builder: (_, v, __) => Text(
+      builder: (_, v, _) => Text(
         '${m.group(1)}${v.toStringAsFixed(decimals)}${m.group(3)}',
         maxLines: 1,
         style: style,

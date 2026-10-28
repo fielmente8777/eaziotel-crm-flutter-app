@@ -60,7 +60,11 @@ Each feature folder follows the same idea: **screen → controller → service �
    ```
    flutter pub get
    ```
-3. Get the local config files `lib/core/config/app_env.dart` and `lib/core/config/app_secrets.dart` from the project owner and put them in that folder. They are in `.gitignore`, so they never go to GitHub. The app does not build without them.
+3. Get the local config files from the project owner: `.env` (project root), `lib/env.dart` and `lib/core/config/app_env.dart`. They are in `.gitignore`, so they never go to GitHub. Then generate the keys file:
+   ```
+   dart run build_runner build --delete-conflicting-outputs
+   ```
+   The app does not build without these files.
 4. Run the app:
    ```
    flutter run
@@ -75,7 +79,7 @@ flutter run -d windows --dart-define=DEVICE_PREVIEW=true
 
 - **Server URLs:** [lib/core/constants/api_base_url.dart](lib/core/constants/api_base_url.dart)
 - **Endpoints:** [lib/core/constants/api_endpoints.dart](lib/core/constants/api_endpoints.dart)
-- **Keys:** `lib/core/config/app_secrets.dart` (local only, see Getting started). Payment secrets live only on the server, never in this app.
+- **Keys:** `.env`, read through `envied` (local only, see Getting started). After changing `.env`, run the `build_runner` command again. Payment secrets live only on the server, never in this app.
 
 ## Release build (Android)
 
@@ -99,7 +103,7 @@ Release builds are signed with the upload keystore. The keystore and its passwor
 
 These are listed in `.gitignore` and must stay out of the repo (it is public):
 
-- `lib/core/config/app_secrets.dart` (app keys)
+- `lib/env.dart`, `lib/env.g.dart` and `lib/core/config/app_env.dart` (app keys)
 - Keystore files (`*.jks`, `*.keystore`) and `key.properties`
 - SHA-1 / SHA-256 notes and signing reports
 - `.env` files, certificates and private keys (`*.pem`, `*.p12`, `*.p8`)

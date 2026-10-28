@@ -11,6 +11,9 @@
 // ============================================================
 
 import 'package:eazotel/features/Calls%20Management/screen/calls_management_screen.dart';
+import 'package:eazotel/features/contacts/screen/contacts_screen.dart';
+import 'package:eazotel/features/booking_engine/screen/booking_engine_screen.dart';
+import 'package:eazotel/features/cms/screen/cms_screen.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/bottom_nav_controller.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/headerLocationController.dart';
@@ -148,12 +151,30 @@ class DashboardDrawer extends StatelessWidget {
                           title: 'Calls Management',
                           onTap: () => go(() => const CallsManagementScreen()),
                         ),
-                        // _Item(
-                        //   icon: Icons.share_rounded,
-                        //   color: const Color(0xFF6366F1),
-                        //   title: 'Social Media',
-                        //   onTap: () => go(() => const SocialMediaScreen()),
-                        // ),
+                        _Item(
+                          icon: Icons.contacts_rounded,
+                          color: const Color(0xFF14B8A6),
+                          title: 'Contacts',
+                          onTap: () => go(() => const ContactsScreen()),
+                        ),
+                        _Item(
+                          icon: Icons.hotel_rounded,
+                          color: const Color(0xFF8B5CF6),
+                          title: 'Booking Engine',
+                          onTap: () => go(() => const BookingEngineScreen()),
+                        ),
+                        _Item(
+                          icon: Icons.language_rounded,
+                          color: const Color(0xFF0EA5E9),
+                          title: 'Website Content',
+                          onTap: () => go(() => const CmsScreen()),
+                        ),
+                        _Item(
+                          icon: Icons.share_rounded,
+                          color: const Color(0xFF6366F1),
+                          title: 'Social Media',
+                          onTap: () => go(() => const SocialMediaScreen()),
+                        ),
                       ],
                     ),
                   ),

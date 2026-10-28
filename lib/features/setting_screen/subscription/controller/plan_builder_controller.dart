@@ -15,10 +15,11 @@
 
 import 'dart:io';
 
+import 'package:eazotel/env.dart';
+import 'package:eazotel/features/dashboard_screen/controllers/bottom_nav_controller.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/setting_screen/whatsapp/models/whatsapp_action_response.dart';
 import 'package:eazotel/core/api/apiexception/api_exception.dart';
-import 'package:eazotel/core/config/app_env.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -34,8 +35,8 @@ class PlanBuilderController extends GetxController {
   static const int gstPercent = 18;
   static const String salesWhatsappUrl = 'https://wa.me/+919501868775';
 
-  /// Razorpay key: the one from the web Billing page (app_env.dart)
-  static const String razorpayKey = AppEnv.razorpayBillingKeyId;
+  /// Razorpay Key ID from .env (through app_env.dart)
+  static String get razorpayKey => Env.razorpayKeyId;
 
   final SubscriptionController subscriptionController =
       Get.isRegistered<SubscriptionController>()
@@ -62,6 +63,11 @@ class PlanBuilderController extends GetxController {
   /// The current plan (not charged again). A new plan was chosen -> null
   final activePlanId = RxnString();
 
+  /// true = the user picked a different plan (same as web: the old add-ons
+  /// no longer count as purchased, so they show "Add" and can be bought
+  /// again with the new plan)
+  final planChanged = false.obs;
+
   final selectedAppIds = <String>{}.obs;
   final teamCount = 0.obs;
   final cycle = BillingCycle.month.obs;
@@ -75,7 +81,6 @@ class PlanBuilderController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    cycle.value = _defaultCycle();
     load();
   }
 
@@ -94,13 +99,26 @@ class PlanBuilderController extends GetxController {
     loadError.value = false;
 
     try {
-      final result = await BillingService.getPlans();
+      // Plans and the user's subscription load together. The selection below
+      // needs the subscription, so wait for it (otherwise no plan gets
+      // selected and every add-on stays locked).
+      final results = await Future.wait([
+        BillingService.getPlans(),
+        _waitForSubscription(),
+      ]);
+      final result =
+          results.first as ({List<BillingPlan> plans, List<BillingApp> apps});
       plans.assignAll(result.plans);
       apps.assignAll(result.apps);
+      cycle.value = _defaultCycle();
+      planChanged.value = false;
 
-      // The current plan + purchased apps are pre-selected
+      // The current plan + purchased apps are pre-selected (same as web).
+      // The current plan may be missing from the list (e.g. ENTERPRISE at
+      // price 0); it still counts as selected, so add-ons can be added to it.
       final current = subscription?.plan.id ?? '';
-      selectedPlan.value = plans.firstWhereOrNull((p) => p.id == current);
+      selectedPlan.value =
+          plans.firstWhereOrNull((p) => p.id == current) ?? _currentPlan();
       // Renew: the plan is charged (the current plan is not counted)
       activePlanId.value = current.isEmpty || isRenewal ? null : current;
       selectedAppIds
@@ -116,6 +134,33 @@ class PlanBuilderController extends GetxController {
     } finally {
       isLoading.value = false;
     }
+  }
+
+  /// Waits until SubscriptionController has its data (loads it if needed).
+  Future<void> _waitForSubscription() async {
+    final c = subscriptionController;
+    if (c.isLoading.value) {
+      await c.isLoading.stream
+          .firstWhere((loading) => !loading)
+          .timeout(const Duration(seconds: 30), onTimeout: () => false);
+    } else if (c.data.value == null) {
+      await c.load();
+    }
+  }
+
+  /// The user's current plan built from the subscription (null if none)
+  BillingPlan? _currentPlan() {
+    final p = subscription?.plan;
+    if (p == null || p.id.isEmpty) return null;
+    return BillingPlan(
+      id: p.id,
+      name: p.name,
+      price: p.price,
+      support: p.support,
+      teamMembers: p.teamMembers,
+      aiCreditsMonthly: p.aiCreditsMonthly,
+      maxLeadsPerMonth: p.maxLeadsPerMonth,
+    );
   }
 
   // ============================================================
@@ -141,7 +186,10 @@ class PlanBuilderController extends GetxController {
     return BillingCycle.sixMonth;
   }
 
+  /// Bought with the current plan. After a different plan is picked, nothing
+  /// counts as purchased (same as web).
   bool isPurchasedApp(String appId) =>
+      !planChanged.value &&
       (subscription?.apps ?? const <SubscriptionAppModel>[]).any(
         (a) => a.appId == appId,
       );
@@ -180,8 +228,10 @@ class PlanBuilderController extends GetxController {
       )
       .toList();
 
-  List<SubscriptionAppModel> get purchasedApps =>
-      subscription?.apps ?? const <SubscriptionAppModel>[];
+  /// "Already active" apps (empty after a different plan is picked)
+  List<SubscriptionAppModel> get purchasedApps => planChanged.value
+      ? const <SubscriptionAppModel>[]
+      : subscription?.apps ?? const <SubscriptionAppModel>[];
 
   num get teamCost => teamCount.value * teamSeatPrice;
 
@@ -213,13 +263,18 @@ class PlanBuilderController extends GetxController {
   void selectPlan(BillingPlan plan) {
     if (plan.isEnterprise || isPurchasedPlan(plan.id)) return;
 
-    // Same as web: new plan -> choose apps again, the full plan price is charged
+    // Read before planChanged turns on (after that nothing counts as purchased)
+    final previouslyBought = _purchasedIds.toList();
+
+    // Same as web: new plan -> the old add-ons are no longer "Purchased",
+    // all apps show "Add", and the full plan price is charged
     selectedAppIds.clear();
     activePlanId.value = null;
+    planChanged.value = true;
     selectedPlan.value = plan;
 
-    // Renew: previously bought add-ons are back in the list (the user can remove them)
-    if (isRenewal) selectedAppIds.addAll(_purchasedIds);
+    // Renew: previously bought add-ons are pre-selected (the user can remove them)
+    if (isRenewal) selectedAppIds.addAll(previouslyBought);
   }
 
   void toggleApp(BillingApp app) {
@@ -287,7 +342,6 @@ class PlanBuilderController extends GetxController {
         ..on(Razorpay.EVENT_PAYMENT_SUCCESS, _onSuccess)
         ..on(Razorpay.EVENT_PAYMENT_ERROR, _onError)
         ..on(Razorpay.EVENT_EXTERNAL_WALLET, _onWallet);
-
       _razorpay!.open({
         'key': key,
         'amount': order.amountInPaise,
@@ -321,16 +375,14 @@ class PlanBuilderController extends GetxController {
         appIds: pending.appIds,
       );
 
-      _toast('Payment successful', 'Your plan has been updated.');
-
-      // Show the new plan / apps
+      // Refresh the subscription and the dashboard (an expired-plan gate opens)
       await subscriptionController.load();
-
-      // If it was the plan-expired screen, the dashboard checks again (so it opens)
       if (Get.isRegistered<DashboardController>()) {
-        Get.find<DashboardController>().getUser();
+        await Get.find<DashboardController>().getUser();
       }
-      await load();
+
+      _goToDashboard();
+      _toast('Payment successful', 'Your plan has been updated.');
     } catch (e) {
       debugPrint('PLAN BUILDER: verify error: $e');
       _toast(
@@ -369,6 +421,15 @@ class PlanBuilderController extends GetxController {
   // ============================================================
   // HELPERS
   // ============================================================
+
+  /// After a successful payment: close the plan screens and open the
+  /// Home tab of the dashboard (the first route of the app).
+  void _goToDashboard() {
+    if (Get.isRegistered<BottomNavController>()) {
+      Get.find<BottomNavController>().changeTab(0);
+    }
+    Get.until((route) => route.isFirst);
+  }
 
   String _errorText(Object e, String fallback) {
     if (e is ApiException) return WhatsappActionResponse.errorOf(e, fallback);

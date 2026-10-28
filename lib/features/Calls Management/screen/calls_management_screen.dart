@@ -226,7 +226,7 @@ class _CallsShimmerList extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       itemCount: 5,
-      itemBuilder: (_, __) => const _CallShimmerCard(),
+      itemBuilder: (_, _) => const _CallShimmerCard(),
     );
   }
 }

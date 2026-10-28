@@ -361,7 +361,7 @@ class _Card extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (trailing != null) trailing!,
+                    ?trailing,
                   ],
                 ),
                 SizedBox(height: phone ? 16 : 22),
@@ -660,7 +660,7 @@ class _SourceDistributionCardState extends State<_SourceDistributionCard> {
                             tween: Tween(begin: 0, end: s.count.toDouble()),
                             duration: Duration(milliseconds: 700 + i * 100),
                             curve: Curves.easeOutCubic,
-                            builder: (_, v, __) => Text(
+                            builder: (_, v, _) => Text(
                               '${v.round()}',
                               style: TextStyle(
                                 color: c.text,
@@ -689,7 +689,7 @@ class _SourceDistributionCardState extends State<_SourceDistributionCard> {
                         tween: Tween(begin: 0, end: ratio),
                         duration: Duration(milliseconds: 750 + i * 110),
                         curve: Curves.easeOutCubic,
-                        builder: (_, v, __) => AnimatedContainer(
+                        builder: (_, v, _) => AnimatedContainer(
                           duration: const Duration(milliseconds: 200),
                           height: isActive ? 10 : 8,
                           decoration: BoxDecoration(
@@ -1043,7 +1043,7 @@ class _StagesBreakdownCardState extends State<_StagesBreakdownCard> {
                               tween: Tween(begin: 0, end: total.toDouble()),
                               duration: const Duration(milliseconds: 900),
                               curve: Curves.easeOutCubic,
-                              builder: (_, v, __) => Text(
+                              builder: (_, v, _) => Text(
                                 '${v.round()}',
                                 style: TextStyle(
                                   color: c.text,
@@ -1143,7 +1143,7 @@ class _StagesBreakdownCardState extends State<_StagesBreakdownCard> {
                     tween: Tween(begin: 0, end: ratio),
                     duration: Duration(milliseconds: 700 + i * 60),
                     curve: Curves.easeOutCubic,
-                    builder: (_, v, __) => FractionallySizedBox(
+                    builder: (_, v, _) => FractionallySizedBox(
                       alignment: Alignment.centerLeft,
                       widthFactor: v,
                       child: Container(

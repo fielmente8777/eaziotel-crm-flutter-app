@@ -1,8 +1,6 @@
 import 'package:eazotel/features/auth/controllers/login_controller.dart';
 import 'package:eazotel/features/auth/screens/forgot_password_screen.dart';
 import 'package:eazotel/features/dashboard_screen/screens/dashbord_botum_nav.dart';
-import 'package:eazotel/main.dart';
-import 'package:eazotel/welcome.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';

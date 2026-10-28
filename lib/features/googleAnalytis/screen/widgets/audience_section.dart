@@ -232,7 +232,7 @@ class _UsersByDeviceCardState extends State<_UsersByDeviceCard>
                               tween: Tween(begin: 0, end: total.toDouble()),
                               duration: const Duration(milliseconds: 800),
                               curve: Curves.easeOutCubic,
-                              builder: (_, v, __) => Text(
+                              builder: (_, v, _) => Text(
                                 _fmt.format(v.round()),
                                 style: TextStyle(
                                   color: c.text,

@@ -9,7 +9,6 @@
 //   callAnalytics, isCallAnalyticsLoading, callRangeDays, changeCallRange()
 
 import 'dart:math' as math;
-import 'dart:ui' show FontFeature;
 
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/dashboard_screen/models/callAnalytisResponceModel.dart';
@@ -381,6 +380,7 @@ class _CardShell extends StatelessWidget {
     required this.title,
     required this.child,
     this.subtitle,
+    // ignore: unused_element_parameter
     this.trailing,
   });
 
@@ -424,7 +424,7 @@ class _CardShell extends StatelessWidget {
                   ],
                 ),
               ),
-              if (trailing != null) trailing!,
+              ?trailing,
             ],
           ),
           SizedBox(height: phone ? 14 : 18),
@@ -730,7 +730,7 @@ class _KpiCardState extends State<_KpiCard> {
         tween: Tween(begin: 0, end: (d.rate! / 100).clamp(0.0, 1.0)),
         duration: const Duration(milliseconds: 800),
         curve: Curves.easeOutCubic,
-        builder: (_, v, __) => ClipRRect(
+        builder: (_, v, _) => ClipRRect(
           borderRadius: BorderRadius.circular(4),
           child: LinearProgressIndicator(
             value: v,
@@ -1056,7 +1056,7 @@ class _TrendChartState extends State<_TrendChart> {
                     dashArray: [4, 4],
                   ),
                   FlDotData(
-                    getDotPainter: (spot, _, b, __) => FlDotCirclePainter(
+                    getDotPainter: (spot, _, b, _) => FlDotCirclePainter(
                       radius: 5,
                       color: b.color ?? Colors.blue,
                       strokeWidth: 2.5,
@@ -1371,7 +1371,7 @@ class _DonutBreakdownState extends State<_DonutBreakdown> {
                     tween: Tween(begin: 0, end: ratio),
                     duration: Duration(milliseconds: 600 + i * 60),
                     curve: Curves.easeOutCubic,
-                    builder: (_, v, __) => FractionallySizedBox(
+                    builder: (_, v, _) => FractionallySizedBox(
                       alignment: Alignment.centerLeft,
                       widthFactor: v,
                       child: Container(
@@ -1602,7 +1602,7 @@ class _TopCallersState extends State<_TopCallers> {
             ),
             duration: Duration(milliseconds: 600 + i * 70),
             curve: Curves.easeOutCubic,
-            builder: (_, v, __) => ClipRRect(
+            builder: (_, v, _) => ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
                 value: v,

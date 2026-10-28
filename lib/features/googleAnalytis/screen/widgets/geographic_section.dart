@@ -551,7 +551,7 @@ class _TopCitiesCardState extends State<_TopCitiesCard>
                     ),
                     duration: Duration(milliseconds: 700 + i * 100),
                     curve: Curves.easeOutCubic,
-                    builder: (_, v, __) => FractionallySizedBox(
+                    builder: (_, v, _) => FractionallySizedBox(
                       alignment: Alignment.centerLeft,
                       widthFactor: v == 0 ? 0.001 : v,
                       child: AnimatedContainer(

@@ -266,7 +266,7 @@ class _LeadTileState extends State<_LeadTile> {
       tween: Tween(begin: 0, end: d.value.toDouble()),
       duration: const Duration(milliseconds: 700),
       curve: Curves.easeOutCubic,
-      builder: (_, v, __) => Text(
+      builder: (_, v, _) => Text(
         fmt.format(v.round()),
         style: TextStyle(
           color: d.value == 0 ? c.subText : c.text,

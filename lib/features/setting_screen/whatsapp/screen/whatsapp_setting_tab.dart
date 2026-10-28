@@ -35,7 +35,6 @@ import 'widgets/whatsapp_auto_message_card.dart';
 import 'widgets/whatsapp_business_profile_card.dart';
 import 'widgets/whatsapp_setting_menu.dart';
 import 'widgets/whatsapp_templates_card.dart';
-import 'widgets/whatsapp_widget_card.dart';
 
 /// Settings > WhatsApp tab
 class WhatsappSettingTab extends StatelessWidget {

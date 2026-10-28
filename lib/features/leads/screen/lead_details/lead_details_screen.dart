@@ -1,4 +1,3 @@
-import 'package:eazotel/common/widgets/spacing.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/leads/controller/lead_details_filter_controller.dart';
 import 'package:eazotel/features/leads/controller/lead_notes_api_controller.dart';
@@ -14,7 +13,7 @@ import 'package:get/get.dart';
 class LeadsDetails extends StatelessWidget {
   final LeadModel leads;
 
-  LeadsDetails({super.key, required this.leads});
+  const LeadsDetails({super.key, required this.leads});
 
   @override
   Widget build(BuildContext context) {

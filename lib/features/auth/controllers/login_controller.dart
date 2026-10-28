@@ -124,7 +124,7 @@ class LoginController extends GetxController {
 
       debugPrint('👤 GOOGLE USER: ${account.email}');
 
-      final authentication = await account.authentication;
+      final authentication = account.authentication;
 
       final idToken = authentication.idToken;
 

@@ -107,7 +107,7 @@ Widget _animatedPercent(
     tween: Tween(begin: 0, end: pct),
     duration: duration,
     curve: Curves.easeOutCubic,
-    builder: (_, v, __) => Text('${v.toStringAsFixed(1)}%', style: style),
+    builder: (_, v, _) => Text('${v.toStringAsFixed(1)}%', style: style),
   );
 }
 
@@ -332,7 +332,7 @@ class _Shell extends StatelessWidget {
                         ),
                       ),
                     ),
-                    if (trailing != null) trailing!,
+                    ?trailing,
                   ],
                 ),
                 SizedBox(height: layout.isPhone ? 14 : 18),
@@ -679,7 +679,7 @@ class _DeviceCategoryCardState extends State<DeviceCategoryCard> {
                     tween: Tween(begin: 0, end: pct / 100),
                     duration: const Duration(milliseconds: 800),
                     curve: Curves.easeOutCubic,
-                    builder: (_, v, __) => FractionallySizedBox(
+                    builder: (_, v, _) => FractionallySizedBox(
                       alignment: Alignment.centerLeft,
                       widthFactor: v,
                       child: Container(
@@ -1090,7 +1090,7 @@ class _RankedBarsCardState extends State<RankedBarsCard> {
                   tween: Tween(begin: 0, end: (share / 100).clamp(0.0, 1.0)),
                   duration: Duration(milliseconds: 700 + i * 90),
                   curve: Curves.easeOutCubic,
-                  builder: (_, v, __) => AnimatedContainer(
+                  builder: (_, v, _) => AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     height: isActive ? 10 : 8,
                     decoration: BoxDecoration(

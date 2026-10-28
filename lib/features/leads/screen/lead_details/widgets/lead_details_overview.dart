@@ -1,9 +1,7 @@
 import 'package:eazotel/common/widgets/spacing.dart';
 import 'package:eazotel/features/leads/models/leads_responce_modle.dart';
 import 'package:eazotel/features/leads/screen/lead_details/widgets/lead_details_timeline.dart';
-import 'package:eazotel/features/leads/screen/lead_details/widgets/lead_detail_dropdown_filter.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 
 class LeadsDetailsOverviewContent extends StatelessWidget {
   final BuildContext context;

@@ -445,3 +445,119 @@ class OnboardingApiEndpoint {
   static const String placesUrl =
       'https://countriesnow.space/api/v0.1/countries';
 }
+
+// ============================================================
+// CONTACTS (BaseUrl.production, Bearer token) - like the web Contacts page
+// ============================================================
+
+class ContactsApiEndpoint {
+  ContactsApiEndpoint._();
+
+  /// GET -> { Data: [contact] }.  POST { name, email, phone, added_from }
+  static const String contacts = '/contact';
+
+  /// PUT { name, email, phone, added_from } / DELETE
+  static String contact(String id) => '/contact/${Uri.encodeComponent(id)}';
+}
+
+// ============================================================
+// BOOKING ENGINE (BaseUrl.production). These APIs take the login token in
+// the URL or the body, not in the Authorization header.
+// ============================================================
+
+class BookingEngineApiEndpoint {
+  BookingEngineApiEndpoint._();
+
+  // ---------- Rooms ----------
+  /// GET -> { Status, data: [room] }
+  static String rooms(String token, String hid) => '/room/$token/$hid';
+
+  /// POST { hId, roomType, roomName, ... } -> { message, status }
+  static String createRoom(String token) => '/room/create/$token';
+
+  /// POST { token, hId } -> { message, status }
+  static String deleteRoom(String roomType) => '/room/delete/$roomType';
+
+  /// POST { token, image: base64 } -> { Image: url }
+  static const String uploadImage = '/upload/file/image';
+
+  // ---------- Inventory / prices (one week) ----------
+  static String inventory(String token, String hid) =>
+      '/inventory/getinventory/all/$token/$hid';
+
+  /// POST { date, operation: next | prev }
+  static String inventoryNextPrev(String token, String hid) =>
+      '/inventory/getinventory/all/nextprev/$token/$hid';
+
+  static String prices(String token, String hid) =>
+      '/price/getprice/all/$token/$hid';
+
+  /// POST { date, operation, hId }
+  static String pricesNextPrev(String token) =>
+      '/price/getprice/all/nextprev/$token';
+
+  /// POST { token, hId, bulkinventory: { roomTypeId: { date: value } } }
+  static const String saveInventory = '/inventory/update/bulk/inventory';
+
+  /// POST { token, hId, bulkprice: { roomTypeId: { date: value } } }
+  static const String savePrices = '/price/update/bulkprice';
+
+  // ---------- Price (meal) packages ----------
+  static String mealPackages(String token, String hid) =>
+      '/mpackage/packages/$token/$hid';
+  static const String createMealPackage = '/mpackage/packages/create';
+  static const String deleteMealPackage = '/mpackage/packages/delete';
+
+  // ---------- Ads packages ----------
+  static String adPackages(String token, String hid) =>
+      '/rpackage/ad/packages/$token/$hid';
+  static const String createAdPackage = '/rpackage/ad/packages/create';
+  static const String deleteAdPackage = '/rpackage/ad/packages/delete';
+
+  // ---------- Customization ----------
+  static String engineDetails(String token, String hid) =>
+      '/booking/getengine/$token/$hid';
+
+  /// POST { Token, hId, BackgroundColor, BoardColor, ButtonColor }
+  static const String saveEngineColors = '/cms/edit/engine/colors';
+}
+
+// ============================================================
+// CMS (website content)  - base: BaseUrl.production
+// Every save is a POST with { token, hid, ...fields } in the body.
+// ============================================================
+
+class CmsApiEndpoint {
+  CmsApiEndpoint._();
+
+  /// GET -> { Status, Hotels: { hid: {...} }, Newsletter } (or null)
+  static String websiteData(String token) => '/cms/get/navbar?id=$token';
+
+  /// { operation: append | remove, question, answer, index }
+  static const String faq = '/cms/operation/Faq';
+
+  /// { operation: append, Heading, Text, Image, Date, Time, Location, BookingUrl }
+  /// | { operation: pop, index }
+  static const String events = '/cms/operation/Events';
+
+  /// { offer: [...] } replaces the whole list
+  static const String offers = '/cms/edit/offers';
+
+  /// { Privacy, Cancellation, TermsServices } all three together
+  static const String policies = '/cms/edit/termsandconditions';
+
+  /// { operation: append, Heading, Slug, Text, Image }
+  static const String addBlog = '/cms/add/blog';
+
+  /// { operation: append | remove, category, imageurl }
+  static const String galleryImage = '/cms/edit/Gallery/Images';
+
+  static const String socialLinks = '/cms/edit/sociallinks';
+  static const String footer = '/cms/edit/footer';
+
+  /// Wants "Token" with a capital T
+  static const String trackingCodes = '/cms/post/reviewsection';
+
+  /// { token, image: base64 } -> { Image: url, Status }
+  static const String uploadImage = '/upload/file/image';
+}
