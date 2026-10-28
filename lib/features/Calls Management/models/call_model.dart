@@ -1,4 +1,4 @@
-// GET /api/v1/call/getall?hid=..&page=..&limit=..
+// GET /api/v1/call/getall?hid=..&page=..&limit=.....
 
 class CallsResponse {
   final List<CallModel> calls;
@@ -107,6 +107,94 @@ enum CallField {
   }
 }
 
+/// One note on a call (same shape as the web dashboard):
+/// {"activitySource": "phone_call", "message": "..", "createdAt": "..",
+///  "updatedAt": "..", "audio": {"url": "..", "duration": 12, ...}}
+class CallNote {
+  /// phone_call / message / note / email / whatsapp
+  final String activitySource;
+  final String message;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  /// Voice note recorded on the web (played from its link)
+  final String? audioUrl;
+  final int audioDuration;
+
+  /// The note as the API sent it, so fields this app doesn't use
+  /// (audio key, mimeType, _id) are sent back unchanged
+  final Map<String, dynamic> raw;
+
+  const CallNote({
+    required this.activitySource,
+    required this.message,
+    this.createdAt,
+    this.updatedAt,
+    this.audioUrl,
+    this.audioDuration = 0,
+    this.raw = const {},
+  });
+
+  static const Map<String, String> sources = {
+    'phone_call': 'Phone Call',
+    'message': 'Message',
+    'note': 'Note',
+    'email': 'Email',
+    'whatsapp': 'Whatsapp',
+  };
+
+  String get sourceLabel => sources[activitySource] ?? activitySource;
+
+  bool get hasAudio => audioUrl != null && audioUrl!.isNotEmpty;
+
+  factory CallNote.fromJson(Map<String, dynamic> json) {
+    final audio = json['audio'];
+    final duration = audio is Map ? audio['duration'] : null;
+
+    return CallNote(
+      activitySource: json['activitySource']?.toString() ?? 'note',
+      message: json['message']?.toString() ?? '',
+      createdAt: CallModel._parseTime(json['createdAt']),
+      updatedAt: CallModel._parseTime(json['updatedAt']),
+      audioUrl: audio is Map ? audio['url']?.toString() : null,
+      audioDuration: duration is num ? duration.round() : 0,
+      raw: json,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    ...raw,
+    'activitySource': activitySource,
+    'message': message,
+    if (createdAt != null) 'createdAt': createdAt!.toUtc().toIso8601String(),
+    if (updatedAt != null) 'updatedAt': updatedAt!.toUtc().toIso8601String(),
+  };
+
+  /// A copy with new text (keeps the voice note and created time)
+  CallNote edited({required String activitySource, required String message}) {
+    return CallNote(
+      activitySource: activitySource,
+      message: message,
+      createdAt: createdAt,
+      updatedAt: DateTime.now(),
+      audioUrl: audioUrl,
+      audioDuration: audioDuration,
+      raw: raw,
+    );
+  }
+}
+
+/// Colour of a call's status badge
+enum CallTone { success, warning, error }
+
+/// What happened on the call, from the hotel's point of view
+class CallOutcome {
+  final String label;
+  final CallTone tone;
+
+  const CallOutcome(this.label, this.tone);
+}
+
 class CallModel {
   final String id;
   final String sid;
@@ -134,6 +222,23 @@ class CallModel {
 
   final DateTime? followUpDate;
 
+  /// Each call rings two phones in turn (outgoing: staff, then guest).
+  /// Result of each side: completed / no-answer / busy / failed / canceled.
+  /// '' = that side was never dialled, null = not saved for this call.
+  final String? fromLegStatus;
+  final String? toLegStatus;
+
+  /// Hotel team number an incoming call was forwarded to
+  final String? dialWhomNumber;
+
+  final DateTime? endTime;
+  final int ringDurationSeconds;
+  final String? answeredBy;
+  final String? disconnectedBy;
+  final String? callType;
+
+  final List<CallNote> notes;
+
   const CallModel({
     required this.id,
     required this.sid,
@@ -151,6 +256,15 @@ class CallModel {
     this.priority,
     this.segregation,
     this.followUpDate,
+    this.fromLegStatus,
+    this.toLegStatus,
+    this.dialWhomNumber,
+    this.endTime,
+    this.ringDurationSeconds = 0,
+    this.answeredBy,
+    this.disconnectedBy,
+    this.callType,
+    this.notes = const [],
   });
 
   factory CallModel.fromJson(Map<String, dynamic> json) {
@@ -159,6 +273,16 @@ class CallModel {
     String? optional(String key) {
       final value = str(key);
       return value.isEmpty ? null : value;
+    }
+
+    // Keeps '' (never dialled) apart from null (not saved)
+    String? leg(String key) => json[key]?.toString().trim().toLowerCase();
+
+    int seconds(String key) {
+      final value = json[key];
+      return value is num
+          ? value.toInt()
+          : int.tryParse(value?.toString() ?? '') ?? 0;
     }
 
     // Segregation can come as {"label": .., "value": ..} or a plain string
@@ -172,8 +296,6 @@ class CallModel {
       return value.isEmpty ? null : value;
     }
 
-    final duration = json['duration'];
-
     return CallModel(
       id: str('_id'),
       sid: str('sid'),
@@ -183,9 +305,7 @@ class CallModel {
       direction: str('direction'),
       status: str('status'),
       startTime: _parseTime(json['startTime'] ?? json['dateCreated']),
-      durationSeconds: duration is num
-          ? duration.toInt()
-          : int.tryParse(duration?.toString() ?? '') ?? 0,
+      durationSeconds: seconds('duration'),
       recordingUrl: optional('recordingUrl'),
       callerName: optional('callerName'),
       stage: optional('stage'),
@@ -193,7 +313,25 @@ class CallModel {
       priority: optional('priority'),
       segregation: segregation(),
       followUpDate: _parseTime(json['followUpDate']),
+      fromLegStatus: leg('fromLegStatus'),
+      toLegStatus: leg('toLegStatus'),
+      dialWhomNumber: optional('dialWhomNumber'),
+      endTime: _parseTime(json['endTime']),
+      ringDurationSeconds: seconds('ringDuration'),
+      answeredBy: optional('answeredBy'),
+      disconnectedBy: optional('disconnectedBy'),
+      callType: optional('callType'),
+      notes: parseNotes(json['notes']),
     );
+  }
+
+  static List<CallNote> parseNotes(dynamic value) {
+    if (value is! List) return const [];
+
+    return value
+        .whereType<Map>()
+        .map((e) => CallNote.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
   }
 
   // ============================================================
@@ -218,6 +356,16 @@ class CallModel {
     CallField field,
     String? value, {
     DateTime? followUpDate,
+  }) => _copy(field: field, value: value, followUpDate: followUpDate);
+
+  /// A new copy with these notes
+  CallModel withNotes(List<CallNote> notes) => _copy(notes: notes);
+
+  CallModel _copy({
+    CallField? field,
+    String? value,
+    DateTime? followUpDate,
+    List<CallNote>? notes,
   }) {
     return CallModel(
       id: id,
@@ -236,6 +384,15 @@ class CallModel {
       priority: field == CallField.priority ? value : priority,
       segregation: field == CallField.segregation ? value : segregation,
       followUpDate: followUpDate ?? this.followUpDate,
+      fromLegStatus: fromLegStatus,
+      toLegStatus: toLegStatus,
+      dialWhomNumber: dialWhomNumber,
+      endTime: endTime,
+      ringDurationSeconds: ringDurationSeconds,
+      answeredBy: answeredBy,
+      disconnectedBy: disconnectedBy,
+      callType: callType,
+      notes: notes ?? this.notes,
     );
   }
 
@@ -260,30 +417,160 @@ class CallModel {
   /// The guest's number: "from" for incoming, "to" for outgoing
   String get customerNumber => isIncoming ? from : to;
 
-  bool get isSuccessful => status.toLowerCase() == 'completed';
+  /// Step-by-step results are saved (older calls don't have them)
+  bool get hasLegs => fromLegStatus != null || toLegStatus != null;
 
-  bool get isFailed => status.toLowerCase() == 'failed';
+  /// What happened on the call (same rules as the web dashboard).
+  /// Outgoing calls ring our staff first, then the guest; the single
+  /// status can't say which side failed, the legs can.
+  CallOutcome get outcome {
+    final s = status.toLowerCase();
+    final answered = durationSeconds > 0;
 
+    if (!isIncoming && hasLegs) {
+      final staff = fromLegStatus;
+      final guest = toLegStatus;
+
+      if (guest == 'completed' && answered) {
+        return const CallOutcome('Call was successful', CallTone.success);
+      }
+      if (staff != 'completed') {
+        return staff == 'busy'
+            ? const CallOutcome("Your staff's line was busy", CallTone.warning)
+            : const CallOutcome("Your staff didn't answer", CallTone.error);
+      }
+      if (guest == 'busy') {
+        return const CallOutcome('Guest was busy', CallTone.warning);
+      }
+      if (guest == 'failed') {
+        return const CallOutcome("Couldn't reach the guest", CallTone.error);
+      }
+      if (guest == 'canceled') {
+        return const CallOutcome(
+          'Staff hung up before the guest answered',
+          CallTone.error,
+        );
+      }
+      if (guest == null || guest.isEmpty) {
+        return const CallOutcome(
+          'Staff hung up before the guest was dialled',
+          CallTone.error,
+        );
+      }
+      return const CallOutcome("Guest didn't answer", CallTone.error);
+    }
+
+    if (isIncoming) {
+      if (s == 'completed' && answered) {
+        return const CallOutcome('Call was successful', CallTone.success);
+      }
+      switch (s) {
+        case 'canceled':
+          return const CallOutcome(
+            'Guest hung up while it was ringing',
+            CallTone.error,
+          );
+        case 'no-answer':
+        case 'incomplete':
+          return const CallOutcome(
+            'No one at the hotel answered',
+            CallTone.error,
+          );
+        case 'busy':
+          return const CallOutcome('Hotel line was busy', CallTone.warning);
+        case 'failed':
+          return const CallOutcome(
+            "Couldn't connect to the hotel team",
+            CallTone.error,
+          );
+        case 'client-hangup':
+        case 'call-attempt':
+          return const CallOutcome(
+            'Guest hung up before reaching the team',
+            CallTone.error,
+          );
+      }
+    }
+
+    return CallOutcome(statusLabel, _statusTone);
+  }
+
+  /// The provider's status in plain words (used when the legs aren't saved)
   String get statusLabel {
-    switch (status.toLowerCase()) {
+    final s = status.toLowerCase();
+
+    if (s == 'completed') return 'Call was successful';
+
+    if (!isIncoming) {
+      if (s == 'no-answer') return 'Client unanswered';
+      if (s == 'busy') return 'Client busy';
+      if (s.isEmpty) return 'Client hung up before connecting to any user';
+    } else {
+      if (['no-answer', 'incomplete', '', 'failed'].contains(s)) {
+        return 'No user answered';
+      }
+      if (s == 'busy') return 'User busy';
+      if (s == 'call-attempt') {
+        return 'Client hung up before connecting to any user';
+      }
+      if (s == 'client-hangup' || s == 'canceled') {
+        return 'Client hung up during the call';
+      }
+    }
+
+    return status.isEmpty ? 'Unknown' : status;
+  }
+
+  CallTone get _statusTone {
+    final s = status.toLowerCase();
+
+    if (s == 'completed') return CallTone.success;
+    if (s == 'busy' || s == 'call-attempt') return CallTone.warning;
+    return CallTone.error;
+  }
+
+  /// One side's result in plain words
+  static String legLabel(String? leg) {
+    switch (leg) {
+      case null:
+        return '-';
       case 'completed':
-        return 'Call was successful';
+        return 'Answered';
       case 'no-answer':
-        return 'Client Unanswered';
+        return 'No answer';
       case 'busy':
-        return 'Client Busy';
+        return 'Busy';
       case 'failed':
-        return 'Failed';
+        return 'Could not connect';
+      case 'canceled':
+        return 'Stopped ringing before anyone answered';
+      case '':
+        return 'Not dialled';
       default:
-        return status.isEmpty ? 'Unknown' : status;
+        return leg;
     }
   }
 
-  /// "0m 35s" ("-" if 0 seconds)
-  String get durationLabel {
-    if (durationSeconds <= 0) return '-';
+  static CallTone legTone(String? leg) {
+    if (leg == 'completed') return CallTone.success;
+    if (leg == 'busy') return CallTone.warning;
+    return CallTone.error;
+  }
 
-    return '${durationSeconds ~/ 60}m ${durationSeconds % 60}s';
+  /// Provider's own wording ("no-answer · trunk"), to match its dashboard
+  String get providerStatus =>
+      [status, callType ?? ''].where((e) => e.isNotEmpty).join(' · ');
+
+  /// "0m 35s" ("-" if 0 seconds)
+  String get durationLabel => formatSeconds(durationSeconds);
+
+  /// Ringing + talk time
+  String get ringDurationLabel => formatSeconds(ringDurationSeconds);
+
+  static String formatSeconds(int seconds) {
+    if (seconds <= 0) return '-';
+
+    return '${seconds ~/ 60}m ${seconds % 60}s';
   }
 
   bool get hasRecording => recordingUrl != null && recordingUrl!.isNotEmpty;

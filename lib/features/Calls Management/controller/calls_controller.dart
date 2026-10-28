@@ -227,6 +227,52 @@ class CallsController extends GetxController {
   }
 
   // ============================================================
+  // NOTES (add / edit / delete all send the whole list)
+  // ============================================================
+
+  /// Returns false if saving failed (the old notes are put back)
+  Future<bool> saveNotes(CallModel call, List<CallNote> notes) async {
+    final index = calls.indexWhere((c) => c.id == call.id);
+
+    if (index < 0 || call.sid.isEmpty) return false;
+
+    // Show in the UI right away; if it fails, restore the old notes
+    calls[index] = call.withNotes(notes);
+
+    try {
+      final saved = await _service.updateNotes(
+        sid: call.sid,
+        hid: _hotelId,
+        notes: notes,
+      );
+
+      final current = calls.indexWhere((c) => c.id == call.id);
+
+      if (saved != null && current >= 0) {
+        calls[current] = calls[current].withNotes(saved);
+      }
+
+      return true;
+    } catch (e) {
+      debugPrint('CALL NOTES ERROR: $e');
+
+      final current = calls.indexWhere((c) => c.id == call.id);
+
+      if (current >= 0) calls[current] = calls[current].withNotes(call.notes);
+
+      Get.snackbar(
+        'Error',
+        e is ApiException
+            ? e.message
+            : 'Notes save nahi hue, dobara try karein',
+        snackPosition: SnackPosition.BOTTOM,
+      );
+
+      return false;
+    }
+  }
+
+  // ============================================================
   // RECORDING PLAY / STOP
   // ============================================================
 

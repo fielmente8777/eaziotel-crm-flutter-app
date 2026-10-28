@@ -212,7 +212,6 @@ class _MakeCallDialogState extends State<_MakeCallDialog> {
             Obx(() {
               final users = _dashboard.userNameResponse.value?.data ?? [];
 
-              
               // final users = _testUsers; // TESTING
               return DropdownButtonFormField<UserModel>(
                 initialValue: users.contains(_from) ? _from : null,

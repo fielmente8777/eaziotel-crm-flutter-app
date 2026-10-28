@@ -6,6 +6,7 @@ import 'package:shimmer/shimmer.dart';
 
 import '../controller/calls_controller.dart';
 import '../models/call_model.dart';
+import 'call_details_screen.dart';
 import 'widgets/call_card.dart';
 import 'widgets/make_call_dialog.dart';
 
@@ -38,7 +39,6 @@ class CallsManagementScreen extends StatelessWidget {
       controller.openingWhatsappId.value = '';
     }
   }
-
 
   /// Value changed from the dropdown. For "Follow Up", also ask for the follow-up date.
   Future<void> _changeField(
@@ -152,11 +152,24 @@ class CallsManagementScreen extends StatelessWidget {
                     isRecordingLoading: loadingId == call.id,
                     isWhatsappLoading: whatsappId == call.id,
                     onWhatsapp: () => _openWhatsapp(context, controller, call),
-                    onCall: () =>
-                        showMakeCallDialog(context, number: call.customerNumber),
+                    onCall: () => showMakeCallDialog(
+                      context,
+                      number: call.customerNumber,
+                    ),
                     onToggleRecording: () => controller.toggleRecording(call),
                     onFieldChanged: (field, value) =>
                         _changeField(context, controller, call, field, value),
+                    onTap: () => Get.to(
+                      () => CallDetailsScreen(
+                        callId: call.id,
+                        onWhatsapp: (call) =>
+                            _openWhatsapp(context, controller, call),
+                        onCall: (call) => showMakeCallDialog(
+                          context,
+                          number: call.customerNumber,
+                        ),
+                      ),
+                    ),
                   );
                 },
               ),
@@ -167,9 +180,6 @@ class CallsManagementScreen extends StatelessWidget {
     );
   }
 }
-
-
-
 
 // ============================================================
 // EMPTY / ERROR

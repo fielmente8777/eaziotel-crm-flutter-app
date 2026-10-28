@@ -52,6 +52,38 @@ class CallService {
     );
   }
 
+  /// PUT /api/v1/call/update-call/{sid}?hid=..
+  /// body: {"sid": "..", "hid": "..", "notes": [{activitySource, message, createdAt}, ...]}
+  /// The whole list is sent every time (add / edit / delete).
+  /// Returns the saved notes from data.notes (null if not sent back).
+  Future<List<CallNote>?> updateNotes({
+    required String sid,
+    required String hid,
+    required List<CallNote> notes,
+  }) async {
+    final response = await ApiClient.put(
+      '${CallApiEndpoint.updateCall(sid)}?hid=$hid',
+      body: {
+        'sid': sid,
+        'hid': hid,
+        'notes': notes.map((note) => note.toJson()).toList(),
+      },
+      authenticated: true,
+      baseUrl: BaseUrl.production2,
+    );
+
+    try {
+      final json = jsonDecode(response.body);
+      final saved = json is Map && json['data'] is Map
+          ? json['data']['notes']
+          : null;
+
+      return saved is List ? CallModel.parseNotes(saved) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// POST /api/v1/call/auth/make-call?hid=..
   /// never delete this coment
   /// body: {"fromNumber": "+9192...", "toNumber": "+9178..."}

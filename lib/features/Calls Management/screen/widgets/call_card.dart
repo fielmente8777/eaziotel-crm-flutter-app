@@ -2,6 +2,7 @@ import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/call_model.dart';
+import 'call_status_widgets.dart';
 
 /// Card for one call (one row of the web table).
 class CallCard extends StatelessWidget {
@@ -15,6 +16,9 @@ class CallCard extends StatelessWidget {
   final VoidCallback onToggleRecording;
   final void Function(CallField field, String value) onFieldChanged;
 
+  /// Opens the call details page
+  final VoidCallback onTap;
+
   const CallCard({
     super.key,
     required this.index,
@@ -26,16 +30,11 @@ class CallCard extends StatelessWidget {
     required this.onCall,
     required this.onToggleRecording,
     required this.onFieldChanged,
+    required this.onTap,
   });
 
   static const Color _incoming = Color(0xFFEF4444);
   static const Color _outgoing = Color(0xFF16B981);
-
-  Color get _statusColor {
-    if (call.isSuccessful) return TAppColors.success;
-    if (call.isFailed) return TAppColors.error;
-    return TAppColors.warning;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,177 +51,198 @@ class CallCard extends StatelessWidget {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: cardColor,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: border),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ---------- #, direction, time ----------
-          Row(
-            children: [
-              Text(
-                (index + 1).toString().padLeft(2, '0'),
-                style: TextStyle(
-                  color: subText,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(width: 10),
-              _chip(
-                label: call.directionLabel,
-                color: directionColor,
-                icon: call.isIncoming ? Icons.call_received : Icons.call_made,
-              ),
-              const Spacer(),
-              Text(
-                call.timeAgo,
-                style: TextStyle(color: subText, fontSize: 12),
-              ),
-            ],
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: _content(cardColor, border, text, subText, directionColor),
           ),
-
-          const SizedBox(height: 12),
-
-          // ---------- From -> To ----------
-          Row(
-            children: [
-              Expanded(
-                child: _party(
-                  label: 'From',
-                  value: call.isIncoming && call.callerName != null
-                      ? call.callerName!
-                      : call.from,
-                  text: text,
-                  subText: subText,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Icon(Icons.arrow_forward, size: 18, color: subText),
-              ),
-              Expanded(
-                child: _party(
-                  label: 'To',
-                  value: !call.isIncoming && call.callerName != null
-                      ? call.callerName!
-                      : call.to,
-                  text: text,
-                  subText: subText,
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 12),
-
-          // ---------- Status, duration, hotel number ----------
-          Wrap(
-            spacing: 14,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _info(Icons.circle, call.statusLabel, _statusColor, iconSize: 8),
-              _info(Icons.timer_outlined, call.durationLabel, subText),
-              if (call.phoneNumber.isNotEmpty)
-                _info(Icons.dialpad, call.phoneNumber, subText),
-            ],
-          ),
-
-          const SizedBox(height: 12),
-
-          // ---------- Segregation / guest type / priority / stage ----------
-          Row(
-            children: [
-              Expanded(
-                child: _dropdown(
-                  CallField.segregation,
-                  cardColor,
-                  border,
-                  text,
-                  subText,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _dropdown(
-                  CallField.guestType,
-                  cardColor,
-                  border,
-                  text,
-                  subText,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _dropdown(
-                  CallField.priority,
-                  cardColor,
-                  border,
-                  text,
-                  subText,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _dropdown(
-                  CallField.stage,
-                  cardColor,
-                  border,
-                  text,
-                  subText,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          Divider(height: 1, color: border),
-
-          const SizedBox(height: 8),
-
-          // ---------- Actions ----------
-          Row(
-            children: [
-              _action(
-                icon: Icons.chat_outlined,
-                label: isWhatsappLoading ? 'Opening...' : 'WhatsApp',
-                color: TAppColors.whatsappLight,
-                onTap: onWhatsapp,
-              ),
-              _action(
-                icon: Icons.call_outlined,
-                label: 'Call',
-                color: TAppColors.primary,
-                onTap: onCall,
-              ),
-              if (call.hasRecording)
-                _action(
-                  icon: isRecordingLoading
-                      ? Icons.downloading_outlined
-                      : isPlaying
-                      ? Icons.stop_circle_outlined
-                      : Icons.play_circle_outline,
-                  label: isRecordingLoading
-                      ? 'Loading...'
-                      : isPlaying
-                      ? 'Stop'
-                      : 'Recording',
-                  color: TAppColors.info,
-                  onTap: onToggleRecording,
-                ),
-            ],
-          ),
-        ],
+        ),
       ),
+    );
+  }
+
+  Widget _content(
+    Color cardColor,
+    Color border,
+    Color text,
+    Color subText,
+    Color directionColor,
+  ) {
+    final outcome = call.outcome;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // ---------- #, direction, time ----------
+        Row(
+          children: [
+            Text(
+              (index + 1).toString().padLeft(2, '0'),
+              style: TextStyle(
+                color: subText,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(width: 10),
+            _chip(
+              label: call.directionLabel,
+              color: directionColor,
+              icon: call.isIncoming ? Icons.call_received : Icons.call_made,
+            ),
+            const Spacer(),
+            Text(call.timeAgo, style: TextStyle(color: subText, fontSize: 12)),
+          ],
+        ),
+
+        const SizedBox(height: 12),
+
+        // ---------- From -> To ----------
+        Row(
+          children: [
+            Expanded(
+              child: _party(
+                label: 'From',
+                value: call.isIncoming && call.callerName != null
+                    ? call.callerName!
+                    : call.from,
+                text: text,
+                subText: subText,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Icon(Icons.arrow_forward, size: 18, color: subText),
+            ),
+            Expanded(
+              child: _party(
+                label: 'To',
+                value: !call.isIncoming && call.callerName != null
+                    ? call.callerName!
+                    : call.to,
+                text: text,
+                subText: subText,
+              ),
+            ),
+          ],
+        ),
+
+        const SizedBox(height: 12),
+
+        // ---------- Status, duration, hotel number ----------
+        CallBadge(outcome.label, callToneColor(outcome.tone)),
+
+        const SizedBox(height: 8),
+
+        Wrap(
+          spacing: 14,
+          runSpacing: 6,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            _info(Icons.timer_outlined, call.durationLabel, subText),
+            if (call.phoneNumber.isNotEmpty)
+              _info(Icons.dialpad, call.phoneNumber, subText),
+          ],
+        ),
+
+        const SizedBox(height: 12),
+
+        // ---------- Segregation / guest type / priority / stage ----------
+        Row(
+          children: [
+            Expanded(
+              child: _dropdown(
+                CallField.segregation,
+                cardColor,
+                border,
+                text,
+                subText,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _dropdown(
+                CallField.guestType,
+                cardColor,
+                border,
+                text,
+                subText,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: _dropdown(
+                CallField.priority,
+                cardColor,
+                border,
+                text,
+                subText,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _dropdown(
+                CallField.stage,
+                cardColor,
+                border,
+                text,
+                subText,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        Divider(height: 1, color: border),
+
+        const SizedBox(height: 8),
+
+        // ---------- Actions ----------
+        Row(
+          children: [
+            _action(
+              icon: Icons.chat_outlined,
+              label: isWhatsappLoading ? 'Opening...' : 'WhatsApp',
+              color: TAppColors.whatsappLight,
+              onTap: onWhatsapp,
+            ),
+            _action(
+              icon: Icons.call_outlined,
+              label: 'Call',
+              color: TAppColors.primary,
+              onTap: onCall,
+            ),
+            if (call.hasRecording)
+              _action(
+                icon: isRecordingLoading
+                    ? Icons.downloading_outlined
+                    : isPlaying
+                    ? Icons.stop_circle_outlined
+                    : Icons.play_circle_outline,
+                label: isRecordingLoading
+                    ? 'Loading...'
+                    : isPlaying
+                    ? 'Stop'
+                    : 'Recording',
+                color: TAppColors.info,
+                onTap: onToggleRecording,
+              ),
+          ],
+        ),
+      ],
     );
   }
 
