@@ -84,8 +84,7 @@ class ForgotPasswordController extends GetxController {
       try {
         final body = jsonDecode(e.responseBody ?? '');
         if (body is Map) {
-          final m =
-              body['responseMessage'] ?? body['message'] ?? body['error'];
+          final m = body['responseMessage'] ?? body['message'] ?? body['error'];
           if (m != null && '$m'.isNotEmpty) return '$m';
         }
       } catch (_) {}
@@ -100,7 +99,9 @@ class ForgotPasswordController extends GetxController {
       message,
       snackPosition: SnackPosition.BOTTOM,
       margin: const EdgeInsets.all(16),
-      backgroundColor: error ? const Color(0xFFDC2626) : const Color(0xFF16A34A),
+      backgroundColor: error
+          ? const Color(0xFFDC2626)
+          : const Color(0xFF16A34A),
       colorText: Colors.white,
       duration: Duration(seconds: error ? 4 : 3),
     );
@@ -209,11 +210,15 @@ class ForgotPasswordController extends GetxController {
     if (isResetting.value || !_validateReset()) return;
 
     isResetting.value = true;
-    final ok = await _post(AuthApiEndpoint.resetPassword, {
-      'email': email,
-      'otp': otpController.text.trim(),
-      'password': passwordController.text,
-    }, 'Could not reset your password. Please try again.');
+    final ok = await _post(
+      AuthApiEndpoint.resetPassword,
+      {
+        'email': email,
+        'otp': otpController.text.trim(),
+        'password': passwordController.text,
+      },
+      'Could not reset your password. Please try again.',
+    );
     isResetting.value = false;
 
     if (ok) step.value = ForgotStep.done;

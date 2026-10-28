@@ -9,8 +9,23 @@ class ApiErrorHandler {
 
   static bool _isShowing = false;
 
+  /// true while nobody is logged in (login screen, during logout).
+  /// Late API errors from the old session must not cover the login screen.
+  static bool _sessionEnded = false;
+
+  /// Logout started / app opened without a token
+  static void sessionEnded() => _sessionEnded = true;
+
+  /// Login succeeded
+  static void sessionStarted() => _sessionEnded = false;
+
   // Show exception screen
   static void handle(dynamic exception) {
+    if (_sessionEnded) {
+      debugPrint('ℹ️ Logged out -> API error ignored: $exception');
+      return;
+    }
+
     if (_isShowing) {
       return;
     }

@@ -4,8 +4,6 @@ import 'package:eazotel/core/constants/api_endpoints.dart';
 import 'package:eazotel/core/local_storage/token_storage.dart';
 import 'package:eazotel/services/api_service.dart';
 
-
-
 class AuthService {
   AuthService._();
 
@@ -28,8 +26,7 @@ class AuthService {
       print('LOGIN STATUS: ${response.statusCode}');
       print('LOGIN RESPONSE: ${response.body}');
 
-      if (response.statusCode < 200 ||
-          response.statusCode >= 300) {
+      if (response.statusCode < 200 || response.statusCode >= 300) {
         return false;
       }
 
@@ -43,8 +40,7 @@ class AuthService {
       final accessToken = data['accessToken'];
       final refreshToken = data['refreshToken'];
 
-      if (accessToken == null ||
-          accessToken.toString().isEmpty) {
+      if (accessToken == null || accessToken.toString().isEmpty) {
         return false;
       }
 

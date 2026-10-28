@@ -9,6 +9,7 @@
 // (fine in both light + dark).
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/features/leads/models/leads_responce_modle.dart';
 import 'package:eazotel/features/leads/screen/lead_details/lead_details_screen.dart';
 import 'package:flutter/material.dart';
@@ -41,148 +42,156 @@ class LeadCard extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Material(
-        color: p.card,
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => LeadsDetails(leads: lead),
-              ),
-            );
-          },
-          child: Stack(
-            children: [
-              Container(
-                padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
-                foregroundDecoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: p.border),
+      // press feedback (no entrance animation: rows of a scrolling list
+      // are recycled and would re-animate while scrolling)
+      child: PressScale(
+        child: Material(
+          color: p.card,
+          borderRadius: BorderRadius.circular(18),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => LeadsDetails(leads: lead),
                 ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // ---------- Avatar ----------
-                    Container(
-                      width: 46,
-                      height: 46,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            avatarColor,
-                            avatarColor.withValues(alpha: .7),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(
-                        initial,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-
-                    // ---------- Info ----------
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  displayName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: p.text,
-                                    fontSize: 15.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              _Pill(text: status, color: stageColor, dot: true),
+              );
+            },
+            child: Stack(
+              children: [
+                Container(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+                  foregroundDecoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: p.border),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // ---------- Avatar ----------
+                      Container(
+                        width: 46,
+                        height: 46,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              avatarColor,
+                              avatarColor.withValues(alpha: .7),
                             ],
                           ),
-                          if (contact.isNotEmpty) ...[
-                            const SizedBox(height: 3),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          initial,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+
+                      // ---------- Info ----------
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Row(
                               children: [
-                                Icon(
-                                  lead.contact?.trim().isNotEmpty == true
-                                      ? Icons.call_outlined
-                                      : Icons.mail_outline,
-                                  size: 13,
-                                  color: p.subText,
-                                ),
-                                const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
-                                    contact,
+                                    displayName,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: p.subText,
-                                      fontSize: 12.5,
+                                      color: p.text,
+                                      fontSize: 15.5,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
+                                _Pill(
+                                  text: status,
+                                  color: stageColor,
+                                  dot: true,
+                                ),
+                              ],
+                            ),
+                            if (contact.isNotEmpty) ...[
+                              const SizedBox(height: 3),
+                              Row(
+                                children: [
+                                  Icon(
+                                    lead.contact?.trim().isNotEmpty == true
+                                        ? Icons.call_outlined
+                                        : Icons.mail_outline,
+                                    size: 13,
+                                    color: p.subText,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      contact,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: p.subText,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: _Pill(
+                                    text: source.toUpperCase(),
+                                    color: src.color,
+                                    icon: src.icon,
+                                  ),
+                                ),
+                                const Spacer(),
+                                if (ago.isNotEmpty) ...[
+                                  Icon(
+                                    Icons.schedule_rounded,
+                                    size: 13,
+                                    color: p.subText,
+                                  ),
+                                  const SizedBox(width: 3),
+                                  Text(
+                                    ago,
+                                    style: TextStyle(
+                                      color: p.subText,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                           ],
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Flexible(
-                                child: _Pill(
-                                  text: source.toUpperCase(),
-                                  color: src.color,
-                                  icon: src.icon,
-                                ),
-                              ),
-                              const Spacer(),
-                              if (ago.isNotEmpty) ...[
-                                Icon(
-                                  Icons.schedule_rounded,
-                                  size: 13,
-                                  color: p.subText,
-                                ),
-                                const SizedBox(width: 3),
-                                Text(
-                                  ago,
-                                  style: TextStyle(
-                                    color: p.subText,
-                                    fontSize: 11.5,
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              // Thin strip in the stage color on the left
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                child: Container(width: 4, color: stageColor),
-              ),
-            ],
+                // Thin strip in the stage color on the left
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  child: Container(width: 4, color: stageColor),
+                ),
+              ],
+            ),
           ),
         ),
       ),

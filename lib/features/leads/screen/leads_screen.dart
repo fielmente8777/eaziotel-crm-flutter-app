@@ -1,15 +1,22 @@
 // ============================================================
 // LEADS SCREEN  (bottom tab: Leads)
 //
-//   top     : ← Leads (total leads)          [🔍 filter (3)]  <- badge = filter count
-//   search  : name, phone, source
-//   tabs    : All Leads | Contact | Converted | Hot   (count in each tab)
+//   header  : ← Leads (total leads)      } hides when scrolling down,
+//   search  : name, phone, source  [⚙ 3] } comes back when scrolling up
+//             (filter button with count is inside the search bar)
+//   tabs    : All Leads | Contact | Converted | Hot  (stay pinned on top)
 //   filter  : "3 filters applied" + chips (remove one with x) + Clear all
 //   list    : lead cards, pull down = refresh, more leads at the end
+//
+// Motion (skills/skills): the header is scroll-linked (floating + snap
+// SliverAppBar), never a height animation; press scale on cards / tabs /
+// filter; crossfade between loading, empty and list. No entrance
+// animation on the cards - the list is recycled and seen many times a day.
 //
 // Logic is the same as before: LeadsController / DashboardController do all the work.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/bottom_nav_controller.dart';
 import 'package:eazotel/features/leads/controller/leads_controller.dart';
 import 'package:eazotel/features/leads/screen/widgets/lead_card.dart';
@@ -29,6 +36,10 @@ class LeadsScreen extends StatelessWidget {
 
   final LeadsController leadsController = Get.put(LeadsController());
 
+  static const double _headerHeight = 62;
+  static const double _searchHeight = 66;
+  static const double _tabsHeight = 54;
+
   void _openFilters(BuildContext context) {
     Navigator.push(
       context,
@@ -41,81 +52,120 @@ class LeadsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final background = theme.scaffoldBackgroundColor;
 
     return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
+      backgroundColor: background,
       body: SafeArea(
-        child: Column(
-          children: [
-            _Header(
-              leadsController: leadsController,
-              onBack: () => controller.changeTab(0),
-              onFilter: () => _openFilters(context),
+        child: NotificationListener<ScrollNotification>(
+          // Load the next page a little before the end
+          onNotification: (notification) {
+            if (notification is ScrollUpdateNotification &&
+                notification.metrics.pixels >=
+                    notification.metrics.maxScrollExtent - 300) {
+              leadsController.loadMoreLeads();
+            }
+            return false;
+          },
+          child: RefreshIndicator(
+            onRefresh: leadsController.refreshLeads,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                // ---------- header + search: hide on scroll down ----------
+                SliverAppBar(
+                  primary: false,
+                  floating: true,
+                  snap: true,
+                  automaticallyImplyLeading: false,
+                  backgroundColor: background,
+                  surfaceTintColor: Colors.transparent,
+                  elevation: 0,
+                  scrolledUnderElevation: 0,
+                  titleSpacing: 0,
+                  toolbarHeight: _headerHeight,
+                  title: _Header(
+                    leadsController: leadsController,
+                    onBack: () => controller.changeTab(0),
+                  ),
+                  bottom: PreferredSize(
+                    preferredSize: const Size.fromHeight(_searchHeight),
+                    child: LeadsSearch(
+                      controller: leadsController,
+                      onFilter: () => _openFilters(context),
+                    ),
+                  ),
+                ),
+
+                // ---------- tabs: stay on top ----------
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _PinnedTabs(
+                    height: _tabsHeight,
+                    background: background,
+                    child: LeadsTabs(controller: leadsController),
+                  ),
+                ),
+
+                SliverToBoxAdapter(
+                  child: _ActiveFilters(controller: leadsController),
+                ),
+
+                _content(context),
+              ],
             ),
-            LeadsSearch(controller: leadsController),
-            LeadsTabs(controller: leadsController),
-            _ActiveFilters(controller: leadsController),
-            const SizedBox(height: 4),
-            Expanded(child: _leadsList(context)),
-          ],
+          ),
         ),
       ),
     );
   }
 
   // ============================================================
-  // LEADS LIST
+  // LOADING / EMPTY / LIST (crossfade between them)
   // ============================================================
 
-  Widget _leadsList(BuildContext context) {
+  Widget _content(BuildContext context) {
     return Obx(() {
       final leads = leadsController.filteredLeads;
 
       // ---------- First-time loading ----------
       if (leadsController.isLoading && leads.isEmpty) {
-        return const LeadsShimmer();
+        return const _SliverFadeIn(
+          key: ValueKey('loading'),
+          sliver: SliverToBoxAdapter(child: LeadsShimmer()),
+        );
       }
 
       // ---------- Empty ----------
       if (leads.isEmpty) {
-        return RefreshIndicator(
-          onRefresh: leadsController.refreshLeads,
-          child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            children: [
-              SizedBox(
-                height: MediaQuery.sizeOf(context).height * .5,
-                child: LeadsEmptyState(
-                  hasFilters:
-                      leadsController.hasFilters ||
-                      leadsController.searchText.value.isNotEmpty,
-                  onClear: leadsController.hasFilters
-                      ? leadsController.clearFilters
-                      : null,
-                ),
+        return _SliverFadeIn(
+          key: const ValueKey('empty'),
+          sliver: SliverFillRemaining(
+            hasScrollBody: false,
+            child: SizedBox(
+              height: MediaQuery.sizeOf(context).height * .45,
+              child: LeadsEmptyState(
+                hasFilters:
+                    leadsController.hasFilters ||
+                    leadsController.searchText.value.isNotEmpty,
+                onClear: leadsController.hasFilters
+                    ? leadsController.clearFilters
+                    : null,
               ),
-            ],
+            ),
           ),
         );
       }
 
-      // ---------- List ----------
-      return NotificationListener<ScrollNotification>(
-        onNotification: (notification) {
-          if (notification is ScrollUpdateNotification) {
-            if (notification.metrics.pixels >=
-                notification.metrics.maxScrollExtent - 300) {
-              leadsController.loadMoreLeads();
-            }
-          }
-          return false;
-        },
-        child: RefreshIndicator(
-          onRefresh: leadsController.refreshLeads,
-          child: ListView.builder(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-            itemCount: leads.length + (leadsController.isLoadingMore ? 1 : 0),
+      // ---------- List (fades in again when the tab changes) ----------
+      final loadingMore = leadsController.isLoadingMore;
+
+      return _SliverFadeIn(
+        key: ValueKey('list-${leadsController.selectedLeadTab.value}'),
+        sliver: SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+          sliver: SliverList.builder(
+            itemCount: leads.length + (loadingMore ? 1 : 0),
             itemBuilder: (_, index) {
               // More leads are loading
               if (index >= leads.length) {
@@ -132,26 +182,106 @@ class LeadsScreen extends StatelessWidget {
 }
 
 // ============================================================
-// HEADER (back, title + total, filter with count badge)
+// SLIVER FADE IN (200 ms ease-out, once per key)
+// ============================================================
+
+class _SliverFadeIn extends StatefulWidget {
+  const _SliverFadeIn({super.key, required this.sliver});
+
+  final Widget sliver;
+
+  @override
+  State<_SliverFadeIn> createState() => _SliverFadeInState();
+}
+
+class _SliverFadeInState extends State<_SliverFadeIn>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  )..forward();
+
+  late final Animation<double> _opacity = CurvedAnimation(
+    parent: _controller,
+    curve: kEaseOut,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SliverFadeTransition(opacity: _opacity, sliver: widget.sliver);
+  }
+}
+
+// ============================================================
+// PINNED TABS (soft shadow once the list scrolls under them)
+// ============================================================
+
+class _PinnedTabs extends SliverPersistentHeaderDelegate {
+  _PinnedTabs({
+    required this.height,
+    required this.background,
+    required this.child,
+  });
+
+  final double height;
+  final Color background;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      curve: kEaseOut,
+      decoration: BoxDecoration(
+        color: background,
+        boxShadow: overlaps
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : const [],
+      ),
+      alignment: Alignment.center,
+      child: child,
+    );
+  }
+
+  @override
+  bool shouldRebuild(_PinnedTabs old) =>
+      old.background != background || old.height != height;
+}
+
+// ============================================================
+// HEADER (back, title + total)
 // ============================================================
 
 class _Header extends StatelessWidget {
-  const _Header({
-    required this.leadsController,
-    required this.onBack,
-    required this.onFilter,
-  });
+  const _Header({required this.leadsController, required this.onBack});
 
   final LeadsController leadsController;
   final VoidCallback onBack;
-  final VoidCallback onFilter;
 
   @override
   Widget build(BuildContext context) {
     final p = LeadsPalette(context);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 16, 4),
+      padding: const EdgeInsets.fromLTRB(8, 4, 16, 0),
       child: Row(
         children: [
           IconButton(
@@ -164,101 +294,40 @@ class _Header extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Obx(() {
-              final total = leadsController.totalLeads;
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Leads',
-                    style: TextStyle(
-                      color: p.text,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -.3,
-                    ),
-                  ),
-                  Text(
-                    total == null
-                        ? 'All your enquiries in one place'
-                        : '${NumberFormat.decimalPattern('en_IN').format(total)} '
-                              'lead${total == 1 ? '' : 's'}'
-                              '${leadsController.hasFilters ? ' match your filters' : ''}',
-                    style: TextStyle(color: p.subText, fontSize: 12.5),
-                  ),
-                ],
-              );
-            }),
-          ),
-          Obx(() {
-            final count = leadsController.activeFilterCount;
-            final active = count > 0;
-
-            return Tooltip(
-              message: active
-                  ? '$count filter${count == 1 ? '' : 's'} applied'
-                  : 'Filters',
-              child: Material(
-                color: active ? p.primary : p.card,
-                borderRadius: BorderRadius.circular(14),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: onFilter,
-                  child: Container(
-                    height: 46,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: active ? p.primary : p.border),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.tune_rounded,
-                          size: 20,
-                          color: active ? Colors.white : p.text,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Filter',
-                          style: TextStyle(
-                            color: active ? Colors.white : p.text,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
-                          ),
-                        ),
-                        if (active) ...[
-                          const SizedBox(width: 6),
-                          // Badge: how many filters are applied
-                          Container(
-                            constraints: const BoxConstraints(minWidth: 20),
-                            height: 20,
-                            padding: const EdgeInsets.symmetric(horizontal: 5),
-                            alignment: Alignment.center,
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.all(
-                                Radius.circular(10),
-                              ),
-                            ),
-                            child: Text(
-                              '$count',
-                              style: TextStyle(
-                                color: p.primary,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Leads',
+                  style: TextStyle(
+                    color: p.text,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -.3,
                   ),
                 ),
-              ),
-            );
-          }),
+                Obx(() {
+                  final total = leadsController.totalLeads;
+                  final text = total == null
+                      ? 'All your enquiries in one place'
+                      : '${NumberFormat.decimalPattern('en_IN').format(total)} '
+                            'lead${total == 1 ? '' : 's'}'
+                            '${leadsController.hasFilters ? ' match your filters' : ''}';
+
+                  // the count changes after filters / refresh: crossfade
+                  // instead of the text jumping
+                  return FadeSwitch(
+                    child: Text(
+                      text,
+                      key: ValueKey(text),
+                      style: TextStyle(color: p.subText, fontSize: 12.5),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -299,6 +368,7 @@ class _ActiveFilters extends StatelessWidget {
 
       return AnimatedSize(
         duration: const Duration(milliseconds: 200),
+        curve: kEaseOut,
         child: count == 0
             ? const SizedBox(width: double.infinity)
             : Padding(

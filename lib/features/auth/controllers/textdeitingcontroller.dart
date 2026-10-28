@@ -1,6 +1,5 @@
 import 'dart:convert';
 
- 
 import 'package:eazotel/core/constants/api_endpoints.dart';
 import 'package:eazotel/core/local_storage/token_storage.dart';
 import 'package:eazotel/services/api_service.dart';
@@ -15,19 +14,13 @@ class LoginController extends GetxController {
 
   Future<bool> login() async {
     if (emailController.text.trim().isEmpty) {
-      Get.snackbar(
-        'Error',
-        'Please enter email address',
-      );
+      Get.snackbar('Error', 'Please enter email address');
 
       return false;
     }
 
     if (passwordController.text.trim().isEmpty) {
-      Get.snackbar(
-        'Error',
-        'Please enter password',
-      );
+      Get.snackbar('Error', 'Please enter password');
 
       return false;
     }
@@ -49,25 +42,16 @@ class LoginController extends GetxController {
       print('LOGIN STATUS: ${response.statusCode}');
       print('LOGIN RESPONSE: ${response.body}');
 
-      if (response.statusCode >= 200 &&
-          response.statusCode < 300) {
+      if (response.statusCode >= 200 && response.statusCode < 300) {
         final data = jsonDecode(response.body);
 
         final accessToken =
-            data['accessToken'] ??
-            data['access_token'] ??
-            data['token'];
+            data['accessToken'] ?? data['access_token'] ?? data['token'];
 
-        final refreshToken =
-            data['refreshToken'] ??
-            data['refresh_token'];
+        final refreshToken = data['refreshToken'] ?? data['refresh_token'];
 
-        if (accessToken == null ||
-            accessToken.toString().isEmpty) {
-          Get.snackbar(
-            'Login Error',
-            'Access token not found',
-          );
+        if (accessToken == null || accessToken.toString().isEmpty) {
+          Get.snackbar('Login Error', 'Access token not found');
 
           return false;
         }
@@ -77,10 +61,7 @@ class LoginController extends GetxController {
           refreshToken: refreshToken?.toString(),
         );
 
-        Get.snackbar(
-          'Success',
-          'Login successful',
-        );
+        Get.snackbar('Success', 'Login successful');
 
         return true;
       }
@@ -91,24 +72,16 @@ class LoginController extends GetxController {
         final data = jsonDecode(response.body);
 
         message =
-            data['message']?.toString() ??
-            data['error']?.toString() ??
-            message;
+            data['message']?.toString() ?? data['error']?.toString() ?? message;
       } catch (_) {}
 
-      Get.snackbar(
-        'Login Failed',
-        message,
-      );
+      Get.snackbar('Login Failed', message);
 
       return false;
     } catch (e) {
       print('LOGIN ERROR: $e');
 
-      Get.snackbar(
-        'Error',
-        e.toString(),
-      );
+      Get.snackbar('Error', e.toString());
 
       return false;
     } finally {

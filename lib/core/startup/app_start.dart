@@ -10,6 +10,7 @@
 // while this check runs, then the right screen opens directly.
 // ============================================================
 
+import 'package:eazotel/core/api/apiexception/api_error_handler.dart';
 import 'package:eazotel/core/local_storage/token_storage.dart';
 import 'package:eazotel/features/auth/screens/login_screen.dart';
 import 'package:eazotel/features/dashboard_screen/screens/dashbord_botum_nav.dart';
@@ -20,6 +21,12 @@ class AppStart {
 
   static Future<Widget> firstScreen() async {
     final hasToken = await TokenStorage.hasAccessToken();
+
+    if (hasToken) {
+      ApiErrorHandler.sessionStarted();
+    } else {
+      ApiErrorHandler.sessionEnded();
+    }
 
     return hasToken ? const DashboardBottomNav() : const LoginScreen();
   }

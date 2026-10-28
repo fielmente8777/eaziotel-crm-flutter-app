@@ -17,6 +17,10 @@ import 'package:eazotel/features/cms/screen/cms_screen.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/bottom_nav_controller.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/headerLocationController.dart';
+import 'package:eazotel/features/front_office/screen/front_desk_screen.dart';
+import 'package:eazotel/features/front_office/screen/guest_requests_screen.dart';
+import 'package:eazotel/features/front_office/screen/request_settings_screen.dart';
+import 'package:eazotel/features/front_office/screen/reservation_desk_screen.dart';
 import 'package:eazotel/features/google_ads/screen/google_ads_screen.dart';
 import 'package:eazotel/features/googleAnalytis/analytis_screen.dart';
 import 'package:eazotel/features/googleAnalytis/binding/analytis_binding.dart';
@@ -142,6 +146,44 @@ class DashboardDrawer extends StatelessWidget {
                               small: true,
                               onTap: () =>
                                   go(() => const EmailMarketingScreen()),
+                            ),
+                          ],
+                        ),
+                        _Group(
+                          icon: Icons.hotel_rounded,
+                          color: const Color(0xFF8B5CF6),
+                          title: 'Front Office',
+                          children: [
+                            _Item(
+                              icon: Icons.event_note_outlined,
+                              color: const Color(0xFF3B82F6),
+                              title: 'Reservation Desk',
+                              small: true,
+                              onTap: () =>
+                                  go(() => const ReservationDeskScreen()),
+                            ),
+                            _Item(
+                              icon: Icons.calendar_view_month_outlined,
+                              color: const Color(0xFF10B981),
+                              title: 'Front Desk',
+                              small: true,
+                              onTap: () => go(() => const FrontDeskScreen()),
+                            ),
+                            _Item(
+                              icon: Icons.room_service_outlined,
+                              color: const Color(0xFFF59E0B),
+                              title: 'Guest Requests',
+                              small: true,
+                              onTap: () =>
+                                  go(() => const GuestRequestsScreen()),
+                            ),
+                            _Item(
+                              icon: Icons.qr_code_2_rounded,
+                              color: const Color(0xFF64748B),
+                              title: 'Request Settings',
+                              small: true,
+                              onTap: () =>
+                                  go(() => const RequestSettingsScreen()),
                             ),
                           ],
                         ),

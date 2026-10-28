@@ -523,6 +523,52 @@ class BookingEngineApiEndpoint {
 }
 
 // ============================================================
+// FRONT OFFICE - like the web Reservation Desk / Front Desk / GRM pages.
+// Bookings + front desk: BaseUrl.production, login token in the URL or
+// body (no Authorization header). Guest requests: BaseUrl.grm.
+// ============================================================
+
+class FrontOfficeApiEndpoint {
+  FrontOfficeApiEndpoint._();
+
+  // ---------- Reservation desk ----------
+  /// GET -> { Status, Details: [booking] }
+  static String bookings(String token, String hid) =>
+      '/booking/bookings/$token/$hid';
+
+  /// POST { hId, token, checkIn, checkOut } (booking date range)
+  static const String filterByDates = '/booking/filter/dates';
+
+  /// POST { hId, token, bookingId }
+  static const String filterByBookingId = '/booking/filter/bookingid';
+
+  /// POST { hId, token }. status: 1 = Pay at Hotel, 2 = Advanced, 3 = Success
+  /// -> { Status, Bookings: [booking] }
+  static String filterByPayment(String status) =>
+      '/booking/filter/payment/$status';
+
+  // ---------- Front desk (all POST { token, hId, ... }) ----------
+  /// { roomNumber, Message, start, end }
+  static const String addMaintenance = '/frontdesk/add-maintenance';
+
+  /// { oldroomNumber, oldstart, oldend, newroomNumber, newstart, newend, Message }
+  static const String updateMaintenance = '/frontdesk/update-maintenance';
+
+  /// { roomNumber, Message, start, end }
+  static const String deleteMaintenance = '/frontdesk/delete-maintenance';
+
+  /// { bookingId, oldroomNumber, oldstart, oldend, newroomNumber, newstart, newend }
+  static const String moveBooking = '/frontdesk/update-booking';
+
+  // ---------- Guest requests (BaseUrl.grm) ----------
+  /// POST { ndid, hid } -> { data: [request] }
+  static const String guestRequests = '/api/getrequest';
+
+  /// Guest request page that the QR code opens (on BaseUrl.grmSite)
+  static String grmPage(String ndid, String hid) => '/home/?id=$ndid&hid=$hid';
+}
+
+// ============================================================
 // CMS (website content)  - base: BaseUrl.production
 // Every save is a POST with { token, hid, ...fields } in the body.
 // ============================================================

@@ -3,6 +3,7 @@
 // Selected tab is a colored pill, with that tab's count.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/features/leads/controller/leads_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -52,61 +53,66 @@ class LeadsTabs extends StatelessWidget {
             // Tab's own color (All = indigo, Contact = blue, Converted = green, Hot = red)
             final color = index == 0 ? p.primary : LeadsStyle.tabColors[index];
 
-            return Material(
-              color: Colors.transparent,
-              borderRadius: BorderRadius.circular(12),
-              child: InkWell(
+            return PressScale(
+              child: Material(
+                color: Colors.transparent,
                 borderRadius: BorderRadius.circular(12),
-                onTap: () => controller.changeLeadTab(index),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  decoration: BoxDecoration(
-                    color: isOn ? color : p.card,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: isOn ? color : p.border),
-                    boxShadow: isOn
-                        ? [
-                            BoxShadow(
-                              color: color.withValues(alpha: .35),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: Row(
-                    children: [
-                      Text(
-                        tabs[index],
-                        style: TextStyle(
-                          color: isOn ? Colors.white : p.text,
-                          fontSize: 13,
-                          fontWeight: isOn ? FontWeight.w700 : FontWeight.w500,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 1,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isOn
-                              ? Colors.white.withValues(alpha: .25)
-                              : p.tint(color),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          '$count',
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => controller.changeLeadTab(index),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    curve: kEaseOut,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: isOn ? color : p.card,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: isOn ? color : p.border),
+                      boxShadow: isOn
+                          ? [
+                              BoxShadow(
+                                color: color.withValues(alpha: .35),
+                                blurRadius: 8,
+                                offset: const Offset(0, 2),
+                              ),
+                            ]
+                          : null,
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          tabs[index],
                           style: TextStyle(
-                            color: isOn ? Colors.white : p.onTint(color),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                            color: isOn ? Colors.white : p.text,
+                            fontSize: 13,
+                            fontWeight: isOn
+                                ? FontWeight.w700
+                                : FontWeight.w500,
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isOn
+                                ? Colors.white.withValues(alpha: .25)
+                                : p.tint(color),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            '$count',
+                            style: TextStyle(
+                              color: isOn ? Colors.white : p.onTint(color),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

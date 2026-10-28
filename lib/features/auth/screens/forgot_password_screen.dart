@@ -584,10 +584,7 @@ class _PrimaryButton extends StatelessWidget {
           busy ? Icons.hourglass_top_rounded : (icon ?? Icons.send_rounded),
           size: 18,
         ),
-        label: Text(
-          label,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
+        label: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
       ),
     );
   }
