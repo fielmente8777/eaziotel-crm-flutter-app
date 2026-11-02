@@ -1,6 +1,17 @@
-import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
+// ============================================================
+// LEAD TIMELINE TAB
+//   Newest first: every note (live from LeadDetailsNotesController, so a
+//   note added in the Notes tab shows here at once), then "Lead created".
+//   A rail with dots on the left, a soft card per event (same style as
+//   Overview / Notes).
+// ============================================================
+
+import 'package:eazotel/features/leads/controller/lead_notes_api_controller.dart';
 import 'package:eazotel/features/leads/models/leads_responce_modle.dart';
+import 'package:eazotel/features/leads/screen/lead_details/widgets/lead_details_notes.dart';
+import 'package:eazotel/features/leads/screen/widgets/leads_style.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 class LeadDetailsTimelineScreen extends StatelessWidget {
   final LeadModel lead;
@@ -9,280 +20,159 @@ class LeadDetailsTimelineScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final p = LeadsPalette(context);
 
-    // =========================
-    // LEAD CREATED DATA
-    // =========================
+    return Obx(() {
+      final notes = Get.isRegistered<LeadDetailsNotesController>()
+          ? Get.find<LeadDetailsNotesController>().notes.toList()
+          : (lead.notes ?? <LeadNoteModel>[]);
 
-    final createdFrom = (lead.createdFrom ?? '').toString().trim();
+      final source = (lead.createdFrom ?? '').trim();
 
-    final createdDate = _parseDate(lead.createdAtDate);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // ==================================================
-        // 1. LEAD CREATED CARD
-        // ==================================================
-        _leadCreatedCard(
-          context: context,
-          theme: theme,
-          isDark: isDark,
-          createdFrom: createdFrom,
-          createdDate: createdDate,
+      final events = <_Event>[
+        for (final note in notes.reversed)
+          _Event(
+            icon: LeadDetailsNoteScreen.sourceOf(note.activitySource).$2,
+            color: p.primary,
+            title:
+                '${LeadDetailsNoteScreen.sourceOf(note.activitySource).$1} note added',
+            time: LeadDetailsNoteScreen.formatDate(note.createdAt),
+            body: note.message?.trim() ?? '',
+          ),
+        _Event(
+          icon: Icons.auto_awesome_rounded,
+          color: const Color(0xFF16A34A),
+          title:
+              'Lead created via ${source.isEmpty ? 'Website' : LeadsStyle.capitalize(source)}',
+          time: LeadDetailsNoteScreen.formatDate(
+            lead.createdAtDate ?? lead.createdAt,
+          ),
+          body: 'Lead entered the CRM.',
         ),
+      ];
 
-        // ==================================================
-        // 2. NOTES CARDS
-        // ==================================================
-        if (lead.notes != null && lead.notes!.isNotEmpty) ...[
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('ACTIVITY (${events.length})', style: p.sectionTitle),
           const SizedBox(height: 12),
+          for (var i = 0; i < events.length; i++)
+            _TimelineRow(event: events[i], isLast: i == events.length - 1),
+        ],
+      );
+    });
+  }
+}
 
-          ...lead.notes!.map(
-            (note) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _noteAddedCard(
-                context: context,
-                theme: theme,
-                isDark: isDark,
-                note: note,
+class _Event {
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String time;
+  final String body;
+
+  const _Event({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.time,
+    required this.body,
+  });
+}
+
+class _TimelineRow extends StatelessWidget {
+  final _Event event;
+  final bool isLast;
+
+  const _TimelineRow({required this.event, required this.isLast});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = LeadsPalette(context);
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // ---------- rail: dot + line down to the next event ----------
+          SizedBox(
+            width: 36,
+            child: Column(
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: p.tint(event.color),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: p.tintBorder(event.color)),
+                  ),
+                  child: Icon(
+                    event.icon,
+                    size: 15,
+                    color: p.onTint(event.color),
+                  ),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      decoration: BoxDecoration(
+                        color: p.border,
+                        borderRadius: BorderRadius.circular(1),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+
+          // ---------- card ----------
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                decoration: p.softCard,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      event.title,
+                      style: TextStyle(
+                        color: p.text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (event.time.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        event.time,
+                        style: TextStyle(color: p.subText, fontSize: 11.5),
+                      ),
+                    ],
+                    if (event.body.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        event.body,
+                        style: TextStyle(
+                          color: p.text.withValues(alpha: 0.85),
+                          fontSize: 13.5,
+                          height: 1.45,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
           ),
         ],
-      ],
-    );
-  }
-
-  // ==========================================================
-  // LEAD CREATED CARD
-  // ==========================================================
-
-  Widget _leadCreatedCard({
-    required BuildContext context,
-    required ThemeData theme,
-    required bool isDark,
-    required String createdFrom,
-    required DateTime? createdDate,
-  }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
-      decoration: BoxDecoration(
-        color: isDark ? TAppColors.darkCard : TAppColors.lightCard,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? TAppColors.darkBorder : TAppColors.lightBorder,
-          width: 1.2,
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 1),
-            child: Text('✨', style: TextStyle(fontSize: 28)),
-          ),
-
-          const SizedBox(width: 14),
-
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Lead created via ${_formatSource(createdFrom)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : const Color(0xFF1F2937),
-                  ),
-                ),
-
-                const SizedBox(height: 7),
-
-                Text(
-                  _formatDateTime(createdDate),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w400,
-                    color: isDark
-                        ? const Color(0xFF9EABC0)
-                        : const Color(0xFF9AAAC0),
-                  ),
-                ),
-
-                const SizedBox(height: 18),
-
-                Text(
-                  'Lead entered CRM successfully.',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w400,
-                    color: isDark
-                        ? const Color(0xFFE1E6EE)
-                        : const Color(0xFF293241),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
-  }
-
-  // ==========================================================
-  // NOTE ADDED CARD
-  // ==========================================================
-
-  Widget _noteAddedCard({
-    required BuildContext context,
-    required ThemeData theme,
-    required bool isDark,
-    required dynamic note,
-  }) {
-    final message = note.message?.toString().trim() ?? '';
-
-    final createdDate = _parseDate(note.createdAt);
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
-      decoration: BoxDecoration(
-        color: isDark ? TAppColors.darkCard : TAppColors.lightCard,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? TAppColors.darkBorder : TAppColors.lightBorder,
-          width: 1.2,
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 1),
-            child: Text('📝', style: TextStyle(fontSize: 28)),
-          ),
-
-          const SizedBox(width: 14),
-
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Note Added',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : const Color(0xFF1F2937),
-                  ),
-                ),
-
-                const SizedBox(height: 6),
-
-                Text(
-                  _formatDateTime(createdDate),
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w400,
-                    color: isDark
-                        ? const Color(0xFF9EABC0)
-                        : const Color(0xFF9AAAC0),
-                  ),
-                ),
-
-                if (message.isNotEmpty) ...[
-                  const SizedBox(height: 18),
-
-                  Text(
-                    message,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      color: isDark
-                          ? const Color(0xFFE1E6EE)
-                          : const Color(0xFF293241),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ==========================================================
-  // PARSE DATE
-  // ==========================================================
-
-  DateTime? _parseDate(dynamic value) {
-    if (value == null) {
-      return null;
-    }
-
-    final valueString = value.toString().trim();
-
-    if (valueString.isEmpty) {
-      return null;
-    }
-
-    return DateTime.tryParse(valueString);
-  }
-
-  // ==========================================================
-  // FORMAT SOURCE
-  // ==========================================================
-
-  String _formatSource(String source) {
-    if (source.isEmpty) {
-      return 'Website';
-    }
-
-    return source
-        .replaceAll('_', ' ')
-        .split(' ')
-        .map((word) {
-          if (word.isEmpty) {
-            return word;
-          }
-
-          return word[0].toUpperCase() + word.substring(1).toLowerCase();
-        })
-        .join(' ');
-  }
-
-  // ==========================================================
-  // FORMAT DATE TIME
-  // ==========================================================
-
-  String _formatDateTime(DateTime? dateTime) {
-    if (dateTime == null) {
-      return 'Date not available';
-    }
-
-    final date = dateTime.toLocal();
-
-    final hour = date.hour == 0
-        ? 12
-        : date.hour > 12
-        ? date.hour - 12
-        : date.hour;
-
-    final minute = date.minute.toString().padLeft(2, '0');
-
-    final second = date.second.toString().padLeft(2, '0');
-
-    final period = date.hour >= 12 ? 'PM' : 'AM';
-
-    return '${date.month}/${date.day}/${date.year}, '
-        '$hour:$minute:$second $period';
   }
 }

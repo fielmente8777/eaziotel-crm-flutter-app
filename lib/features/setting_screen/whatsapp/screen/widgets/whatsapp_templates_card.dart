@@ -1,22 +1,27 @@
 // ============================================================
-// TEMPLATES CARD
+// TEMPLATES CARD  (web: Channels/Whatsapp/components/Templates.jsx)
 //
-// The "WhatsApp Templates" card. Shows the controller.templates list.
-//   - Tablet / window : table  (_TemplateHeaderRow + _TemplateRow)
-//   - Phone           : card   (_TemplateTile)
-// Three buttons on each template: Delete, Edit, View (_Actions).
+// "Message templates" on Overview:
+//   header : title + "Approved templates can be used in campaigns, auto
+//            replies and chats." + Refresh + Create
+//   search : by name / category / language / status
+//   list   : phone = cards, tablet / window = table
+//   each   : Preview (WhatsApp-style sheet), Edit, Delete (confirm)
+// Data: controller.templates.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/features/whatsapp/models/whatsappTemaplateModle.dart';
 import 'package:eazotel/utils/res/t_responsive.dart';
-import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../screen/widgets/setting_section_card.dart';
 import '../../controller/whatsapp_setting_controller.dart';
+import '../../message_templates/screen/widgets/template_preview.dart';
+import 'wa_ui.dart';
 
-class WhatsappTemplatesCard extends StatelessWidget {
+class WhatsappTemplatesCard extends StatefulWidget {
   const WhatsappTemplatesCard({
     super.key,
     required this.controller,
@@ -26,107 +31,137 @@ class WhatsappTemplatesCard extends StatelessWidget {
   final WhatsappSettingController controller;
   final TResponsive r;
 
-  void _view(BuildContext context, WhatsappTemplate template) {
-    final p = SettingPalette(context);
+  @override
+  State<WhatsappTemplatesCard> createState() => _WhatsappTemplatesCardState();
+}
 
-    showDialog<void>(
-      context: context,
-      builder: (_) => AlertDialog(
-        backgroundColor: p.card,
-        title: Text(
-          template.name ?? 'Template',
-          style: TextStyle(color: p.text, fontSize: 16),
-        ),
-        content: SingleChildScrollView(
-          child: Text(
-            controller.bodyOf(template) ?? 'This template has no body text.',
-            style: TextStyle(color: p.text, fontSize: 13, height: 1.4),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
-          ),
-        ],
-      ),
-    );
+class _WhatsappTemplatesCardState extends State<WhatsappTemplatesCard> {
+  String _query = '';
+  bool _refreshing = false;
+
+  WhatsappSettingController get c => widget.controller;
+
+  Future<void> _refresh() async {
+    setState(() => _refreshing = true);
+    await c.reloadTemplates();
+    if (mounted) setState(() => _refreshing = false);
+  }
+
+  bool _matches(WhatsappTemplate t) {
+    final q = _query.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return [
+      t.name,
+      t.category,
+      t.language,
+      t.status,
+    ].whereType<String>().any((v) => v.toLowerCase().contains(q));
   }
 
   @override
   Widget build(BuildContext context) {
     final p = SettingPalette(context);
 
-    return SettingSectionCard(
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: p.softCard,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          WaCardHeader(
+            icon: Icons.description_outlined,
+            title: 'Message templates',
+            subtitle:
+                'Approved templates can be used in campaigns, auto replies and chats.',
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppIconButton(
+                  icon: Icons.refresh_rounded,
+                  tooltip: 'Refresh',
+                  variant: AppIconButtonVariant.tonal,
+                  color: p.subText,
+                  size: 38,
+                  onPressed: _refreshing ? null : _refresh,
+                ),
+                if (!widget.r.isPhone) ...[
+                  const SizedBox(width: 8),
+                  AppButton(
+                    label: 'Create',
+                    icon: Icons.add_rounded,
+                    size: AppButtonSize.small,
+                    color: WaColors.green,
+                    onPressed: c.createTemplate,
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
-                child: Text(
-                  'WhatsApp Templates',
-                  style: TextStyle(
-                    color: p.text,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
+                child: WaSearchField(
+                  hint: 'Search templates',
+                  onChanged: (v) => setState(() => _query = v),
                 ),
               ),
-              ElevatedButton.icon(
-                style: settingSmallButton().copyWith(
-                  backgroundColor: const WidgetStatePropertyAll(
-                    TAppColors.success,
-                  ),
-                  foregroundColor: const WidgetStatePropertyAll(Colors.white),
+              if (widget.r.isPhone) ...[
+                const SizedBox(width: 8),
+                AppButton(
+                  label: 'Create',
+                  icon: Icons.add_rounded,
+                  size: AppButtonSize.small,
+                  color: WaColors.green,
+                  onPressed: c.createTemplate,
                 ),
-                onPressed: controller.createTemplate,
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Create Template'),
-              ),
+              ],
             ],
           ),
           const SizedBox(height: 12),
           Obx(() {
-            final templates = controller.templates.toList();
+            final all = c.templates.toList();
+            final list = all.where(_matches).toList();
+            c.deletingTemplate.value;
 
-            if (templates.isEmpty) {
-              return Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  'No templates found',
-                  style: TextStyle(color: p.subText, fontSize: 13),
-                ),
+            if (all.isEmpty) {
+              return _Empty(
+                icon: Icons.description_outlined,
+                title: 'No templates yet',
+                text: 'Create your first template to message guests.',
+              );
+            }
+            if (list.isEmpty) {
+              return const _Empty(
+                icon: Icons.search_off_rounded,
+                title: 'No templates match',
+                text: 'Try another word.',
               );
             }
 
-            if (r.isPhone) {
+            if (widget.r.isPhone) {
               return Column(
                 children: [
-                  for (final template in templates)
-                    _TemplateTile(
-                      template: template,
-                      controller: controller,
-                      onView: () => _view(context, template),
+                  for (final t in list)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _TemplateTile(template: t, controller: c),
                     ),
                 ],
               );
             }
 
             return Container(
+              clipBehavior: Clip.antiAlias,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: p.border),
               ),
               child: Column(
                 children: [
-                  const _TemplateHeaderRow(),
-                  for (final template in templates)
-                    _TemplateRow(
-                      template: template,
-                      controller: controller,
-                      onView: () => _view(context, template),
-                    ),
+                  const _HeaderRow(),
+                  for (final t in list)
+                    _TemplateRow(template: t, controller: c),
                 ],
               ),
             );
@@ -137,130 +172,186 @@ class WhatsappTemplatesCard extends StatelessWidget {
   }
 }
 
-Color _statusColor(String status) {
-  switch (status.toUpperCase()) {
-    case 'APPROVED':
-      return TAppColors.success;
-    case 'REJECTED':
-      return TAppColors.error;
-    default:
-      return TAppColors.warning;
-  }
-}
+/// WhatsApp-style preview of a template in a bottom sheet
+void showTemplatePreviewSheet(BuildContext context, WhatsappTemplate t) {
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: false,
+    backgroundColor: Colors.transparent,
+    builder: (sheet) {
+      final p = SettingPalette(sheet);
 
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.status});
-
-  final String status;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = _statusColor(status);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Text(
-        status.isEmpty ? '-' : status,
-        style: TextStyle(
-          color: color,
-          fontSize: 10.5,
-          fontWeight: FontWeight.w700,
+      return ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(sheet).height * 0.8,
         ),
-      ),
-    );
-  }
+        child: Container(
+          decoration: BoxDecoration(
+            color: p.card,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 8, 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.name ?? 'Template',
+                            style: TextStyle(
+                              color: p.text,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 6,
+                            children: [
+                              WaPill(
+                                label: t.status ?? '',
+                                color: WaColors.status(t.status ?? ''),
+                              ),
+                              WaPill(
+                                label: t.category ?? '',
+                                color: WaColors.blue,
+                              ),
+                              WaPill(
+                                label: t.language ?? '',
+                                color: WaColors.violet,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    AppIconButton(
+                      icon: Icons.close_rounded,
+                      tooltip: 'Close',
+                      variant: AppIconButtonVariant.tonal,
+                      color: p.subText,
+                      size: 36,
+                      onPressed: () => Navigator.pop(sheet),
+                    ),
+                  ],
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    4,
+                    16,
+                    20 + MediaQuery.paddingOf(sheet).bottom,
+                  ),
+                  child: TemplatePreview.ofTemplate(t),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
 }
 
 class _Actions extends StatelessWidget {
-  const _Actions({
-    required this.template,
-    required this.controller,
-    required this.onView,
-  });
+  const _Actions({required this.template, required this.controller});
 
   final WhatsappTemplate template;
   final WhatsappSettingController controller;
-  final VoidCallback onView;
 
   @override
   Widget build(BuildContext context) {
-    Widget button(String tip, IconData icon, Color color, VoidCallback onTap) {
-      return IconButton(
-        tooltip: tip,
-        visualDensity: VisualDensity.compact,
-        onPressed: onTap,
-        icon: Icon(icon, size: 17, color: color),
-      );
-    }
+    final p = SettingPalette(context);
+    final deleting = controller.deletingTemplate.value == template.name;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        button(
-          'Delete',
-          Icons.delete_outline,
-          TAppColors.error,
-          () => controller.deleteTemplate(template),
+        AppIconButton(
+          icon: Icons.visibility_outlined,
+          tooltip: 'Preview',
+          color: p.subText,
+          size: 34,
+          onPressed: () => showTemplatePreviewSheet(context, template),
         ),
-        button(
-          'Edit',
-          Icons.edit_outlined,
-          TAppColors.success,
-          () => controller.editTemplate(template),
+        AppIconButton(
+          icon: Icons.edit_outlined,
+          tooltip: 'Edit',
+          color: WaColors.green,
+          size: 34,
+          onPressed: () => controller.editTemplate(template),
         ),
-        button('View', Icons.visibility_outlined, TAppColors.success, onView),
+        deleting
+            ? const SizedBox(
+                width: 34,
+                height: 34,
+                child: Padding(
+                  padding: EdgeInsets.all(9),
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            : AppIconButton(
+                icon: Icons.delete_outline_rounded,
+                tooltip: 'Delete',
+                color: WaColors.red,
+                size: 34,
+                onPressed: () => controller.deleteTemplate(template),
+              ),
       ],
     );
   }
 }
 
-/// Table column widths. Used in the heading and every line,
-/// so both always stay aligned.
 const int _nameFlex = 4;
 const int _otherFlex = 2;
-const double _actionsWidth = 120;
+const double _actionsWidth = 110;
 
-/// The top line of the table: Name | Category | Language | Status | Actions
-class _TemplateHeaderRow extends StatelessWidget {
-  const _TemplateHeaderRow();
+class _HeaderRow extends StatelessWidget {
+  const _HeaderRow();
 
   @override
   Widget build(BuildContext context) {
     final p = SettingPalette(context);
-
     final style = TextStyle(
-      color: p.primary,
-      fontSize: 11.5,
-      fontWeight: FontWeight.w600,
+      color: p.subText,
+      fontSize: 10.5,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.6,
     );
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    return Container(
+      color: p.inner,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: Row(
         children: [
           Expanded(
             flex: _nameFlex,
-            child: Text('Name', style: style),
+            child: Text('NAME', style: style),
           ),
           Expanded(
             flex: _otherFlex,
-            child: Text('Category', style: style),
+            child: Text('CATEGORY', style: style),
           ),
           Expanded(
             flex: _otherFlex,
-            child: Text('Language', style: style),
+            child: Text('LANGUAGE', style: style),
           ),
           Expanded(
             flex: _otherFlex,
-            child: Text('Status', style: style),
+            child: Text('STATUS', style: style),
           ),
           SizedBox(
             width: _actionsWidth,
-            child: Text('Actions', textAlign: TextAlign.right, style: style),
+            child: Text('ACTIONS', textAlign: TextAlign.right, style: style),
           ),
         ],
       ),
@@ -268,37 +359,29 @@ class _TemplateHeaderRow extends StatelessWidget {
   }
 }
 
-/// One template line in the table (tablet / window)
 class _TemplateRow extends StatelessWidget {
-  const _TemplateRow({
-    required this.template,
-    required this.controller,
-    required this.onView,
-  });
+  const _TemplateRow({required this.template, required this.controller});
 
   final WhatsappTemplate template;
   final WhatsappSettingController controller;
-  final VoidCallback onView;
 
   @override
   Widget build(BuildContext context) {
     final p = SettingPalette(context);
 
-    Widget text(String value, {bool isName = false}) {
-      return Text(
-        value,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: isName ? p.text : p.subText,
-          fontSize: 12.5,
-          fontWeight: isName ? FontWeight.w600 : FontWeight.w400,
-        ),
-      );
-    }
+    Widget text(String value, {bool name = false}) => Text(
+      value,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        color: name ? p.text : p.subText,
+        fontSize: 13,
+        fontWeight: name ? FontWeight.w600 : FontWeight.w400,
+      ),
+    );
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       decoration: BoxDecoration(
         border: Border(top: BorderSide(color: p.border)),
       ),
@@ -306,7 +389,7 @@ class _TemplateRow extends StatelessWidget {
         children: [
           Expanded(
             flex: _nameFlex,
-            child: text(template.name ?? '-', isName: true),
+            child: text(template.name ?? '-', name: true),
           ),
           Expanded(flex: _otherFlex, child: text(template.category ?? '-')),
           Expanded(flex: _otherFlex, child: text(template.language ?? '-')),
@@ -314,18 +397,17 @@ class _TemplateRow extends StatelessWidget {
             flex: _otherFlex,
             child: Align(
               alignment: Alignment.centerLeft,
-              child: _StatusPill(status: template.status ?? ''),
+              child: WaPill(
+                label: template.status ?? '',
+                color: WaColors.status(template.status ?? ''),
+              ),
             ),
           ),
           SizedBox(
             width: _actionsWidth,
             child: Align(
               alignment: Alignment.centerRight,
-              child: _Actions(
-                template: template,
-                controller: controller,
-                onView: onView,
-              ),
+              child: _Actions(template: template, controller: controller),
             ),
           ),
         ],
@@ -334,65 +416,93 @@ class _TemplateRow extends StatelessWidget {
   }
 }
 
-/// One template card on phones
 class _TemplateTile extends StatelessWidget {
-  const _TemplateTile({
-    required this.template,
-    required this.controller,
-    required this.onView,
-  });
+  const _TemplateTile({required this.template, required this.controller});
 
   final WhatsappTemplate template;
   final WhatsappSettingController controller;
-  final VoidCallback onView;
 
   @override
   Widget build(BuildContext context) {
     final p = SettingPalette(context);
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
-      decoration: BoxDecoration(
-        color: p.inner,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return Material(
+      color: p.inner,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => showTemplatePreviewSheet(context, template),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 6, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: Text(
-                  template.name ?? '-',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: p.text,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      template.name ?? '-',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: p.text,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
-                ),
+                  WaPill(
+                    label: template.status ?? '',
+                    color: WaColors.status(template.status ?? ''),
+                  ),
+                  const SizedBox(width: 8),
+                ],
               ),
-              _StatusPill(status: template.status ?? ''),
-              const SizedBox(width: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${template.category ?? '-'}  ·  ${template.language ?? '-'}',
+                      style: TextStyle(color: p.subText, fontSize: 12),
+                    ),
+                  ),
+                  _Actions(template: template, controller: controller),
+                ],
+              ),
             ],
           ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '${template.category ?? '-'}  •  ${template.language ?? '-'}',
-                  style: TextStyle(color: p.subText, fontSize: 11.5),
-                ),
-              ),
-              _Actions(
-                template: template,
-                controller: controller,
-                onView: onView,
-              ),
-            ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Empty extends StatelessWidget {
+  const _Empty({required this.icon, required this.title, required this.text});
+
+  final IconData icon;
+  final String title;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = SettingPalette(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: Column(
+        children: [
+          Icon(icon, size: 32, color: p.subText),
+          const SizedBox(height: 8),
+          Text(
+            title,
+            style: TextStyle(
+              color: p.text,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
           ),
+          Text(text, style: TextStyle(color: p.subText, fontSize: 12.5)),
         ],
       ),
     );

@@ -5,6 +5,7 @@
 // and Edit / Delete at the bottom (not for superadmin).
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/features/dashboard_screen/models/ProfileMembersModel.dart';
 import 'package:flutter/material.dart';
 
@@ -112,7 +113,7 @@ class _MemberCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
+                  child: AppOutlinedButton.icon(
                     onPressed: () =>
                         showTeamUserForm(context, controller, existing: user),
                     icon: const Icon(Icons.edit_outlined, size: 16),
@@ -121,7 +122,7 @@ class _MemberCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: OutlinedButton.icon(
+                  child: AppOutlinedButton.icon(
                     onPressed: () =>
                         confirmDeleteTeamUser(context, controller, user),
                     style: OutlinedButton.styleFrom(

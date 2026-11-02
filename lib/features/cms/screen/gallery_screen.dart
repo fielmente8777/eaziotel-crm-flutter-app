@@ -97,8 +97,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                         '${g.category ?? ''} (${g.images?.length ?? 0})',
                       ),
                       selected: g.category == selected,
-                      onSelected: (_) =>
-                          setState(() => _category = g.category),
+                      onSelected: (_) => setState(() => _category = g.category),
                       showCheckmark: false,
                       selectedColor: p.primary,
                       backgroundColor: p.card,

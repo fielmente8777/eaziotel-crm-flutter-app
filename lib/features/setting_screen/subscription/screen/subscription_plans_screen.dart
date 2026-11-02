@@ -12,6 +12,7 @@
 //   phone  : 1 column, summary below + total / Pay bar at the bottom
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -49,13 +50,13 @@ class SubscriptionPlansScreen extends StatelessWidget {
         automaticallyImplyLeading: !_gate,
         actions: [
           if (onRecheck != null)
-            IconButton(
+            PressIconButton(
               tooltip: 'Check again',
               onPressed: onRecheck,
               icon: const Icon(Icons.refresh),
             ),
           if (onSignOut != null)
-            TextButton(onPressed: onSignOut, child: const Text('Sign out')),
+            AppTextButton(onPressed: onSignOut, child: const Text('Sign out')),
         ],
       ),
       body: SafeArea(
@@ -173,7 +174,7 @@ class _Content extends StatelessWidget {
                 style: TextStyle(color: p.text),
               ),
               const SizedBox(height: 10),
-              FilledButton.icon(
+              AppFilledButton.icon(
                 style: FilledButton.styleFrom(backgroundColor: _accent),
                 onPressed: c.load,
                 icon: const Icon(Icons.refresh, size: 18),
@@ -450,7 +451,7 @@ class _PlanCard extends StatelessWidget {
 
     Widget action;
     if (plan.isEnterprise) {
-      action = OutlinedButton.icon(
+      action = AppOutlinedButton.icon(
         onPressed: () => launchUrl(
           Uri.parse(PlanBuilderController.salesWhatsappUrl),
           mode: LaunchMode.externalApplication,
@@ -498,7 +499,7 @@ class _PlanCard extends StatelessWidget {
         ),
       );
     } else {
-      action = OutlinedButton(
+      action = AppOutlinedButton(
         onPressed: onSelect,
         style: OutlinedButton.styleFrom(
           minimumSize: const Size.fromHeight(40),
@@ -714,7 +715,7 @@ class _AppCard extends StatelessWidget {
       trailing = SizedBox(
         height: 32,
         child: active
-            ? FilledButton.icon(
+            ? AppFilledButton.icon(
                 onPressed: locked ? null : onToggle,
                 style: FilledButton.styleFrom(
                   backgroundColor: _accent,
@@ -724,7 +725,7 @@ class _AppCard extends StatelessWidget {
                 icon: const Icon(Icons.check, size: 15),
                 label: const Text('Added', style: TextStyle(fontSize: 12.5)),
               )
-            : OutlinedButton(
+            : AppOutlinedButton(
                 onPressed: locked ? null : onToggle,
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -863,7 +864,7 @@ class _TeamCard extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  IconButton(
+                  PressIconButton(
                     tooltip: 'Remove a seat',
                     visualDensity: VisualDensity.compact,
                     onPressed: count == 0
@@ -882,7 +883,7 @@ class _TeamCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  IconButton(
+                  PressIconButton(
                     tooltip: 'Add a seat',
                     visualDensity: VisualDensity.compact,
                     onPressed: () => controller.changeTeam(1),
@@ -1106,7 +1107,7 @@ class _BillingSummaryState extends State<_BillingSummary> {
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      IconButton(
+                      PressIconButton(
                         tooltip: 'Remove ${a.name}',
                         visualDensity: VisualDensity.compact,
                         onPressed: () => c.toggleApp(a),
@@ -1196,7 +1197,7 @@ class _BillingSummaryState extends State<_BillingSummary> {
             ],
 
             const SizedBox(height: 16),
-            FilledButton.icon(
+            AppFilledButton.icon(
               onPressed: c.canPay ? c.pay : null,
               style: FilledButton.styleFrom(
                 backgroundColor: _accent,
@@ -1295,7 +1296,7 @@ class _PayBar extends StatelessWidget {
                   ],
                 ),
               ),
-              FilledButton.icon(
+              AppFilledButton.icon(
                 onPressed: c.canPay ? c.pay : null,
                 style: FilledButton.styleFrom(
                   backgroundColor: _accent,

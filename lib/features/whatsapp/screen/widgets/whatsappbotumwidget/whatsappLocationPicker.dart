@@ -145,9 +145,7 @@ class _WhatsappLocationPickerState extends State<WhatsappLocationPicker> {
   }
 
   void _moveTo(LatLng point, {String name = ''}) {
-    _mapController?.animateCamera(
-      CameraUpdate.newLatLngZoom(point, _pickZoom),
-    );
+    _mapController?.animateCamera(CameraUpdate.newLatLngZoom(point, _pickZoom));
 
     setState(() {
       _center = point;
@@ -161,7 +159,8 @@ class _WhatsappLocationPickerState extends State<WhatsappLocationPicker> {
     final named = _namedPoint;
 
     // Moved by hand, so clear the search name
-    final movedAway = named != null &&
+    final movedAway =
+        named != null &&
         ((named.latitude - _cameraTarget.latitude).abs() > 0.0003 ||
             (named.longitude - _cameraTarget.longitude).abs() > 0.0003);
 

@@ -19,24 +19,17 @@ class WhatsappUnsupportedMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark =
-        Theme.of(context).brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final bubbleColor = isIncoming
-        ? (isDark
-            ? const Color(0xff202c33)
-            : Colors.white)
-        : (isDark
-            ? const Color(0xff005c4b)
-            : const Color(0xffd9fdd3));
+        ? (isDark ? const Color(0xff202c33) : Colors.white)
+        : (isDark ? const Color(0xff005c4b) : const Color(0xffd9fdd3));
 
     return Align(
-      alignment:
-          isIncoming ? Alignment.centerLeft : Alignment.centerRight,
+      alignment: isIncoming ? Alignment.centerLeft : Alignment.centerRight,
       child: Container(
         constraints: BoxConstraints(
-          maxWidth:
-              MediaQuery.of(context).size.width * 0.78,
+          maxWidth: MediaQuery.of(context).size.width * 0.78,
         ),
         margin: EdgeInsets.only(
           left: isIncoming ? 0 : 35,
@@ -50,28 +43,21 @@ class WhatsappUnsupportedMessage extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
         ),
         child: Row(
-          crossAxisAlignment:
-              CrossAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            const Icon(
-              Icons.help_outline,
-              color: Colors.grey,
-            ),
+            const Icon(Icons.help_outline, color: Colors.grey),
 
             const SizedBox(width: 8),
 
             Expanded(
               child: Column(
-                crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     'Unsupported message',
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: isDark
-                          ? Colors.white
-                          : Colors.black87,
+                      color: isDark ? Colors.white : Colors.black87,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -79,18 +65,11 @@ class WhatsappUnsupportedMessage extends StatelessWidget {
                     messageType,
                     style: TextStyle(
                       fontSize: 11,
-                      color: isDark
-                          ? Colors.white54
-                          : Colors.black54,
+                      color: isDark ? Colors.white54 : Colors.black54,
                     ),
                   ),
                   if ((body ?? '').isNotEmpty)
-                    Text(
-                      body!,
-                      maxLines: 2,
-                      overflow:
-                          TextOverflow.ellipsis,
-                    ),
+                    Text(body!, maxLines: 2, overflow: TextOverflow.ellipsis),
                 ],
               ),
             ),

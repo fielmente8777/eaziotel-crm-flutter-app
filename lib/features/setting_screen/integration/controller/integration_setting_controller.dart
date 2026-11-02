@@ -10,6 +10,7 @@
 //   4. BUTTONS        : Connect / Disconnect
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -210,11 +211,7 @@ class IntegrationSettingController extends GetxController {
         propertyId: propertyId,
       );
 
-      Get.snackbar(
-        'Saved',
-        'Search Console settings saved.',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      AppSnackbar.auto('Saved', message: 'Search Console settings saved.');
       return null;
     } catch (e) {
       return e.toString().replaceFirst('Exception: ', '');
@@ -314,6 +311,6 @@ class IntegrationSettingController extends GetxController {
   }
 
   void _message(String title, String text) {
-    Get.snackbar(title, text, snackPosition: SnackPosition.BOTTOM);
+    AppSnackbar.auto(title, message: text);
   }
 }

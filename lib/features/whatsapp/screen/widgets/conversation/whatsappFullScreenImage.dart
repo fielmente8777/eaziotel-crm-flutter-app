@@ -21,17 +21,29 @@ class WhatsappFullScreenImage extends StatelessWidget {
                 // boundaryMargin: const EdgeInsets.all(100),
                 // panEnabled: true,
                 // scaleEnabled: true,
-                child: Image.file(
-                  File(imagePath),
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) {
-                    return const Icon(
-                      Icons.broken_image_outlined,
-                      color: Colors.white,
-                      size: 60,
-                    );
-                  },
-                ),
+                // a local file, or a URL (template header image)
+                child: imagePath.startsWith('http')
+                    ? Image.network(
+                        imagePath,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const Icon(
+                              Icons.broken_image_outlined,
+                              color: Colors.white,
+                              size: 60,
+                            ),
+                      )
+                    : Image.file(
+                        File(imagePath),
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) {
+                          return const Icon(
+                            Icons.broken_image_outlined,
+                            color: Colors.white,
+                            size: 60,
+                          );
+                        },
+                      ),
               ),
             ),
             Positioned(

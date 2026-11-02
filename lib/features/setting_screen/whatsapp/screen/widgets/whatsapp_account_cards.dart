@@ -1,19 +1,21 @@
 // ============================================================
-// ACCOUNT CARDS
+// ACCOUNT CARD  (web: Channels/Whatsapp/components/AccountCard.jsx)
 //
-// This file has two cards. Both read data from controller.info:
-//   1. WhatsappAccountCard : name, WABA ID, Business ID
-//   2. WhatsappPhoneCard   : number, quality rating, platform, mode
+// One card (web shows the phone inside the account card):
+//   top    : green banner - verified name, phone number, quality pill,
+//            "Messaging on / off" (Cloud API + LIVE = on, same as web)
+//   tiles  : Account name, WABA ID (copy), Business ID (copy),
+//            Account mode, Cloud API
+// Data: controller.info.
 // ============================================================
 
-import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../../screen/widgets/setting_section_card.dart';
 import '../../controller/whatsapp_setting_controller.dart';
+import 'wa_ui.dart';
 
-/// "WhatsApp Business Account" card: name, WABA ID, Business ID
 class WhatsappAccountCard extends StatelessWidget {
   const WhatsappAccountCard({super.key, required this.controller});
 
@@ -23,99 +25,11 @@ class WhatsappAccountCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = SettingPalette(context);
 
-    return SettingSectionCard(
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: p.softCard,
       child: Obx(() {
         final info = controller.info.value;
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.chat_outlined, size: 14, color: p.subText),
-                const SizedBox(width: 6),
-                Text(
-                  'WHATSAPP BUSINESS ACCOUNT',
-                  style: TextStyle(
-                    color: p.subText,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.4,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              info.accountName,
-              style: TextStyle(
-                color: p.primary,
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            _line(p, 'WABA ID', info.wabaId),
-            _line(p, 'Business ID', info.businessId),
-          ],
-        );
-      }),
-    );
-  }
-
-  Widget _line(SettingPalette p, String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 2),
-      child: SelectableText.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: '$label:  ',
-              style: TextStyle(color: p.subText),
-            ),
-            TextSpan(
-              text: value,
-              style: TextStyle(color: p.text),
-            ),
-          ],
-        ),
-        style: const TextStyle(fontSize: 12.5),
-      ),
-    );
-  }
-}
-
-/// "Phone Number" card: number, quality rating, platform, account mode
-class WhatsappPhoneCard extends StatelessWidget {
-  const WhatsappPhoneCard({super.key, required this.controller});
-
-  final WhatsappSettingController controller;
-
-  Color _qualityColor(String rating) {
-    switch (rating.toLowerCase()) {
-      case 'green':
-      case 'high':
-        return TAppColors.success;
-      case 'yellow':
-      case 'medium':
-        return TAppColors.warning;
-      case 'red':
-      case 'low':
-        return TAppColors.error;
-      default:
-        return TAppColors.info;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = SettingPalette(context);
-
-    return SettingSectionCard(
-      child: Obx(() {
-        final info = controller.info.value;
-
-        final quality = info.qualityRating;
 
         // Same as web: messages go only when Cloud API + LIVE
         final isCloudApi = info.platform.toUpperCase() == 'CLOUD_API';
@@ -123,148 +37,178 @@ class WhatsappPhoneCard extends StatelessWidget {
         final connected = isCloudApi && isLive;
 
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              spacing: 12,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.phone_outlined, size: 14, color: p.primary),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Phone Number',
-                      style: TextStyle(color: p.primary, fontSize: 12.5),
-                    ),
-                  ],
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Quality Rating: ',
-                      style: TextStyle(color: p.subText, fontSize: 12),
-                    ),
-                    _Pill(label: quality, color: _qualityColor(quality)),
-                  ],
-                ),
-                _Pill(
-                  label: connected ? 'Message Enabled' : 'Messaging Disabled',
-                  color: connected ? TAppColors.info : p.subText,
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            SelectableText(
-              info.phoneNumber,
-              style: TextStyle(
-                color: p.text,
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            Text(
-              info.verifiedName,
-              style: TextStyle(color: p.subText, fontSize: 12),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                _Box(
-                  label: 'Cloud API',
-                  value: connected ? 'Connected' : 'Not Connected',
-                  color: connected ? TAppColors.success : TAppColors.error,
-                ),
-                _Box(
-                  label: 'Platform',
-                  value: info.platform.isEmpty ? '—' : info.platform,
-                  color: isCloudApi ? TAppColors.success : p.text,
-                ),
-                _Box(
-                  label: 'Account Mode',
-                  value: info.accountMode.isEmpty ? '—' : info.accountMode,
-                  color: isLive ? TAppColors.success : p.subText,
-                ),
-              ],
-            ),
-            if (!isCloudApi)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  'Requires Cloud API to send messages',
-                  style: TextStyle(color: TAppColors.error, fontSize: 11.5),
+            // ---------- banner ----------
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF008069), Color(0xFF25D366)],
                 ),
               ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.chat_rounded,
+                      color: Colors.white,
+                      size: 26,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          info.verifiedName.isEmpty
+                              ? info.accountName
+                              : info.verifiedName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        SelectableText(
+                          info.phoneNumber,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.92),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          connected
+                              ? Icons.check_circle_rounded
+                              : Icons.pause_circle_rounded,
+                          size: 14,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          connected ? 'Messaging on' : 'Messaging off',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            // ---------- details ----------
+            Padding(
+              padding: const EdgeInsets.all(14),
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  final cols = box.maxWidth >= 420 ? 2 : 1;
+                  final w = (box.maxWidth - 10 * (cols - 1)) / cols;
+
+                  final tiles = [
+                    WaInfoTile(label: 'Account name', value: info.accountName),
+                    WaInfoTile(
+                      label: 'Quality rating',
+                      value: info.qualityRating,
+                      valueWidget: Align(
+                        alignment: Alignment.centerLeft,
+                        child: WaPill(
+                          label: info.qualityRating,
+                          color: WaColors.status(info.qualityRating),
+                        ),
+                      ),
+                    ),
+                    WaInfoTile(
+                      label: 'WABA ID',
+                      value: info.wabaId,
+                      copy: true,
+                    ),
+                    WaInfoTile(
+                      label: 'Business ID',
+                      value: info.businessId,
+                      copy: true,
+                    ),
+                    WaInfoTile(
+                      label: 'Account mode',
+                      value: info.accountMode,
+                      valueWidget: Align(
+                        alignment: Alignment.centerLeft,
+                        child: WaPill(
+                          label: info.accountMode,
+                          color: isLive ? WaColors.green : WaColors.amber,
+                        ),
+                      ),
+                    ),
+                    WaInfoTile(
+                      label: 'Cloud API',
+                      value: isCloudApi ? 'Connected' : 'Not connected',
+                      valueWidget: Align(
+                        alignment: Alignment.centerLeft,
+                        child: WaPill(
+                          label: isCloudApi ? 'Connected' : 'Not connected',
+                          color: isCloudApi ? WaColors.green : WaColors.red,
+                        ),
+                      ),
+                    ),
+                  ];
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [
+                          for (final t in tiles) SizedBox(width: w, child: t),
+                        ],
+                      ),
+                      if (!isCloudApi) ...[
+                        const SizedBox(height: 10),
+                        Text(
+                          'Messages need the Cloud API. Connect it in Meta Business.',
+                          style: TextStyle(color: WaColors.red, fontSize: 12),
+                        ),
+                      ],
+                    ],
+                  );
+                },
+              ),
+            ),
           ],
         );
       }),
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill({required this.label, required this.color});
-
-  final String label;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-}
-
-class _Box extends StatelessWidget {
-  const _Box({required this.label, required this.value, required this.color});
-
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = SettingPalette(context);
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: p.border),
-      ),
-      child: Text.rich(
-        TextSpan(
-          children: [
-            TextSpan(
-              text: '$label:  ',
-              style: TextStyle(color: p.primary),
-            ),
-            TextSpan(
-              text: value,
-              style: TextStyle(color: color, fontWeight: FontWeight.w600),
-            ),
-          ],
-        ),
-        style: const TextStyle(fontSize: 12),
-      ),
     );
   }
 }

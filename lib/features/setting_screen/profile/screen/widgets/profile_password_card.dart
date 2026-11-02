@@ -1,3 +1,4 @@
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -57,7 +58,7 @@ class SettingPasswordCard extends StatelessWidget {
             Obx(() {
               final saving = controller.isChangingPassword.value;
 
-              return ElevatedButton(
+              return AppElevatedButton(
                 style: settingSmallButton(),
                 onPressed: saving ? null : controller.changePassword,
                 child: Text(saving ? 'Saving...' : 'Confirm'),
@@ -120,7 +121,7 @@ class _PasswordFieldState extends State<_PasswordField> {
             decoration: InputDecoration(
               hintText: widget.hint,
               isDense: true,
-              suffixIcon: IconButton(
+              suffixIcon: PressIconButton(
                 onPressed: () => setState(() => _visible = !_visible),
                 icon: Icon(
                   _visible

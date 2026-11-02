@@ -6,6 +6,7 @@
 //   Connect -> controller.connectExotel (POST /api/v1/call/auth/connect)
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -95,7 +96,7 @@ class _ExotelConnectDialogState extends State<_ExotelConnectDialog> {
                 isDense: true,
                 hintText: hint,
                 suffixIcon: secret
-                    ? IconButton(
+                    ? PressIconButton(
                         onPressed: () =>
                             setState(() => showSecrets = !showSecrets),
                         icon: Icon(
@@ -139,7 +140,7 @@ class _ExotelConnectDialogState extends State<_ExotelConnectDialog> {
                       ),
                     ),
                   ),
-                  IconButton(
+                  PressIconButton(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: Icon(Icons.close, color: p.subText),
                   ),
@@ -175,7 +176,7 @@ class _ExotelConnectDialogState extends State<_ExotelConnectDialog> {
                 child: Obx(() {
                   final busy = widget.controller.isConnectingExotel.value;
 
-                  return ElevatedButton.icon(
+                  return AppElevatedButton.icon(
                     style: settingSmallButton(),
                     onPressed: busy ? null : _connect,
                     icon: const Icon(Icons.link, size: 18),

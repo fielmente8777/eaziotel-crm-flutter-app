@@ -1,3 +1,4 @@
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/utils/res/t_responsive.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -75,7 +76,7 @@ class SettingUrlsCard extends StatelessWidget {
                 ],
               ),
             Divider(height: 32, color: p.border),
-            ElevatedButton(
+            AppElevatedButton(
               style: settingSmallButton(),
               onPressed: controller.saveLinks,
               child: const Text('Save'),
@@ -179,7 +180,7 @@ class _LinkListState extends State<_LinkList> {
                           style: TextStyle(color: p.primary, fontSize: 13),
                         ),
                       ),
-                      IconButton(
+                      PressIconButton(
                         tooltip: 'Edit',
                         visualDensity: VisualDensity.compact,
                         onPressed: () => _edit(link),
@@ -189,7 +190,7 @@ class _LinkListState extends State<_LinkList> {
                           color: p.subText,
                         ),
                       ),
-                      IconButton(
+                      PressIconButton(
                         tooltip: 'Delete',
                         visualDensity: VisualDensity.compact,
                         onPressed: () {
@@ -219,7 +220,7 @@ class _LinkListState extends State<_LinkList> {
               hintText: widget.hint,
               isDense: true,
               errorText: _error,
-              suffixIcon: IconButton(
+              suffixIcon: PressIconButton(
                 tooltip: 'Add',
                 onPressed: _submit,
                 icon: Icon(Icons.check, size: 18, color: p.primary),
@@ -230,7 +231,7 @@ class _LinkListState extends State<_LinkList> {
           const SizedBox(height: 8),
         ],
 
-        OutlinedButton.icon(
+        AppOutlinedButton.icon(
           onPressed: _adding
               ? _submit
               : () {

@@ -19,14 +19,10 @@ class WhatsappTemplateResponse {
       responseStatusCode: json['responseStatusCode'] as int?,
       responseMessage: json['responseMessage'] as String?,
       request: json['request'] != null
-          ? TemplateRequest.fromJson(
-              json['request'] as Map<String, dynamic>,
-            )
+          ? TemplateRequest.fromJson(json['request'] as Map<String, dynamic>)
           : null,
       result: json['result'] != null
-          ? TemplateResult.fromJson(
-              json['result'] as Map<String, dynamic>,
-            )
+          ? TemplateResult.fromJson(json['result'] as Map<String, dynamic>)
           : null,
     );
   }
@@ -47,11 +43,7 @@ class TemplateRequest {
   final String? basesurl;
   final String? endpoint;
 
-  TemplateRequest({
-    this.method,
-    this.basesurl,
-    this.endpoint,
-  });
+  TemplateRequest({this.method, this.basesurl, this.endpoint});
 
   factory TemplateRequest.fromJson(Map<String, dynamic> json) {
     return TemplateRequest(
@@ -62,11 +54,7 @@ class TemplateRequest {
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'method': method,
-      'basesurl': basesurl,
-      'endpoint': endpoint,
-    };
+    return {'method': method, 'basesurl': basesurl, 'endpoint': endpoint};
   }
 }
 
@@ -74,57 +62,39 @@ class TemplateResult {
   final TemplateDocs? docs;
   final TemplatePaging? paging;
 
-  TemplateResult({
-    this.docs,
-    this.paging,
-  });
+  TemplateResult({this.docs, this.paging});
 
   factory TemplateResult.fromJson(Map<String, dynamic> json) {
     return TemplateResult(
       docs: json['docs'] != null
-          ? TemplateDocs.fromJson(
-              json['docs'] as Map<String, dynamic>,
-            )
+          ? TemplateDocs.fromJson(json['docs'] as Map<String, dynamic>)
           : null,
       paging: json['paging'] != null
-          ? TemplatePaging.fromJson(
-              json['paging'] as Map<String, dynamic>,
-            )
+          ? TemplatePaging.fromJson(json['paging'] as Map<String, dynamic>)
           : null,
     );
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'docs': docs?.toJson(),
-      'paging': paging?.toJson(),
-    };
+    return {'docs': docs?.toJson(), 'paging': paging?.toJson()};
   }
 }
 
 class TemplateDocs {
   final List<WhatsappTemplate>? data;
 
-  TemplateDocs({
-    this.data,
-  });
+  TemplateDocs({this.data});
 
   factory TemplateDocs.fromJson(Map<String, dynamic> json) {
     return TemplateDocs(
       data: (json['data'] as List?)
-          ?.map(
-            (e) => WhatsappTemplate.fromJson(
-              e as Map<String, dynamic>,
-            ),
-          )
+          ?.map((e) => WhatsappTemplate.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'data': data?.map((e) => e.toJson()).toList(),
-    };
+    return {'data': data?.map((e) => e.toJson()).toList()};
   }
 }
 
@@ -163,11 +133,7 @@ class WhatsappTemplate {
       previousCategory: json['previous_category'] as String?,
       parameterFormat: json['parameter_format'] as String?,
       components: (json['components'] as List?)
-          ?.map(
-            (e) => TemplateComponent.fromJson(
-              e as Map<String, dynamic>,
-            ),
-          )
+          ?.map((e) => TemplateComponent.fromJson(e as Map<String, dynamic>))
           .toList(),
       language: json['language'] as String?,
       status: json['status'] as String?,
@@ -177,8 +143,7 @@ class WhatsappTemplate {
       isPrimaryDeviceDeliveryOnly:
           json['is_primary_device_delivery_only'] as bool?,
       id: json['id'] as String?,
-      messageSendTtlSeconds:
-          json['message_send_ttl_seconds'] as int?,
+      messageSendTtlSeconds: json['message_send_ttl_seconds'] as int?,
     );
   }
 
@@ -225,21 +190,13 @@ class TemplateComponent {
       format: json['format'] as String?,
       text: json['text'] as String?,
       example: json['example'] != null
-          ? TemplateExample.fromJson(
-              json['example'] as Map<String, dynamic>,
-            )
+          ? TemplateExample.fromJson(json['example'] as Map<String, dynamic>)
           : null,
       buttons: (json['buttons'] as List?)
-          ?.map(
-            (e) => TemplateButton.fromJson(
-              e as Map<String, dynamic>,
-            ),
-          )
+          ?.map((e) => TemplateButton.fromJson(e as Map<String, dynamic>))
           .toList(),
-      addSecurityRecommendation:
-          json['add_security_recommendation'] as bool?,
-      codeExpirationMinutes:
-          json['code_expiration_minutes'] as int?,
+      addSecurityRecommendation: json['add_security_recommendation'] as bool?,
+      codeExpirationMinutes: json['code_expiration_minutes'] as int?,
     );
   }
 
@@ -261,19 +218,14 @@ class TemplateExample {
   final List<String>? headerText;
   final List<String>? headerHandle;
 
-  TemplateExample({
-    this.bodyText,
-    this.headerText,
-    this.headerHandle,
-  });
+  TemplateExample({this.bodyText, this.headerText, this.headerHandle});
 
   factory TemplateExample.fromJson(Map<String, dynamic> json) {
     return TemplateExample(
       bodyText: (json['body_text'] as List?)
           ?.map(
-            (e) => (e as List?)
-                    ?.map((item) => item.toString())
-                    .toList() ??
+            (e) =>
+                (e as List?)?.map((item) => item.toString()).toList() ??
                 <String>[],
           )
           .toList(),
@@ -301,55 +253,37 @@ class TemplateButton {
   final String? url;
   final List<String>? example;
 
-  TemplateButton({
-    this.type,
-    this.text,
-    this.url,
-    this.example,
-  });
+  TemplateButton({this.type, this.text, this.url, this.example});
 
   factory TemplateButton.fromJson(Map<String, dynamic> json) {
     return TemplateButton(
       type: json['type'] as String?,
       text: json['text'] as String?,
       url: json['url'] as String?,
-      example: (json['example'] as List?)
-          ?.map((e) => e.toString())
-          .toList(),
+      example: (json['example'] as List?)?.map((e) => e.toString()).toList(),
     );
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'type': type,
-      'text': text,
-      'url': url,
-      'example': example,
-    };
+    return {'type': type, 'text': text, 'url': url, 'example': example};
   }
 }
 
 class TemplatePaging {
   final TemplateCursors? cursors;
 
-  TemplatePaging({
-    this.cursors,
-  });
+  TemplatePaging({this.cursors});
 
   factory TemplatePaging.fromJson(Map<String, dynamic> json) {
     return TemplatePaging(
       cursors: json['cursors'] != null
-          ? TemplateCursors.fromJson(
-              json['cursors'] as Map<String, dynamic>,
-            )
+          ? TemplateCursors.fromJson(json['cursors'] as Map<String, dynamic>)
           : null,
     );
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'cursors': cursors?.toJson(),
-    };
+    return {'cursors': cursors?.toJson()};
   }
 }
 
@@ -357,10 +291,7 @@ class TemplateCursors {
   final String? before;
   final String? after;
 
-  TemplateCursors({
-    this.before,
-    this.after,
-  });
+  TemplateCursors({this.before, this.after});
 
   factory TemplateCursors.fromJson(Map<String, dynamic> json) {
     return TemplateCursors(
@@ -370,9 +301,6 @@ class TemplateCursors {
   }
 
   Map<String, dynamic> toJson() {
-    return {
-      'before': before,
-      'after': after,
-    };
+    return {'before': before, 'after': after};
   }
 }

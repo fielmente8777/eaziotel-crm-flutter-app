@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-class WhatsappErrorView
-    extends StatelessWidget {
+class WhatsappErrorView extends StatelessWidget {
   final String message;
   final VoidCallback onRetry;
 
@@ -17,15 +16,9 @@ class WhatsappErrorView
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            message,
-            textAlign: TextAlign.center,
-          ),
+          Text(message, textAlign: TextAlign.center),
           const SizedBox(height: 10),
-          ElevatedButton(
-            onPressed: onRetry,
-            child: const Text('Retry'),
-          ),
+          ElevatedButton(onPressed: onRetry, child: const Text('Retry')),
         ],
       ),
     );

@@ -156,9 +156,7 @@ class _CmsScreenState extends State<CmsScreen> {
                   child: BookingCentered(
                     child: LayoutBuilder(
                       builder: (context, inner) {
-                        final cols = bookingColumns(
-                          inner.maxWidth,
-                        ).clamp(1, 3);
+                        final cols = bookingColumns(inner.maxWidth).clamp(1, 3);
                         const gap = 16.0;
                         final w = (inner.maxWidth - gap * (cols - 1)) / cols;
                         return Column(

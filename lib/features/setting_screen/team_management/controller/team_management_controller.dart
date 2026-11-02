@@ -10,6 +10,7 @@
 //   4. DELETE    : user hatana
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/core/local_storage/token_storage.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/dashboard_screen/models/ProfileMembersModel.dart';
@@ -130,7 +131,7 @@ class TeamManagementController extends GetxController {
 
       await _reloadMembers();
 
-      Get.snackbar('Success', message, snackPosition: SnackPosition.BOTTOM);
+      AppSnackbar.auto('Success', message: message);
       return null;
     } catch (e) {
       return _errorText(e);
@@ -167,9 +168,9 @@ class TeamManagementController extends GetxController {
 
       await _reloadMembers();
 
-      Get.snackbar('Deleted', message, snackPosition: SnackPosition.BOTTOM);
+      AppSnackbar.auto('Deleted', message: message);
     } catch (e) {
-      Get.snackbar('Error', _errorText(e), snackPosition: SnackPosition.BOTTOM);
+      AppSnackbar.auto('Error', message: _errorText(e));
     }
   }
 

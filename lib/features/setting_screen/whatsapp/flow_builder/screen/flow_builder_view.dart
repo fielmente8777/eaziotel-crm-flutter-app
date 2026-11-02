@@ -10,6 +10,7 @@
 //      phone  : screen chips, content, preview stacked
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/utils/res/t_responsive.dart';
 import 'package:eazotel/utils/res/t_responsive_builder.dart';
 import 'package:flutter/material.dart';
@@ -195,13 +196,13 @@ class _FlowNameDialogState extends State<_FlowNameDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        AppTextButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
         ValueListenableBuilder(
           valueListenable: _name,
-          builder: (context, value, _) => ElevatedButton(
+          builder: (context, value, _) => AppElevatedButton(
             style: waPrimaryButton(context, color: Colors.green),
             onPressed: value.text.trim().isEmpty ? null : _save,
             child: const Text('Save and continue'),
@@ -295,7 +296,7 @@ class _Header extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton(
+              PressIconButton(
                 tooltip: 'Back to templates',
                 onPressed: c.isPublishing.value ? null : c.backToTemplates,
                 icon: Icon(Icons.arrow_back, color: p.text),
@@ -319,7 +320,7 @@ class _Header extends StatelessWidget {
               ),
             ],
           ),
-          ElevatedButton.icon(
+          AppElevatedButton.icon(
             style: waPrimaryButton(context, color: Colors.green),
             onPressed: c.isPublishing.value ? null : c.publish,
             icon: Icon(
@@ -391,7 +392,7 @@ class _ScreenList extends StatelessWidget {
                           ),
                         ),
                         if (c.screens.length > 1)
-                          IconButton(
+                          PressIconButton(
                             tooltip: 'Delete screen',
                             visualDensity: VisualDensity.compact,
                             onPressed: () => c.removeScreen(c.screens[i]),
@@ -412,7 +413,7 @@ class _ScreenList extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 4),
-          OutlinedButton.icon(
+          AppOutlinedButton.icon(
             style: waOutlineButton(context),
             onPressed: c.addScreen,
             icon: const Icon(Icons.add, size: 18),
@@ -524,7 +525,7 @@ class _Content extends StatelessWidget {
               ),
             Align(
               alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
+              child: AppOutlinedButton.icon(
                 style: waOutlineButton(context),
                 onPressed: c.addField,
                 icon: const Icon(Icons.add, size: 18),
@@ -586,7 +587,7 @@ class _FieldCard extends StatelessWidget {
                   onChanged: (v) => field.required.value = v,
                 ),
               ),
-              IconButton(
+              PressIconButton(
                 tooltip: 'Delete field',
                 visualDensity: VisualDensity.compact,
                 onPressed: onRemove,
@@ -690,7 +691,7 @@ class _Preview extends StatelessWidget {
                 ),
               ),
             const SizedBox(height: 4),
-            ElevatedButton(
+            AppElevatedButton(
               style: waPrimaryButton(context, color: Colors.green),
               onPressed: () {},
               child: const Text('Submit'),

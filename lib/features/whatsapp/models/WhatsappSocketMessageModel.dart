@@ -38,6 +38,9 @@ class WhatsappSocketMessageModel {
 
   final dynamic context;
 
+  /// The whole event JSON (template, button, reaction, caption, filename ...)
+  final Map<String, dynamic> raw;
+
   WhatsappSocketMessageModel({
     this.hid,
     this.conversationId,
@@ -62,11 +65,10 @@ class WhatsappSocketMessageModel {
     this.name,
     this.unreadCount,
     this.context,
+    this.raw = const {},
   });
 
-  factory WhatsappSocketMessageModel.fromJson(
-    Map<String, dynamic> json,
-  ) {
+  factory WhatsappSocketMessageModel.fromJson(Map<String, dynamic> json) {
     return WhatsappSocketMessageModel(
       hid: json['hid']?.toString(),
 
@@ -119,26 +121,21 @@ class WhatsappSocketMessageModel {
 
       unreadCount: json['unread_count'] is int
           ? json['unread_count'] as int
-          : int.tryParse(
-              json['unread_count']?.toString() ?? '',
-            ),
+          : int.tryParse(json['unread_count']?.toString() ?? ''),
 
       context: json['context'],
+      raw: json,
     );
   }
 
-  static List<WhatsappContactModel> _parseContacts(
-    dynamic value,
-  ) {
+  static List<WhatsappContactModel> _parseContacts(dynamic value) {
     if (value is! List) {
       return const [];
     }
 
     return value
         .whereType<Map<String, dynamic>>()
-        .map(
-          (e) => WhatsappContactModel.fromJson(e),
-        )
+        .map((e) => WhatsappContactModel.fromJson(e))
         .toList();
   }
 }

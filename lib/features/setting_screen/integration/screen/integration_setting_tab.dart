@@ -8,6 +8,7 @@
 // Data is in controller/, cards in widgets/.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/utils/res/t_responsive_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -279,7 +280,7 @@ class _Message extends StatelessWidget {
             ),
             if (onRetry != null) ...[
               const SizedBox(height: 12),
-              OutlinedButton.icon(
+              AppOutlinedButton.icon(
                 onPressed: onRetry,
                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
                 icon: const Icon(Icons.refresh, size: 18),

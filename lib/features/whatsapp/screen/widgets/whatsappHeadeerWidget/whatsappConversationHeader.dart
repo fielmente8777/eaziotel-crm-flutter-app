@@ -1,4 +1,7 @@
+import 'package:eazotel/common/widgets/app_button.dart';
+import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/features/Calls%20Management/screen/widgets/make_call_dialog.dart';
+import 'package:eazotel/features/leads/screen/widgets/leads_style.dart';
 import 'package:eazotel/features/whatsapp/controller/whatsappController.dart'; // own path
 import 'package:eazotel/features/whatsapp/controller/whatsapp_lead_filter_controller.dart';
 import 'package:eazotel/features/whatsapp/models/whatsappMessegesLeads.dart';
@@ -208,8 +211,6 @@ void showWhatsappFilterSheet({
   String? status,
   String? assignedTo,
 }) {
-  final isDark = Theme.of(context).brightness == Brightness.dark;
-
   final controller = WhatsappLeadFilterController(
     conversationId: conversationId,
     hid: hid,
@@ -217,51 +218,126 @@ void showWhatsappFilterSheet({
     contact: contact,
     name: name,
     status: status,
+    assignee: assignedTo,
   );
+
+  final title = name?.trim().isNotEmpty == true ? name!.trim() : contact;
 
   showModalBottomSheet(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
+    // no floating grab line from the app theme
+    showDragHandle: false,
+    useSafeArea: true,
     builder: (sheetContext) {
-      return Container(
-        width: double.infinity,
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(sheetContext).size.height * 0.9,
-        ),
-        padding: EdgeInsets.fromLTRB(
-          16,
-          12,
-          16,
-          24 + MediaQuery.of(sheetContext).viewInsets.bottom,
-        ),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF202630) : Colors.white,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: SafeArea(
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF566171)
-                        : const Color(0xFFD1D5DB),
-                    borderRadius: BorderRadius.circular(10),
+      final p = LeadsPalette(sheetContext);
+
+      // Same as the Lead Details "Update lead" sheet: opens at 62 %,
+      // drag up for 92 %, drag down to close. Header stays on top.
+      return DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.62,
+        minChildSize: 0.35,
+        maxChildSize: 0.92,
+        snap: true,
+        snapSizes: const [0.62],
+        builder: (context, scrollController) => Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: p.card,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          ),
+          child: CustomScrollView(
+            controller: scrollController,
+            slivers: [
+              // ==================================================
+              // HEADER: who + close (pinned)
+              // ==================================================
+              SliverPersistentHeader(
+                pinned: true,
+                delegate: PinnedHeaderDelegate(
+                  height: 96,
+                  background: p.card,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 14, 10, 6),
+                        child: Row(
+                          children: [
+                            WaAvatar(name: title, size: 42),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Update lead',
+                                    style: TextStyle(
+                                      color: p.text,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: -0.2,
+                                    ),
+                                  ),
+                                  Text(
+                                    title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: p.subText,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            AppIconButton(
+                              icon: Icons.close_rounded,
+                              tooltip: 'Close',
+                              variant: AppIconButtonVariant.tonal,
+                              color: p.subText,
+                              size: 38,
+                              onPressed: () => Navigator.pop(sheetContext),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(72, 0, 18, 0),
+                        child: Text(
+                          'Changes save as soon as you tap.',
+                          style: TextStyle(color: p.subText, fontSize: 12),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Divider(height: 1, color: p.border),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                WhatsappLeadFilterWidget(
-                  controller: controller,
-                  status: status,
-                  assignedTo: assignedTo,
+              ),
+
+              // ==================================================
+              // STAGE / ATTEMPTED BY / TURN AWAY / FOLLOW UP
+              // ==================================================
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  18,
+                  18,
+                  18,
+                  16 + MediaQuery.paddingOf(context).bottom,
                 ),
-              ],
-            ),
+                sliver: SliverToBoxAdapter(
+                  child: WhatsappLeadFilterWidget(
+                    controller: controller,
+                    status: status,
+                    assignedTo: assignedTo,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       );

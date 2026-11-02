@@ -10,6 +10,8 @@
 // On Save, controller.saveBusinessProfile() calls the API.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_snackbar.dart';
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -20,6 +22,8 @@ import 'package:get/get.dart';
 import '../../../screen/widgets/setting_section_card.dart';
 import '../../controller/whatsapp_setting_controller.dart';
 import '../../models/whatsapp_account_info.dart';
+import 'package:eazotel/common/widgets/app_motion.dart';
+import 'wa_ui.dart';
 
 class WhatsappBusinessProfileCard extends StatelessWidget {
   const WhatsappBusinessProfileCard({super.key, required this.controller});
@@ -30,41 +34,44 @@ class WhatsappBusinessProfileCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = SettingPalette(context);
 
-    return SettingSectionCard(
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: p.softCard,
       child: Obx(() {
         final info = controller.info.value;
         final isEditing = controller.isEditingProfile.value;
 
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // ---------- Title + Edit button ----------
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'WhatsApp Business Profile',
-                    style: TextStyle(
-                      color: p.primary,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
+            WaCardHeader(
+              icon: Icons.storefront_rounded,
+              title: 'Business profile',
+              subtitle: 'What guests see when they tap your name in WhatsApp.',
+              trailing: isEditing
+                  ? null
+                  : AppButton(
+                      label: 'Edit',
+                      icon: Icons.edit_outlined,
+                      variant: AppButtonVariant.tonal,
+                      size: AppButtonSize.small,
+                      color: WaColors.green,
+                      onPressed: controller.startEditingProfile,
                     ),
-                  ),
-                ),
-                if (!isEditing)
-                  TextButton.icon(
-                    onPressed: controller.startEditingProfile,
-                    icon: const Icon(Icons.edit_outlined, size: 14),
-                    label: const Text('Edit', style: TextStyle(fontSize: 12)),
-                  ),
-              ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 14),
 
-            if (isEditing)
-              _ProfileForm(info: info, controller: controller)
-            else
-              _ProfileView(info: info),
+            // the view and the form crossfade (FadeSwitch, 200 ms)
+            FadeSwitch(
+              child: isEditing
+                  ? _ProfileForm(
+                      key: const ValueKey('form'),
+                      info: info,
+                      controller: controller,
+                    )
+                  : _ProfileView(key: const ValueKey('view'), info: info),
+            ),
           ],
         );
       }),
@@ -76,59 +83,64 @@ class WhatsappBusinessProfileCard extends StatelessWidget {
 // VIEW MODE
 // ============================================================
 
+/// Read-only profile: photo + about on top (like the WhatsApp contact
+/// screen), then email / address / industry / websites
 class _ProfileView extends StatelessWidget {
-  const _ProfileView({required this.info});
+  const _ProfileView({super.key, required this.info});
 
   final WhatsappAccountInfo info;
 
   @override
   Widget build(BuildContext context) {
     final p = SettingPalette(context);
+    final about = info.about.trim();
 
-    Widget item(String label, String value) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
           children: [
-            Text(label, style: TextStyle(color: p.subText, fontSize: 10.5)),
-            const SizedBox(height: 1),
-            SelectableText(
-              value,
-              style: TextStyle(color: p.text, fontSize: 12.5),
+            CircleAvatar(
+              radius: 32,
+              backgroundColor: WaColors.green.withValues(alpha: 0.12),
+              foregroundImage: info.profilePicture.startsWith('http')
+                  ? NetworkImage(info.profilePicture)
+                  : null,
+              child: const Icon(
+                Icons.storefront_rounded,
+                color: WaColors.green,
+                size: 28,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'About',
+                    style: TextStyle(color: p.subText, fontSize: 11.5),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    about.isEmpty || about == '-' ? 'No about text yet' : about,
+                    style: TextStyle(color: p.text, fontSize: 14, height: 1.35),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
-      );
-    }
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              item('About', info.about),
-              item('Email', info.email),
-              item('Address', info.address),
-              item('Industry', info.industry),
-              item(
-                'Website',
-                info.websites.isEmpty ? '-' : info.websites.join('\n'),
-              ),
-              item('Platform', 'WhatsApp'),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        CircleAvatar(
-          radius: 24,
-          backgroundColor: p.primary.withValues(alpha: 0.15),
-          foregroundImage: info.profilePicture.startsWith('http')
-              ? NetworkImage(info.profilePicture)
-              : null,
-          child: Icon(Icons.storefront_outlined, color: p.primary),
+        const SizedBox(height: 14),
+        WaInfoTile(label: 'Email', value: info.email, copy: true),
+        const SizedBox(height: 8),
+        WaInfoTile(label: 'Address', value: info.address),
+        const SizedBox(height: 8),
+        WaInfoTile(label: 'Industry', value: info.industry),
+        const SizedBox(height: 8),
+        WaInfoTile(
+          label: info.websites.length > 1 ? 'Websites' : 'Website',
+          value: info.websites.isEmpty ? '-' : info.websites.join('\n'),
         ),
       ],
     );
@@ -140,7 +152,7 @@ class _ProfileView extends StatelessWidget {
 // ============================================================
 
 class _ProfileForm extends StatefulWidget {
-  const _ProfileForm({required this.info, required this.controller});
+  const _ProfileForm({super.key, required this.info, required this.controller});
 
   final WhatsappAccountInfo info;
   final WhatsappSettingController controller;
@@ -192,10 +204,9 @@ class _ProfileFormState extends State<_ProfileForm> {
 
     final size = file.lengthSync() ?? await file.length() ?? 0;
     if (size > 5 * 1024 * 1024) {
-      Get.snackbar(
+      AppSnackbar.auto(
         'Image too large',
-        'Profile photo should be less than 5MB.',
-        snackPosition: SnackPosition.BOTTOM,
+        message: 'Profile photo should be less than 5MB.',
       );
       return;
     }
@@ -382,7 +393,7 @@ class _ProfileFormState extends State<_ProfileForm> {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              OutlinedButton(
+              AppOutlinedButton(
                 onPressed: isSaving ? null : controller.cancelEditingProfile,
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 40),
@@ -395,7 +406,7 @@ class _ProfileFormState extends State<_ProfileForm> {
                 child: const Text('Cancel'),
               ),
               const SizedBox(width: 10),
-              ElevatedButton(
+              AppElevatedButton(
                 style: settingSmallButton(),
                 onPressed: isSaving ? null : _save,
                 child: Text(isSaving ? 'Saving...' : 'Save'),

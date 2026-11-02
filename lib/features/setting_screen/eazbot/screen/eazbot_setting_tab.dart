@@ -8,6 +8,7 @@
 // Data is in controller/, APIs in services/.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/utils/res/t_responsive_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -37,11 +38,11 @@ class EazbotSettingTab extends StatelessWidget {
           'with these settings.',
         ),
         actions: [
-          TextButton(
+          AppTextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('Cancel'),
           ),
-          TextButton(
+          AppTextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Publish'),
           ),
@@ -86,7 +87,7 @@ class EazbotSettingTab extends StatelessWidget {
               // ---------- Publish ----------
               Align(
                 alignment: Alignment.centerRight,
-                child: ElevatedButton.icon(
+                child: AppElevatedButton.icon(
                   style: settingSmallButton(),
                   onPressed: publishing
                       ? null
@@ -115,7 +116,7 @@ class EazbotSettingTab extends StatelessWidget {
               // ---------- Previous / Next ----------
               Row(
                 children: [
-                  OutlinedButton(
+                  AppOutlinedButton(
                     onPressed: isFirst ? null : controller.previous,
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 40),
@@ -124,7 +125,7 @@ class EazbotSettingTab extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   if (!isLast)
-                    ElevatedButton(
+                    AppElevatedButton(
                       onPressed: controller.next,
                       style: settingSmallButton(),
                       child: const Text('Next'),

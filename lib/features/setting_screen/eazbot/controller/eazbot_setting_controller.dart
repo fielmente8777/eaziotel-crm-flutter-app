@@ -11,6 +11,7 @@
 //   5. INSTALL CODE   : the script to put on the website
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -267,6 +268,6 @@ class EazbotSettingController extends GetxController {
 <script src="$scriptUrl"></script>''';
 
   void _message(String title, String text) {
-    Get.snackbar(title, text, snackPosition: SnackPosition.BOTTOM);
+    AppSnackbar.auto(title, message: text);
   }
 }

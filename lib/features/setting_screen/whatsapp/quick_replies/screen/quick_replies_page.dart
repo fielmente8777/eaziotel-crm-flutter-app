@@ -8,6 +8,7 @@
 //   form  : name, message, three upload boxes, chosen files (remove with x)
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -44,7 +45,7 @@ class QuickRepliesPage extends StatelessWidget {
               title: 'Quick Replies',
               subtitle:
                   'Reusable replies with text, images, videos and documents',
-              action: ElevatedButton.icon(
+              action: AppElevatedButton.icon(
                 style: waPrimaryButton(context),
                 onPressed: c.startCreate,
                 icon: const Icon(Icons.add, size: 18),
@@ -118,7 +119,7 @@ class _ListView extends StatelessWidget {
               return _Empty(
                 icon: Icons.cloud_off_outlined,
                 text: "Couldn't load quick replies.",
-                action: TextButton.icon(
+                action: AppTextButton.icon(
                   onPressed: c.load,
                   icon: const Icon(Icons.refresh),
                   label: const Text('Try again'),
@@ -134,7 +135,7 @@ class _ListView extends StatelessWidget {
                     ? 'No quick replies yet. Create one to get started.'
                     : 'No replies match your search.',
                 action: c.totalReplies == 0
-                    ? ElevatedButton.icon(
+                    ? AppElevatedButton.icon(
                         style: waPrimaryButton(context),
                         onPressed: c.startCreate,
                         icon: const Icon(Icons.add, size: 18),
@@ -301,13 +302,13 @@ class _ReplyCard extends StatelessWidget {
                 const SizedBox(width: 6),
                 Column(
                   children: [
-                    IconButton(
+                    PressIconButton(
                       tooltip: 'Edit',
                       visualDensity: VisualDensity.compact,
                       onPressed: deleting ? null : onEdit,
                       icon: Icon(Icons.edit_outlined, color: p.text, size: 20),
                     ),
-                    IconButton(
+                    PressIconButton(
                       tooltip: 'Delete',
                       visualDensity: VisualDensity.compact,
                       onPressed: deleting ? null : onDelete,
@@ -502,12 +503,12 @@ class _FormView extends StatelessWidget {
                   runSpacing: 10,
                   alignment: WrapAlignment.end,
                   children: [
-                    OutlinedButton(
+                    AppOutlinedButton(
                       style: waOutlineButton(context),
                       onPressed: c.isSaving.value ? null : c.cancelForm,
                       child: const Text('Cancel'),
                     ),
-                    ElevatedButton.icon(
+                    AppElevatedButton.icon(
                       style: waPrimaryButton(context),
                       onPressed: c.canSave && !c.isSaving.value ? c.save : null,
                       icon: Icon(
@@ -650,7 +651,7 @@ class _AttachmentChip extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
+          PressIconButton(
             tooltip: 'Remove',
             visualDensity: VisualDensity.compact,
             onPressed: onRemove,

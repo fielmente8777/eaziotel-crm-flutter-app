@@ -43,6 +43,31 @@ class LeadsPalette {
 
   /// Text in that color on a tinted background: make it a bit lighter in dark
   Color onTint(Color c) => isDark ? Color.lerp(c, Colors.white, .35)! : c;
+
+  /// Card of the Lead Details tabs (Overview / Notes / Timeline):
+  /// soft shadow in light, hairline border in dark
+  BoxDecoration get softCard => BoxDecoration(
+    color: card,
+    borderRadius: BorderRadius.circular(18),
+    border: isDark ? Border.all(color: border) : null,
+    boxShadow: isDark
+        ? null
+        : [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
+  );
+
+  /// Small uppercase title above a card's rows ("CONTACT", "NOTES")
+  TextStyle get sectionTitle => TextStyle(
+    color: subText,
+    fontSize: 11,
+    fontWeight: FontWeight.w700,
+    letterSpacing: 0.8,
+  );
 }
 
 class LeadsStyle {

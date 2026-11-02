@@ -11,6 +11,7 @@
 // for each (like "Rahul"), so separate boxes appear for them.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'dart:convert';
 
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
@@ -554,6 +555,6 @@ class MessageTemplateController extends GetxController {
       .toList();
 
   void _toast(String title, String message) {
-    Get.snackbar(title, message, snackPosition: SnackPosition.BOTTOM);
+    AppSnackbar.auto(title, message: message);
   }
 }

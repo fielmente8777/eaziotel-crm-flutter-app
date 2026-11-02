@@ -10,6 +10,7 @@
 //   4. SAVE               : send the whole setting to the server
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/core/api/apiexception/api_exception.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/whatsapp/models/whatsappTemaplateModle.dart';
@@ -286,20 +287,18 @@ class NotificationSettingController extends GetxController {
         body: _saveBody(),
       );
 
-      Get.snackbar(
+      AppSnackbar.auto(
         'Saved',
-        'Notification settings have been updated.',
-        snackPosition: SnackPosition.BOTTOM,
+        message: 'Notification settings have been updated.',
       );
     } catch (e) {
       debugPrint('NOTIFICATION: save error: $e');
 
-      Get.snackbar(
+      AppSnackbar.auto(
         'Error',
-        e is ApiException
+        message: e is ApiException
             ? e.message
             : e.toString().replaceFirst('Exception: ', ''),
-        snackPosition: SnackPosition.BOTTOM,
       );
     } finally {
       isSaving.value = false;

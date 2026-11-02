@@ -16,6 +16,9 @@ class WaPalette {
   WaPalette(BuildContext context)
     : isDark = Theme.of(context).brightness == Brightness.dark;
 
+  /// When there is no build context (e.g. a banner from a socket event)
+  const WaPalette.fromDark(this.isDark);
+
   final bool isDark;
 
   /// WhatsApp green (tab, badge, button)

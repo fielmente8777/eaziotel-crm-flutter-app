@@ -6,6 +6,7 @@
 //   tablet / window: button to the right of the title
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -48,7 +49,7 @@ class TeamHeader extends StatelessWidget {
       ),
     );
 
-    final addButton = OutlinedButton.icon(
+    final addButton = AppOutlinedButton.icon(
       onPressed: () => showTeamUserForm(context, controller),
       icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
       label: const Text('Add New User'),

@@ -44,7 +44,23 @@ class WhatsappBilling {
     required this.freeUsed,
     required this.freeRemaining,
     required this.usage,
+    this.lowBalanceThreshold = 0,
+    this.marketingRate = 0,
+    this.serviceRate = 0,
+    this.recent = const [],
   });
+
+  /// wallet.lowBalanceThreshold - at or below it the web shows a red alert
+  final double lowBalanceThreshold;
+
+  /// Price of one message (for "≈ messages" in Add credits)
+  final double marketingRate;
+  final double serviceRate;
+
+  /// recentTransactions (newest first; Overview shows 5)
+  final List<WalletEntry> recent;
+
+  bool get isLow => balance <= lowBalanceThreshold;
 
   // ---------- Wallet ----------
   final double balance; // Available balance
@@ -100,6 +116,14 @@ class WhatsappBilling {
       freeLimit: _toInt(freeTier['serviceLimit']),
       freeUsed: _toInt(freeTier['serviceUsed']),
       freeRemaining: _toInt(freeTier['serviceRemaining']),
+      lowBalanceThreshold: _toDouble(wallet['lowBalanceThreshold']),
+      marketingRate: _toDouble(rates['marketing']),
+      serviceRate: _toDouble(rates['service']),
+      recent: [
+        if (json['recentTransactions'] is List)
+          for (final t in json['recentTransactions'] as List)
+            if (t is Map) WalletEntry.fromJson(Map<String, dynamic>.from(t)),
+      ],
       usage: [
         BillingUsageRow.fromJson(
           type: 'Marketing',
@@ -132,6 +156,35 @@ class WhatsappBilling {
       ],
     );
   }
+}
+
+/// One line of billing.recentTransactions
+/// { id, type: CREDIT | DEBIT | REFUND, amount, note, createdAt }
+class WalletEntry {
+  const WalletEntry({
+    required this.id,
+    required this.type,
+    required this.amount,
+    required this.note,
+    required this.createdAt,
+  });
+
+  final String id;
+  final String type;
+  final double amount;
+  final String note;
+  final DateTime? createdAt;
+
+  /// money came in (green "+"), else went out (red "−")
+  bool get isCredit => type == 'CREDIT' || type == 'REFUND';
+
+  factory WalletEntry.fromJson(Map<String, dynamic> json) => WalletEntry(
+    id: (json['id'] ?? json['_id'] ?? '').toString(),
+    type: (json['type'] ?? '').toString().toUpperCase(),
+    amount: _toDouble(json['amount']),
+    note: (json['note'] ?? '').toString(),
+    createdAt: _toDate(json['createdAt']),
+  );
 }
 
 class BillingUsageRow {

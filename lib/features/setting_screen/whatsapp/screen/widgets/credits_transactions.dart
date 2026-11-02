@@ -9,6 +9,7 @@
 // The data comes from controller.transactions.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/utils/res/t_responsive.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -374,7 +375,7 @@ class _PageButton extends StatelessWidget {
     final iconWidget = Icon(icon, size: 16);
     final text = Text(label, style: const TextStyle(fontSize: 12.5));
 
-    return OutlinedButton(
+    return AppOutlinedButton(
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(0, 36),
@@ -447,7 +448,7 @@ class _Message extends StatelessWidget {
             ),
             if (onRetry != null) ...[
               const SizedBox(height: 12),
-              OutlinedButton.icon(
+              AppOutlinedButton.icon(
                 onPressed: onRetry,
                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
                 icon: const Icon(Icons.refresh, size: 18),

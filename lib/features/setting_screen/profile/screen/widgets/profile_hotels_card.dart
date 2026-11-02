@@ -11,6 +11,7 @@
 // Only an admin can add / edit / delete. The current location cannot be deleted.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/features/dashboard_screen/models/HotelIdProfileResponseModel%20.dart';
 import 'package:eazotel/utils/res/t_responsive.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
@@ -48,7 +49,7 @@ class SettingHotelsCard extends StatelessWidget {
         title: 'Locations · ${hotels.length}',
         subtitle: 'Each location has its own website, bookings and leads.',
         headerAction: canManage
-            ? OutlinedButton.icon(
+            ? AppOutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 36),
                   padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -228,7 +229,7 @@ class _HotelTile extends StatelessWidget {
                 ),
               ),
               if (canManage) ...[
-                IconButton(
+                PressIconButton(
                   tooltip: 'Edit ${hotel.local}',
                   visualDensity: VisualDensity.compact,
                   onPressed: deleting
@@ -236,7 +237,7 @@ class _HotelTile extends StatelessWidget {
                       : () => HotelFormDialog.open(controller, hotel: hotel),
                   icon: Icon(Icons.edit_outlined, size: 18, color: p.subText),
                 ),
-                IconButton(
+                PressIconButton(
                   tooltip: current
                       ? "You can't remove the location you're using"
                       : 'Remove ${hotel.local}',
@@ -360,7 +361,7 @@ class _HotelFormDialogState extends State<HotelFormDialog> {
       title: Row(
         children: [
           Expanded(child: Text(_adding ? 'Add location' : 'Edit location')),
-          IconButton(
+          PressIconButton(
             tooltip: 'Close',
             onPressed: () => Navigator.of(context).pop(),
             icon: const Icon(Icons.close, size: 20),
@@ -409,14 +410,14 @@ class _HotelFormDialogState extends State<HotelFormDialog> {
         ),
       ),
       actions: [
-        TextButton(
+        AppTextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
         Obx(() {
           final saving = widget.controller.isSavingHotel.value;
 
-          return FilledButton.icon(
+          return AppFilledButton.icon(
             onPressed: saving ? null : _save,
             icon: Icon(
               saving ? Icons.hourglass_top_rounded : Icons.check_rounded,

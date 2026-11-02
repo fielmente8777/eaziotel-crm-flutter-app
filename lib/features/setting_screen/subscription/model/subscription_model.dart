@@ -62,6 +62,31 @@ class SubscriptionModel {
 
   bool get isActive => status.toUpperCase() == 'ACTIVE';
 
+  /// status TRIAL -> "Free trial", "Choose a plan" (web)
+  bool get isTrial => status.toUpperCase() == 'TRIAL';
+
+  /// 7 days or less left -> orange bar + warning (web)
+  bool get endingSoon => daysLeft <= 7;
+
+  /// length of the period in days ("30-day period")
+  int get totalDays {
+    final s = startDate, e = endDate;
+    if (s == null || e == null) return 0;
+    final d = (e.difference(s).inHours / 24).round();
+    return d < 1 ? 1 : d;
+  }
+
+  /// how much of the period has passed, 0.0 - 1.0
+  double get usedFraction {
+    final s = startDate, e = endDate;
+    if (s == null || e == null || !e.isAfter(s)) return 0;
+    final f =
+        DateTime.now().difference(s).inSeconds / e.difference(s).inSeconds;
+    return f.clamp(0.0, 1.0);
+  }
+
+  int get activeApps => apps.where((a) => !a.isExpired).length;
+
   /// Remaining days (from today to endDate)
   int get daysLeft {
     final end = endDate;
@@ -117,12 +142,20 @@ class SubscriptionPlanModel {
     this.teamMembers = 0,
     this.aiCreditsMonthly = 0,
     this.maxLeadsPerMonth = 0,
+    this.limits = const {},
   });
 
+  /// Every limit of the plan as sent (web "Plan limits" shows them all)
+  final Map<String, dynamic> limits;
+
   factory SubscriptionPlanModel.fromJson(Map<String, dynamic> json) {
-    final limits = _toMap(json['limits']) ?? {};
+    final limits =
+        _toMap(json['limits']) ??
+        _toMap(_toMap(json['features'])?['limits']) ??
+        {};
 
     return SubscriptionPlanModel(
+      limits: limits,
       id: json['_id']?.toString() ?? '',
       name: json['planName']?.toString() ?? '',
       price: json['price'] is num ? json['price'] as num : 0,

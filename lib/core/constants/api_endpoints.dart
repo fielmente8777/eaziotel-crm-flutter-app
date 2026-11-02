@@ -68,6 +68,10 @@ class LeadsApiEndpoint {
   static String updateLead(String id) {
     return '/leads/$id';
   }
+
+  /// POST (production2) - lead -> booking (web ConvertToBookingDialog)
+  static String createReservation(String ndid, String hid) =>
+      '/api/v1/reservation/create/$ndid/$hid';
 }
 
 // ============================================================
@@ -138,6 +142,13 @@ class WhatsappApiEndpoint {
   static const String billing = '/api/v1/whatsapp/billing';
   static const String billingTransactions =
       '/api/v1/whatsapp/billing/transactions';
+
+  /// POST ?hid= {amount} -> Razorpay order {orderId, amount, currency, keyId}
+  static const String billingOrder = '/api/v1/whatsapp/billing/razorpay/order';
+
+  /// POST {razorpay_order_id, razorpay_payment_id, razorpay_signature}
+  static const String billingVerify =
+      '/api/v1/whatsapp/billing/razorpay/verify';
 
   // Settings > WhatsApp > Message Templates (form-data, ?hid=)
   static const String createTemplate =
@@ -606,4 +617,22 @@ class CmsApiEndpoint {
 
   /// { token, image: base64 } -> { Image: url, Status }
   static const String uploadImage = '/upload/file/image';
+}
+
+// ============================================================
+// ASK EAZOTEL AI  (production2, web services/chatbot.service.js)
+// ============================================================
+class AiChatApiEndpoint {
+  AiChatApiEndpoint._();
+
+  /// POST {message, conversationId?, clientMessageId?, hid}
+  /// -> data {answer, conversationId, conversation, userMessage, assistantMessage, sources}
+  static const String chat = '/api/v1/chatbot/chat';
+
+  /// GET ?search=&limit= -> data [conversation] | POST {title?}
+  static const String conversations = '/api/v1/chatbot/conversations';
+
+  /// GET -> data {_id, title, messages[]} | PATCH {title} / {pinned} | DELETE
+  static String conversation(String id) =>
+      '/api/v1/chatbot/conversations/${Uri.encodeComponent(id)}';
 }

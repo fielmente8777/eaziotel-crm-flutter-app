@@ -16,6 +16,7 @@
 // The cards themselves are in the widgets/ folder, data in controller/.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/features/setting_screen/whatsapp/screen/whatsapp_Flow_Page.dart';
 import 'package:eazotel/utils/res/t_responsive.dart';
 import 'package:eazotel/utils/res/t_responsive_builder.dart';
@@ -35,6 +36,7 @@ import 'widgets/whatsapp_auto_message_card.dart';
 import 'widgets/whatsapp_business_profile_card.dart';
 import 'widgets/whatsapp_setting_menu.dart';
 import 'widgets/whatsapp_templates_card.dart';
+import 'widgets/whatsapp_widget_card.dart';
 
 /// Settings > WhatsApp tab
 class WhatsappSettingTab extends StatelessWidget {
@@ -125,23 +127,16 @@ class _Overview extends StatelessWidget {
     final gap = r.gap + 6;
     final space = SizedBox(height: gap);
 
-    // Same as web: account + auto message + AI on the left, profile + widget on the right
+    // Same as web Overview: account + website button on the left, business
+    // profile on the right, templates below. Auto replies / AI live in their
+    // own "Auto replies" menu (not repeated here, same as web).
     final left = <Widget>[
       WhatsappAccountCard(controller: controller),
       space,
-      WhatsappBusinessProfileCard(controller: controller),
-      space,
-      WhatsappAutoMessageCard(controller: controller),
-      space,
-      WhatsappAiCard(controller: controller, r: r),
+      WhatsappWidgetCard(controller: controller),
     ];
 
-    final right = <Widget>[
-      WhatsappPhoneCard(controller: controller),
-
-      space,
-      // WhatsappWidgetCard(controller: controller),
-    ];
+    final right = <Widget>[WhatsappBusinessProfileCard(controller: controller)];
 
     return RefreshIndicator(
       onRefresh: controller.load,
@@ -151,11 +146,14 @@ class _Overview extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Phone: everything stacked. Tablet / window: two columns.
+            // Phone: account, profile, website button stacked.
+            // Tablet / window: two columns.
             if (r.isPhone) ...[
-              ...left,
+              WhatsappAccountCard(controller: controller),
               space,
-              ...right,
+              WhatsappBusinessProfileCard(controller: controller),
+              space,
+              WhatsappWidgetCard(controller: controller),
             ] else
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,8 +194,12 @@ class _AutoMessagePage extends StatelessWidget {
   final WhatsappSettingController controller;
   final TResponsive r;
 
+  // Same as web: auto replies + AI replies side by side on wide screens
   @override
   Widget build(BuildContext context) {
+    final auto = WhatsappAutoMessageCard(controller: controller);
+    final ai = WhatsappAiCard(controller: controller, r: r);
+
     return RefreshIndicator(
       onRefresh: controller.load,
       child: SingleChildScrollView(
@@ -205,10 +207,21 @@ class _AutoMessagePage extends StatelessWidget {
         padding: EdgeInsets.all(r.pagePadding),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1000),
-            child: WhatsappAutoMessageCard(
-              controller: controller,
-              columns: r.isPhone ? 1 : 2,
+            constraints: const BoxConstraints(maxWidth: 1100),
+            child: LayoutBuilder(
+              builder: (context, box) => box.maxWidth >= 860
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 3, child: auto),
+                        const SizedBox(width: 16),
+                        Expanded(flex: 2, child: ai),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [auto, const SizedBox(height: 14), ai],
+                    ),
             ),
           ),
         ),
@@ -252,7 +265,7 @@ class _NotConnected extends StatelessWidget {
               style: TextStyle(color: p.subText, fontSize: 13),
             ),
             const SizedBox(height: 16),
-            OutlinedButton.icon(
+            AppOutlinedButton.icon(
               onPressed: onRetry,
               style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
               icon: const Icon(Icons.refresh, size: 18),

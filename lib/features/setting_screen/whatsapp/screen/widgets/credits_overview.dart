@@ -1,18 +1,22 @@
 // ============================================================
 // CREDITS OVERVIEW  (Credits & Usage > Overview tab)
+// web: WhatsAppCredits/WhatsAppCreditsCard.jsx (overview) + UsageBreakdown.jsx
 //
 // Top to bottom:
-//   1. Heading + refresh + "Add Credits" button
-//   2. Three boxes : Available balance | Total loaded | Total used
-//   3. Two bars    : Credits used  |  Free service messages
-//   4. Usage table : Marketing, Utility, Service + Total
-//   5. A note at the bottom
+//   1. Low balance alert (balance <= wallet.lowBalanceThreshold)
+//   2. Three stats : Available balance | Total loaded | Total used
+//   3. Two bars    : Credits used (red > 85 %) | Free service messages
+//   4. Usage this month : Marketing, Utility, (Authentication), Service + Total
+//   5. Note about utility charges
+//   6. Recent transactions (5) + "See all" -> Transactions tab
 //
-// The data comes from controller.billing.
+// Motion (skills/skills): bars fill once on show (300 ms kEaseOut),
+// no other motion. Data: controller.billing.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
+import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/utils/res/t_responsive.dart';
-import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:shimmer/shimmer.dart';
@@ -21,6 +25,11 @@ import '../../../screen/widgets/setting_section_card.dart';
 import '../../controller/whatsapp_credits_controller.dart';
 import '../../models/whatsapp_billing.dart';
 import 'credits_format.dart';
+
+const _green = Color(0xFF16A34A);
+const _red = Color(0xFFDC2626);
+const _blue = Color(0xFF3B82F6);
+const _amber = Color(0xFFF59E0B);
 
 class CreditsOverview extends StatelessWidget {
   const CreditsOverview({super.key, required this.controller, required this.r});
@@ -35,29 +44,35 @@ class CreditsOverview extends StatelessWidget {
       final isLoading = controller.isBillingLoading.value;
       final error = controller.billingError.value;
 
-      // Data is loading for the first time
       if (billing == null && isLoading) return const _OverviewShimmer();
-
-      // No data came
       if (billing == null) {
         return _OverviewError(
-          message: error ?? 'No data found',
+          message: error ?? "Couldn't load WhatsApp credits.",
           onRetry: controller.loadBilling,
         );
       }
 
+      final wide = !r.isPhone;
+      const gap = SizedBox(height: 14);
+
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _Header(controller: controller, isLoading: isLoading),
-          const SizedBox(height: 14),
-          _WalletTiles(billing: billing, r: r),
-          const SizedBox(height: 16),
-          _UsageBars(billing: billing, r: r),
-          const SizedBox(height: 16),
-          _UsageTable(billing: billing, r: r),
-          const SizedBox(height: 12),
+          if (billing.isLow) ...[const _LowBalance(), gap],
+          _Stats(billing: billing, wide: wide),
+          gap,
+          _Bars(billing: billing, wide: wide),
+          gap,
+          _UsageTable(billing: billing, showRate: wide),
+          const SizedBox(height: 10),
           const _Note(),
+          if (billing.recent.isNotEmpty) ...[
+            gap,
+            _Recent(
+              entries: billing.recent.take(5).toList(),
+              onSeeAll: controller.openTransactions,
+            ),
+          ],
         ],
       );
     });
@@ -65,417 +80,511 @@ class CreditsOverview extends StatelessWidget {
 }
 
 // ============================================================
-// 1. HEADING + BUTTONS
+// 1. LOW BALANCE
 // ============================================================
 
-class _Header extends StatelessWidget {
-  const _Header({required this.controller, required this.isLoading});
-
-  final WhatsappCreditsController controller;
-  final bool isLoading;
+class _LowBalance extends StatelessWidget {
+  const _LowBalance();
 
   @override
   Widget build(BuildContext context) {
     final p = SettingPalette(context);
 
-    // Take the full width: heading on the left, buttons on the right.
-    // When space is short (phone), the buttons move down by themselves.
-    return SizedBox(width: double.infinity, child: _headerContent(p));
-  }
-
-  Widget _headerContent(SettingPalette p) {
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 12,
-      runSpacing: 10,
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.account_balance_wallet_outlined,
-                  size: 14,
-                  color: TAppColors.success,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'WHATSAPP CREDITS',
-                  style: TextStyle(
-                    color: p.subText,
-                    fontSize: 11,
-                    letterSpacing: 0.4,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'Wallet & Message Usage',
-              style: TextStyle(
-                color: p.primary,
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Refresh
-            OutlinedButton(
-              onPressed: isLoading ? null : controller.loadBilling,
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(40, 40),
-                padding: EdgeInsets.zero,
-                foregroundColor: p.text,
-                side: BorderSide(color: p.border),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-              ),
-              child: const Icon(Icons.refresh, size: 18),
-            ),
-            const SizedBox(width: 8),
-
-            // Add Credits
-            ElevatedButton.icon(
-              style: settingSmallButton().copyWith(
-                backgroundColor: const WidgetStatePropertyAll(
-                  TAppColors.success,
-                ),
-                foregroundColor: const WidgetStatePropertyAll(Colors.white),
-              ),
-              onPressed: controller.addCredits,
-              icon: const Icon(Icons.add, size: 16),
-              label: const Text('Add Credits'),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-// ============================================================
-// 2. THREE BOXES (balance, loaded, used)
-// ============================================================
-
-class _WalletTiles extends StatelessWidget {
-  const _WalletTiles({required this.billing, required this.r});
-
-  final WhatsappBilling billing;
-  final TResponsive r;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = SettingPalette(context);
-
-    Widget tile(String label, double amount, {bool isMain = false}) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: p.border),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: TextStyle(color: p.subText, fontSize: 11.5)),
-            const SizedBox(height: 6),
-            Text(
-              formatMoney(amount),
-              style: TextStyle(
-                // The balance is the biggest and darkest
-                color: isMain ? p.text : p.primary,
-                fontSize: isMain ? 22 : 17,
-                fontWeight: isMain ? FontWeight.w700 : FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    final tiles = [
-      tile('Available balance', billing.balance, isMain: true),
-      tile('Total loaded', billing.totalLoaded),
-      tile('Total used', billing.totalUsed),
-    ];
-
-    // Phone: stacked. Tablet / window: all three in one row.
-    if (r.isPhone) {
-      return Column(
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: _red.withValues(alpha: p.isDark ? 0.14 : 0.06),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _red.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          tiles[0],
-          const SizedBox(height: 10),
-          tiles[1],
-          const SizedBox(height: 10),
-          tiles[2],
+          const Icon(Icons.error_outline_rounded, color: _red, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              'Low balance. Paid messages stop sending when the wallet reaches zero.',
+              style: TextStyle(
+                color: p.isDark ? const Color(0xFFFCA5A5) : _red,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
         ],
-      );
-    }
-
-    return Row(
-      children: [
-        Expanded(child: tiles[0]),
-        const SizedBox(width: 12),
-        Expanded(child: tiles[1]),
-        const SizedBox(width: 12),
-        Expanded(child: tiles[2]),
-      ],
+      ),
     );
   }
 }
 
 // ============================================================
-// 3. TWO BARS (credits used, free service messages)
+// 2. STATS
 // ============================================================
 
-class _UsageBars extends StatelessWidget {
-  const _UsageBars({required this.billing, required this.r});
+class _Stats extends StatelessWidget {
+  const _Stats({required this.billing, required this.wide});
 
   final WhatsappBilling billing;
-  final TResponsive r;
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
     final p = SettingPalette(context);
 
-    Widget bar({
-      required String title,
-      required String value,
-      required double fraction,
-      required Color color,
-      required String note,
-    }) {
-      return Column(
+    // the balance is the hero; the other two are smaller
+    final balance = Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: billing.isLow
+              ? const [Color(0xFFDC2626), Color(0xFFF97316)]
+              : const [Color(0xFF059669), Color(0xFF16A34A)],
+        ),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(color: p.primary, fontSize: 12.5),
+              const Icon(
+                Icons.account_balance_wallet_rounded,
+                color: Colors.white70,
+                size: 16,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Available balance',
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  fontSize: 12.5,
                 ),
               ),
-              Text(value, style: TextStyle(color: p.subText, fontSize: 12.5)),
             ],
           ),
           const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: LinearProgressIndicator(
-              value: fraction,
-              minHeight: 7,
-              color: color,
-              backgroundColor: p.border,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatMoney(billing.balance),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.5,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
             ),
           ),
-          const SizedBox(height: 6),
-          Text(note, style: TextStyle(color: p.subText, fontSize: 11.5)),
+          const SizedBox(height: 2),
+          Text(
+            'Last recharge: ${formatDate(billing.lastRechargeAt)}',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.8),
+              fontSize: 11.5,
+            ),
+          ),
         ],
+      ),
+    );
+
+    Widget small(String label, double value, IconData icon) => Container(
+      padding: const EdgeInsets.all(14),
+      decoration: p.softCard,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 15, color: p.subText),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: p.subText, fontSize: 12),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              formatMoney(value),
+              style: TextStyle(
+                color: p.text,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    final loaded = small(
+      'Total loaded',
+      billing.totalLoaded,
+      Icons.south_west_rounded,
+    );
+    final used = small(
+      'Total used',
+      billing.totalUsed,
+      Icons.north_east_rounded,
+    );
+
+    if (wide) {
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: 4, child: balance),
+            const SizedBox(width: 12),
+            Expanded(flex: 3, child: loaded),
+            const SizedBox(width: 12),
+            Expanded(flex: 3, child: used),
+          ],
+        ),
       );
     }
 
-    final creditsBar = bar(
-      title: 'Credits used',
-      value: '${(billing.usedFraction * 100).round()}%',
-      fraction: billing.usedFraction,
-      color: p.primary,
-      note: 'Last recharge: ${formatDate(billing.lastRechargeAt)}',
-    );
-
-    final freeBar = bar(
-      title: 'Free service messages',
-      value:
-          '${formatCount(billing.freeUsed)} / ${formatCount(billing.freeLimit)}',
-      fraction: billing.freeFraction,
-      color: TAppColors.success,
-      note: '${formatCount(billing.freeRemaining)} free left this month',
-    );
-
-    if (r.isPhone) {
-      return Column(
-        children: [creditsBar, const SizedBox(height: 14), freeBar],
-      );
-    }
-
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(child: creditsBar),
-        const SizedBox(width: 16),
-        Expanded(child: freeBar),
+        balance,
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: loaded),
+            const SizedBox(width: 10),
+            Expanded(child: used),
+          ],
+        ),
       ],
     );
   }
 }
 
 // ============================================================
-// 4. USAGE TABLE
+// 3. BARS
 // ============================================================
 
-class _UsageTable extends StatelessWidget {
-  const _UsageTable({required this.billing, required this.r});
+class _Bars extends StatelessWidget {
+  const _Bars({required this.billing, required this.wide});
 
   final WhatsappBilling billing;
-  final TResponsive r;
-
-  /// Colored dot in front of each type
-  Color _dotColor(String type) {
-    switch (type) {
-      case 'Marketing':
-        return const Color(0xFFA855F7);
-      case 'Utility':
-        return TAppColors.info;
-      case 'Authentication':
-        return TAppColors.warning;
-      default:
-        return TAppColors.success;
-    }
-  }
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
     final p = SettingPalette(context);
 
-    // Narrow columns on phones, wide on big screens
-    final double numberWidth = r.isPhone ? 64 : 110;
+    final usedPct = (billing.usedFraction * 100).round();
+    final freeUsed = billing.freeUsed.clamp(0, billing.freeLimit);
+    final freeLeft = (billing.freeLimit - freeUsed).clamp(0, billing.freeLimit);
+    final freePct = (billing.freeFraction * 100).round();
 
-    Widget headerText(String text, {bool right = true}) {
-      return Text(
-        text,
-        textAlign: right ? TextAlign.right : TextAlign.left,
-        style: TextStyle(color: p.subText, fontSize: 10.5, letterSpacing: 0.3),
-      );
-    }
+    final credits = _Bar(
+      title: 'Credits used',
+      trailing: '$usedPct%',
+      fraction: billing.usedFraction,
+      color: usedPct > 85 ? _red : _blue,
+      caption: 'Last recharge: ${formatDate(billing.lastRechargeAt)}',
+    );
 
-    /// One table line: [first] on the left, the other three on the right (fixed widths)
-    Widget line({
+    final free = _Bar(
+      title: 'Free service messages',
+      trailing: '${formatCount(freeUsed)} / ${formatCount(billing.freeLimit)}',
+      fraction: billing.freeFraction,
+      color: freePct >= 100 ? _amber : _green,
+      caption: freeLeft > 0
+          ? '${formatCount(freeLeft)} free left this month'
+          : 'Free limit reached: ${formatRate(billing.serviceRate)} per service message',
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: p.softCard,
+      child: wide
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: credits),
+                const SizedBox(width: 24),
+                Expanded(child: free),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [credits, const SizedBox(height: 18), free],
+            ),
+    );
+  }
+}
+
+class _Bar extends StatelessWidget {
+  const _Bar({
+    required this.title,
+    required this.trailing,
+    required this.fraction,
+    required this.color,
+    required this.caption,
+  });
+
+  final String title;
+  final String trailing;
+  final double fraction;
+  final Color color;
+  final String caption;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = SettingPalette(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  color: p.text,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Text(
+              trailing,
+              style: TextStyle(
+                color: p.subText,
+                fontSize: 12.5,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: Container(
+            height: 8,
+            color: p.inner,
+            alignment: Alignment.centerLeft,
+            // fills once when shown (state indication, not repeated)
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: fraction.clamp(0.0, 1.0)),
+              duration: reduceMotion(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 300),
+              curve: kEaseOut,
+              builder: (context, v, _) => FractionallySizedBox(
+                widthFactor: v,
+                heightFactor: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(caption, style: TextStyle(color: p.subText, fontSize: 11.5)),
+      ],
+    );
+  }
+}
+
+// ============================================================
+// 4. USAGE THIS MONTH
+// ============================================================
+
+class _UsageTable extends StatelessWidget {
+  const _UsageTable({required this.billing, required this.showRate});
+
+  final WhatsappBilling billing;
+
+  /// the Rate column hides on phones (same as web)
+  final bool showRate;
+
+  static Color _dot(String type) => switch (type) {
+    'Marketing' => const Color(0xFFA855F7),
+    'Utility' => _blue,
+    'Authentication' => _amber,
+    _ => _green,
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final p = SettingPalette(context);
+
+    TextStyle head = TextStyle(
+      color: p.subText,
+      fontSize: 10.5,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.6,
+    );
+    TextStyle num = TextStyle(
+      color: p.text,
+      fontSize: 13,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
+    Widget row({
       required Widget first,
       required Widget messages,
       required Widget rate,
       required Widget cost,
       Color? background,
-      bool topBorder = true,
-    }) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-        decoration: BoxDecoration(
-          color: background,
-          border: topBorder ? Border(top: BorderSide(color: p.border)) : null,
-        ),
-        child: Row(
-          children: [
-            Expanded(child: first),
-            SizedBox(width: numberWidth, child: messages),
-            SizedBox(width: numberWidth, child: rate),
-            SizedBox(width: numberWidth, child: cost),
-          ],
-        ),
-      );
-    }
-
-    Widget number(String text, {bool bold = false, bool faded = false}) {
-      return Text(
-        text,
-        textAlign: TextAlign.right,
-        style: TextStyle(
-          color: faded ? p.subText : p.text,
-          fontSize: 13,
-          fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
-        ),
-      );
-    }
+    }) => Container(
+      color: background,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      child: Row(
+        children: [
+          Expanded(child: first),
+          SizedBox(
+            width: 72,
+            child: Align(alignment: Alignment.centerRight, child: messages),
+          ),
+          if (showRate)
+            SizedBox(
+              width: 84,
+              child: Align(alignment: Alignment.centerRight, child: rate),
+            ),
+          SizedBox(
+            width: 90,
+            child: Align(alignment: Alignment.centerRight, child: cost),
+          ),
+        ],
+      ),
+    );
 
     return Container(
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: p.border),
-      ),
+      decoration: p.softCard,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ---------- "Usage this month" + mahina ----------
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
                     'Usage this month',
-                    style: TextStyle(color: p.primary, fontSize: 13.5),
+                    style: TextStyle(
+                      color: p.text,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-                Text(
-                  billing.cycleLabel,
-                  style: TextStyle(color: p.subText, fontSize: 11.5),
-                ),
+                if (billing.cycleLabel.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.inner,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      billing.cycleLabel,
+                      style: TextStyle(color: p.subText, fontSize: 11.5),
+                    ),
+                  ),
               ],
             ),
           ),
-
-          // ---------- Column names ----------
-          line(
-            first: headerText('TYPE', right: false),
-            messages: headerText('MESSAGES'),
-            rate: headerText('RATE'),
-            cost: headerText('COST'),
+          row(
+            background: p.inner,
+            first: Text('TYPE', style: head),
+            messages: Text('MESSAGES', style: head),
+            rate: Text('RATE', style: head),
+            cost: Text('COST', style: head),
           ),
-
-          // ---------- A line for each type ----------
-          for (final row in billing.usage)
-            line(
+          for (final u in billing.usage) ...[
+            Divider(height: 1, color: p.border),
+            row(
               first: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(top: 5, right: 8),
-                    child: CircleAvatar(
-                      radius: 3.5,
-                      backgroundColor: _dotColor(row.type),
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: _dot(u.type),
+                      shape: BoxShape.circle,
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          row.type,
-                          style: TextStyle(color: p.primary, fontSize: 13.5),
+                          u.type,
+                          style: TextStyle(
+                            color: p.text,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         Text(
-                          row.note,
-                          style: TextStyle(color: p.subText, fontSize: 11),
+                          u.note,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: p.subText, fontSize: 11.5),
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              messages: number(formatCount(row.messages)),
-              rate: number(formatRate(row.rate), faded: true),
-              cost: number(formatMoney(row.cost), bold: true),
+              messages: Text(formatCount(u.messages), style: num),
+              rate: Text(
+                formatRate(u.rate),
+                style: num.copyWith(color: p.subText),
+              ),
+              cost: Text(
+                formatMoney(u.cost),
+                style: num.copyWith(fontWeight: FontWeight.w600),
+              ),
             ),
-
-          // ---------- Total ----------
-          line(
+          ],
+          Divider(height: 1, color: p.border),
+          row(
             background: p.inner,
             first: Text(
               'Total',
-              style: TextStyle(color: p.primary, fontSize: 13.5),
+              style: TextStyle(
+                color: p.text,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-            messages: number(formatCount(billing.totalMessages), bold: true),
+            messages: Text(
+              formatCount(billing.totalMessages),
+              style: num.copyWith(fontWeight: FontWeight.w700),
+            ),
             rate: const SizedBox.shrink(),
-            cost: number(formatMoney(billing.totalCost), bold: true),
+            cost: Text(
+              formatMoney(billing.totalCost),
+              style: num.copyWith(fontWeight: FontWeight.w800),
+            ),
           ),
         ],
       ),
@@ -498,18 +607,119 @@ class _Note extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.only(top: 1, right: 6),
-          child: Icon(Icons.info_outline, size: 14, color: p.subText),
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(Icons.info_outline_rounded, size: 14, color: p.subText),
         ),
+        const SizedBox(width: 6),
         Expanded(
           child: Text(
             'From 1 Oct 2026, utility messages inside the 24-hour window are '
             'charged and are not covered by the 1,000 free service messages. '
             'Rates shown are for Indian numbers.',
-            style: TextStyle(color: p.primary, fontSize: 11.5, height: 1.4),
+            style: TextStyle(color: p.subText, fontSize: 11.5, height: 1.4),
           ),
         ),
       ],
+    );
+  }
+}
+
+// ============================================================
+// 6. RECENT TRANSACTIONS
+// ============================================================
+
+class _Recent extends StatelessWidget {
+  const _Recent({required this.entries, required this.onSeeAll});
+
+  final List<WalletEntry> entries;
+  final VoidCallback onSeeAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = SettingPalette(context);
+
+    return Container(
+      decoration: p.softCard,
+      padding: const EdgeInsets.fromLTRB(14, 8, 8, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Recent transactions',
+                  style: TextStyle(
+                    color: p.text,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              AppButton(
+                label: 'See all',
+                variant: AppButtonVariant.text,
+                size: AppButtonSize.small,
+                onPressed: onSeeAll,
+              ),
+            ],
+          ),
+          for (final (i, t) in entries.indexed) ...[
+            if (i > 0) Divider(height: 1, color: p.border),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 10, 6, 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: (t.isCredit ? _green : _red).withValues(
+                        alpha: p.isDark ? 0.2 : 0.1,
+                      ),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      t.isCredit
+                          ? Icons.south_west_rounded
+                          : Icons.north_east_rounded,
+                      size: 17,
+                      color: t.isCredit ? _green : _red,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t.note.isEmpty ? t.type : t.note,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: p.text, fontSize: 13.5),
+                        ),
+                        Text(
+                          formatDate(t.createdAt),
+                          style: TextStyle(color: p.subText, fontSize: 11.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    '${t.isCredit ? '+' : '−'}${formatMoney(t.amount)}',
+                    style: TextStyle(
+                      color: t.isCredit ? _green : _red,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -525,23 +735,19 @@ class _OverviewShimmer extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = SettingPalette(context);
 
-    Widget block(double height) => Container(
-      height: height,
-      margin: const EdgeInsets.only(bottom: 14),
+    Widget box(double h) => Container(
+      height: h,
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: p.card,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(16),
       ),
     );
 
     return Shimmer.fromColors(
       baseColor: p.border,
-      highlightColor: Color.lerp(
-        p.border,
-        Colors.white,
-        p.isDark ? 0.12 : 0.7,
-      )!,
-      child: Column(children: [block(44), block(80), block(50), block(220)]),
+      highlightColor: p.inner,
+      child: Column(children: [box(110), box(80), box(90), box(220)]),
     );
   }
 }
@@ -557,26 +763,25 @@ class _OverviewError extends StatelessWidget {
     final p = SettingPalette(context);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 32),
-      child: Center(
-        child: Column(
-          children: [
-            Icon(Icons.error_outline, size: 40, color: p.subText),
-            const SizedBox(height: 10),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: p.text, fontSize: 13.5),
-            ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: onRetry,
-              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
-              icon: const Icon(Icons.refresh, size: 18),
-              label: const Text('Retry'),
-            ),
-          ],
-        ),
+      padding: const EdgeInsets.symmetric(vertical: 40),
+      child: Column(
+        children: [
+          const Icon(Icons.error_outline_rounded, color: _red, size: 34),
+          const SizedBox(height: 10),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: p.subText, fontSize: 13),
+          ),
+          const SizedBox(height: 12),
+          AppButton(
+            label: 'Try again',
+            icon: Icons.refresh_rounded,
+            variant: AppButtonVariant.secondary,
+            size: AppButtonSize.small,
+            onPressed: onRetry,
+          ),
+        ],
       ),
     );
   }

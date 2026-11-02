@@ -6,6 +6,7 @@
 //   Save Settings -> controller.saveSearchConsole
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -105,7 +106,7 @@ class _SearchConsoleDialogState extends State<_SearchConsoleDialog> {
                       ),
                     ),
                   ),
-                  IconButton(
+                  PressIconButton(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: Icon(Icons.close, color: p.subText),
                   ),
@@ -178,7 +179,7 @@ class _SearchConsoleDialogState extends State<_SearchConsoleDialog> {
                 child: Obx(() {
                   final saving = widget.controller.isSavingGsc.value;
 
-                  return ElevatedButton.icon(
+                  return AppElevatedButton.icon(
                     style: settingSmallButton(),
                     onPressed: saving ? null : _save,
                     icon: const Icon(Icons.save_outlined, size: 18),

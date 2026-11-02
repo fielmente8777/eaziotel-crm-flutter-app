@@ -173,7 +173,7 @@ class _Preview extends StatelessWidget {
 
     return Container(
       color: bg,
-      padding:  EdgeInsets.all(6),
+      padding: EdgeInsets.all(6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

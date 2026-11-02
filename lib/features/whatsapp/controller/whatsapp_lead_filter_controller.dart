@@ -1,9 +1,11 @@
+import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/core/api/api_clint_servic.dart';
 import 'package:eazotel/core/constants/api_base_url.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/dashboard_screen/models/ProfileMembersModel.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 
 class WhatsappLeadFilterController extends GetxController {
   final DashboardController dashboardController =
@@ -117,13 +119,22 @@ class WhatsappLeadFilterController extends GetxController {
     final String name = user.displayName?.trim() ?? '';
     if (name.isEmpty) return;
 
+    final previous = selectedAttemptedBy.value;
     selectedAttemptedBy.value = name;
 
-    await updateLead({
+    final ok = await updateLead({
       'assignee': name,
       'assigneeEmail': user.emailId?.trim() ?? '',
       'assigneeNumber': user.phone?.trim() ?? '',
     });
+
+    if (ok) {
+      AppSnackbar.success('Assigned', message: 'Attempted by $name');
+    } else {
+      // put the old value back on screen
+      selectedAttemptedBy.value = previous;
+      _failed('Could not assign the lead');
+    }
   }
 
   // ============================================================
@@ -131,8 +142,16 @@ class WhatsappLeadFilterController extends GetxController {
   // ============================================================
   Future<void> onStageChanged(String stage) async {
     if (stage.trim().isEmpty) return;
+    final previous = selectedStage.value;
     selectedStage.value = stage;
-    await updateLead({'status': stage});
+
+    final ok = await updateLead({'status': stage});
+    if (ok) {
+      AppSnackbar.success('Stage updated', message: stage);
+    } else {
+      selectedStage.value = previous;
+      _failed('Could not change the stage');
+    }
   }
 
   // ============================================================
@@ -140,10 +159,17 @@ class WhatsappLeadFilterController extends GetxController {
   // ============================================================
   Future<void> onTurnAwayCodeChanged(String code) async {
     if (code.trim().isEmpty) return;
+    final previous = selectedTurnAwayCode.value;
     selectedTurnAwayCode.value = code;
 
     final ok = await updateLead({'status': 'Turn Away', 'turnAwayCode': code});
-    if (ok) selectedStage.value = 'Turn Away';
+    if (ok) {
+      selectedStage.value = 'Turn Away';
+      AppSnackbar.success('Turned away', message: 'Code $code');
+    } else {
+      selectedTurnAwayCode.value = previous;
+      _failed('Could not save the turn away code');
+    }
   }
 
   // ============================================================
@@ -184,7 +210,21 @@ class WhatsappLeadFilterController extends GetxController {
     if (ok) {
       selectedFollowUpDate.value = selected;
       selectedStage.value = 'Follow Up';
+      AppSnackbar.success(
+        'Follow up saved',
+        message: DateFormat('dd MMM yyyy, hh:mm a').format(selected),
+      );
+    } else {
+      _failed('Could not save the follow up');
     }
+  }
+
+  /// Same failure message for every field in the sheet
+  void _failed(String title) {
+    AppSnackbar.error(
+      title,
+      message: 'Please check your internet and try again.',
+    );
   }
 
   // ============================================================

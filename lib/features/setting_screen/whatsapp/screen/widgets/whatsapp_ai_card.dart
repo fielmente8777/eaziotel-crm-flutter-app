@@ -1,19 +1,29 @@
 // ============================================================
-// AI CARD
+// AI REPLIES CARD  (web: Channels/Whatsapp/components/AIConfigurationCard.jsx)
 //
-// The "AI Configuration" card: AI switch, From / To time and
-// Save button. The data is in controller.aiEnabled / aiFrom / aiTo.
+// "AI replies": let the AI answer guests on WhatsApp during chosen hours.
+//   header : icon + title + description + switch
+//   on     : From / To time tiles (tap = time picker) + "The AI replies from
+//            9:30 AM to 6:00 PM (India time)."
+//   off    : "AI replies are off. Your team answers every message."
+//   Save   : controller.saveAiConfiguration (end must be after start)
+//
+// Motion (skills/skills): on / off content crossfades (FadeSwitch), time
+// tiles press scale. Data: controller.aiEnabled / aiFrom / aiTo.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
+import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/utils/res/t_responsive.dart';
-import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../../../screen/widgets/setting_section_card.dart';
 import '../../controller/whatsapp_setting_controller.dart';
 
-/// "AI Configuration": AI on/off and until what time it stays on
+const _violet = Color(0xFF8B5CF6);
+
 class WhatsappAiCard extends StatelessWidget {
   const WhatsappAiCard({super.key, required this.controller, required this.r});
 
@@ -25,7 +35,6 @@ class WhatsappAiCard extends StatelessWidget {
       context: context,
       initialTime: time.value,
     );
-
     if (picked != null) time.value = picked;
   }
 
@@ -33,97 +42,166 @@ class WhatsappAiCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = SettingPalette(context);
 
-    return SettingSectionCard(
+    return Container(
+      decoration: p.softCard,
+      padding: const EdgeInsets.all(16),
       child: Obx(() {
         final enabled = controller.aiEnabled.value;
         final from = controller.aiFrom.value;
         final to = controller.aiTo.value;
-
-        final fromField = _TimeField(
-          label: 'From Time',
-          value: from.format(context),
-          onTap: enabled ? () => _pick(context, controller.aiFrom) : null,
-        );
-
-        final toField = _TimeField(
-          label: 'To Time',
-          value: to.format(context),
-          onTap: enabled ? () => _pick(context, controller.aiTo) : null,
-        );
+        final saving = controller.isSavingAi.value;
 
         return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // ---------- header ----------
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: _violet.withValues(alpha: p.isDark ? 0.22 : 0.12),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: const Icon(
+                    Icons.auto_awesome_rounded,
+                    color: _violet,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'AI CONFIGURATION',
+                        'AI replies',
                         style: TextStyle(
-                          color: p.subText,
-                          fontSize: 10.5,
-                          letterSpacing: 0.4,
-                        ),
-                      ),
-                      Text(
-                        'AI',
-                        style: TextStyle(
-                          color: p.primary,
+                          color: p.text,
                           fontSize: 16,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Let the AI answer guests on WhatsApp during the hours you choose.',
+                        style: TextStyle(color: p.subText, fontSize: 12.5),
+                      ),
                     ],
                   ),
                 ),
-                Switch(
+                Switch.adaptive(
                   value: enabled,
-                  onChanged: (value) => controller.aiEnabled.value = value,
+                  activeTrackColor: _violet,
+                  onChanged: (v) {
+                    HapticFeedback.selectionClick();
+                    controller.aiEnabled.value = v;
+                  },
                 ),
               ],
             ),
-            Divider(height: 20, color: p.border),
-            Text(
-              'AI Active Duration',
-              style: TextStyle(color: p.primary, fontSize: 12.5),
-            ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 14),
 
-            // Phone: stacked. Side by side on big screens.
-            if (r.isPhone) ...[
-              fromField,
-              const SizedBox(height: 10),
-              toField,
-            ] else
-              Row(
-                children: [
-                  Expanded(child: fromField),
-                  const SizedBox(width: 10),
-                  Expanded(child: toField),
-                ],
-              ),
-
-            const SizedBox(height: 8),
-            Text(
-              'AI will be active from ${from.format(context)} to ${to.format(context)}.',
-              style: TextStyle(color: p.subText, fontSize: 11.5),
+            // ---------- hours / off text ----------
+            FadeSwitch(
+              child: enabled
+                  ? Column(
+                      key: const ValueKey('on'),
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _TimeTile(
+                                label: 'From',
+                                value: from.format(context),
+                                onTap: () => _pick(context, controller.aiFrom),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 18, 8, 0),
+                              child: Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 18,
+                                color: p.subText,
+                              ),
+                            ),
+                            Expanded(
+                              child: _TimeTile(
+                                label: 'To',
+                                value: to.format(context),
+                                onTap: () => _pick(context, controller.aiTo),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Text.rich(
+                          TextSpan(
+                            style: TextStyle(color: p.subText, fontSize: 12.5),
+                            children: [
+                              const TextSpan(text: 'The AI replies from '),
+                              TextSpan(
+                                text: from.format(context),
+                                style: TextStyle(
+                                  color: p.text,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const TextSpan(text: ' to '),
+                              TextSpan(
+                                text: to.format(context),
+                                style: TextStyle(
+                                  color: p.text,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const TextSpan(text: ' (India time).'),
+                            ],
+                          ),
+                        ),
+                      ],
+                    )
+                  : Container(
+                      key: const ValueKey('off'),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: p.inner,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.support_agent_rounded,
+                            size: 18,
+                            color: p.subText,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'AI replies are off. Your team answers every message.',
+                              style: TextStyle(
+                                color: p.subText,
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
             ),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              style: settingSmallButton().copyWith(
-                backgroundColor: const WidgetStatePropertyAll(
-                  TAppColors.success,
-                ),
-                foregroundColor: const WidgetStatePropertyAll(Colors.white),
-              ),
-              onPressed: controller.isSavingAi.value
-                  ? null
-                  : controller.saveAiConfiguration,
-              child: Text(
-                controller.isSavingAi.value ? 'Saving…' : 'Save Configuration',
+            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerRight,
+              child: AppButton(
+                label: 'Save',
+                icon: Icons.check_rounded,
+                size: AppButtonSize.small,
+                color: _violet,
+                loading: saving,
+                onPressed: controller.saveAiConfiguration,
               ),
             ),
           ],
@@ -133,12 +211,16 @@ class WhatsappAiCard extends StatelessWidget {
   }
 }
 
-class _TimeField extends StatelessWidget {
-  const _TimeField({required this.label, required this.value, this.onTap});
+class _TimeTile extends StatelessWidget {
+  const _TimeTile({
+    required this.label,
+    required this.value,
+    required this.onTap,
+  });
 
   final String label;
   final String value;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -147,31 +229,45 @@ class _TimeField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(color: p.subText, fontSize: 11)),
-        const SizedBox(height: 4),
-        InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: p.border),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    value,
-                    style: TextStyle(
-                      color: onTap == null ? p.subText : p.text,
-                      fontSize: 13,
-                    ),
-                  ),
+        Text(
+          label,
+          style: TextStyle(
+            color: p.subText,
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const SizedBox(height: 6),
+        PressScale(
+          child: Material(
+            color: p.inner,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 12,
                 ),
-                Icon(Icons.schedule, size: 16, color: p.subText),
-              ],
+                child: Row(
+                  children: [
+                    Icon(Icons.schedule_rounded, size: 18, color: _violet),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        value,
+                        style: TextStyle(
+                          color: p.text,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

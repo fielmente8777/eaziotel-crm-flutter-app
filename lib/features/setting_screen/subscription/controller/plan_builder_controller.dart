@@ -13,6 +13,7 @@
 // like the web dashboard: lib/core/config/app_env.dart (like env.js)
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'dart:io';
 
 import 'package:eazotel/env.dart';
@@ -21,7 +22,6 @@ import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_cont
 import 'package:eazotel/features/setting_screen/whatsapp/models/whatsapp_action_response.dart';
 import 'package:eazotel/core/api/apiexception/api_exception.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
@@ -438,14 +438,6 @@ class PlanBuilderController extends GetxController {
   }
 
   void _toast(String title, String message, {bool error = false}) {
-    Get.snackbar(
-      title,
-      message,
-      snackPosition: SnackPosition.BOTTOM,
-      margin: const EdgeInsets.all(12),
-      backgroundColor: error ? const Color(0xFFEF4444) : null,
-      colorText: error ? Colors.white : null,
-      duration: const Duration(seconds: 4),
-    );
+    AppSnackbar.auto(title, message: message, error: error);
   }
 }

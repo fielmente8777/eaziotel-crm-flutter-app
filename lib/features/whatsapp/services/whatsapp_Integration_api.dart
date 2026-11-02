@@ -21,7 +21,9 @@ class WhatsappApiService {
       debugPrint('==================================================');
       debugPrint('📱 WHATSAPP INTEGRATION API');
       debugPrint('==================================================');
-      debugPrint('URL: ${BaseUrl.production2}${WhatsappApiEndpoint.getIntegration}?hid=$hid');
+      debugPrint(
+        'URL: ${BaseUrl.production2}${WhatsappApiEndpoint.getIntegration}?hid=$hid',
+      );
       debugPrint('STATUS: ${response.statusCode}');
       debugPrint('BODY: ${response.body}');
       debugPrint('==================================================');

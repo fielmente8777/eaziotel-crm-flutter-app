@@ -11,6 +11,7 @@
 // and Access Control in 1 column.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/features/dashboard_screen/models/ProfileMembersModel.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -349,7 +350,7 @@ class _TeamUserFormState extends State<_TeamUserForm> {
 
   /// On phones both buttons are equal width, on wide screens on the right
   Widget _buttons({required bool wide}) {
-    final close = OutlinedButton(
+    final close = AppOutlinedButton(
       onPressed: () => Navigator.of(context).pop(),
       child: const Text('Close'),
     );
@@ -357,7 +358,7 @@ class _TeamUserFormState extends State<_TeamUserForm> {
     final save = Obx(() {
       final saving = _controller.isSaving.value;
 
-      return FilledButton(
+      return AppFilledButton(
         onPressed: saving ? null : _submit,
         child: Text(
           saving ? 'Saving...' : (_isEdit ? 'Save Changes' : 'Create User'),

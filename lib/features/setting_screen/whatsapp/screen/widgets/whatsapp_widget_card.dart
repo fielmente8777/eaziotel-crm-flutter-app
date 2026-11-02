@@ -6,6 +6,8 @@
 // "Copy Code" button. The code is built by WhatsappWidgetCode (models).
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_snackbar.dart';
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -34,8 +36,10 @@ class WhatsappWidgetCard extends StatelessWidget {
     final p = SettingPalette(context);
 
     return SettingSectionCard(
-      title: 'WhatsApp Widget Integration',
-      subtitle: 'Choose one of the integration methods below.',
+      icon: Icons.code_rounded,
+      title: 'Website chat button',
+      subtitle:
+          'Visitors tap it to message you; each click is tracked as a lead.',
       child: Obx(() {
         // The code updates by itself when the phone number arrives
         final code = controller.widgetCode;
@@ -116,12 +120,7 @@ class _CodeBlock extends StatelessWidget {
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: code));
 
-    Get.snackbar(
-      'Copied',
-      'Code copied to the clipboard.',
-      snackPosition: SnackPosition.BOTTOM,
-      duration: const Duration(seconds: 2),
-    );
+    AppSnackbar.auto('Copied', message: 'Code copied to the clipboard.');
   }
 
   @override
@@ -143,7 +142,7 @@ class _CodeBlock extends StatelessWidget {
                 ),
               ),
             ),
-            OutlinedButton.icon(
+            AppOutlinedButton.icon(
               onPressed: _copy,
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size(0, 32),

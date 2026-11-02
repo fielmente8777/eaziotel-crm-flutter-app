@@ -15,6 +15,8 @@
 //   6. BUTTONS          : buttons whose API has not been found yet
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_snackbar.dart';
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/core/api/apiexception/api_exception.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/whatsapp/models/whatsappTemaplateModle.dart';
@@ -29,20 +31,25 @@ import '../models/whatsapp_account_info.dart';
 import '../models/whatsapp_widget_code.dart';
 import '../services/whatsapp_setting_service.dart';
 
-/// Menu inside the WhatsApp tab (left side / chips on top)
+/// Menu inside the WhatsApp tab (left side / chips on top).
+/// Same order, names and groups as the web WhatsApp settings menu.
 enum WhatsappSettingMenu {
-  overview('Overview'),
-  messageTemplates('Message Templates'),
-  autoMessage('Auto Message'),
-  flows('Flows'),
-  whatsappFlow('WhatsApp Flow'),
-  quickReplies('Quick Replies'),
-  creditsUsage('Credits & Usage');
+  overview('Overview', Icons.dashboard_outlined, ''),
+  messageTemplates('Templates', Icons.description_outlined, 'Templates'),
+  autoMessage('Auto replies', Icons.quickreply_outlined, 'Automation'),
+  quickReplies('Quick replies', Icons.reply_rounded, 'Automation'),
+  flows('Flows', Icons.account_tree_outlined, 'Flows'),
+  whatsappFlow('Chatbot builder', Icons.smart_toy_outlined, 'Flows'),
+  creditsUsage('Credits & usage', Icons.account_balance_wallet_outlined, '');
 
-  const WhatsappSettingMenu(this.label);
+  const WhatsappSettingMenu(this.label, this.icon, this.group);
 
   /// Name shown on screen
   final String label;
+  final IconData icon;
+
+  /// Group title in the menu ('' = no title)
+  final String group;
 }
 
 class WhatsappSettingController extends GetxController {
@@ -76,6 +83,9 @@ class WhatsappSettingController extends GetxController {
 
   /// The chatbot flow id (for the auto message "Flow" dropdown)
   final flowIds = <String>[].obs;
+
+  /// flow id -> flow name (what the Flow picker shows)
+  final flowNames = <String, String>{}.obs;
 
   /// WhatsApp phone number id (needed to save auto message / AI)
   final phoneNumberId = ''.obs;
@@ -175,7 +185,9 @@ class WhatsappSettingController extends GetxController {
 
   Future<void> _loadFlowIds() async {
     try {
-      flowIds.assignAll(await WhatsappSettingService.getFlowIds(hid: hid));
+      final flows = await WhatsappSettingService.getChatbotFlows(hid: hid);
+      flowNames.assignAll(flows);
+      flowIds.assignAll(flows.keys);
     } catch (e) {
       debugPrint('WHATSAPP SETTING: flow error: $e');
     }
@@ -199,6 +211,9 @@ class WhatsappSettingController extends GetxController {
   /// The server's (saved) setting, to detect changes
   late String _savedAutoMessages = _autoSignature;
 
+  /// Copy of the saved modules (for Discard)
+  List<AutoMessageConfig> _savedAutoList = [];
+
   /// The server's `autoMessage` Map -> five modules
   void _readAutoMessages(dynamic json) {
     autoMessages.assignAll(
@@ -206,9 +221,19 @@ class WhatsappSettingController extends GetxController {
         json is Map ? Map<String, dynamic>.from(json) : {},
       ),
     );
-    _savedAutoMessages = _autoSignature;
+    _markAutoMessagesSaved();
     applyToAll.value = false;
-    _beforeApplyAll = null;
+  }
+
+  void _markAutoMessagesSaved() {
+    _savedAutoMessages = _autoSignature;
+    _savedAutoList = autoMessages.map((m) => m.copy()).toList();
+  }
+
+  /// "Discard": back to what is saved on the server
+  void discardAutoMessages() {
+    autoMessages.assignAll(_savedAutoList.map((m) => m.copy()));
+    applyToAll.value = false;
   }
 
   String get _autoSignature => autoMessages.map((m) => m.signature).join(';');
@@ -219,22 +244,20 @@ class WhatsappSettingController extends GetxController {
   /// Is any module on? (otherwise "Apply to all" is disabled)
   bool get anyAutoMessageEnabled => autoMessages.any((m) => m.enabled);
 
-  /// "Apply same config to all modules"
+  /// "Same message for every source" (web): turning it on copies the first
+  /// enabled source to all and turns them on; while on, a change goes to
+  /// every source. Turning it off keeps the values (Discard brings back
+  /// the saved ones).
   final applyToAll = false.obs;
-  List<AutoMessageConfig>? _beforeApplyAll;
 
   void toggleApplyToAll(bool on) {
     if (on) {
       if (!anyAutoMessageEnabled) return;
-      _beforeApplyAll = autoMessages.map((m) => m.copy()).toList();
-      final source = autoMessages.firstWhere((m) => m.enabled);
+      final source = autoMessages.firstWhere((m) => m.enabled).copy();
       for (final module in autoMessages) {
         module.copyFrom(source);
         module.enabled = true;
       }
-    } else if (_beforeApplyAll != null) {
-      autoMessages.assignAll(_beforeApplyAll!);
-      _beforeApplyAll = null;
     }
     applyToAll.value = on;
     autoMessages.refresh();
@@ -257,7 +280,6 @@ class WhatsappSettingController extends GetxController {
     // If all are off, turn off "Apply to all" too (same as web)
     if (!anyAutoMessageEnabled && applyToAll.value) {
       applyToAll.value = false;
-      _beforeApplyAll = null;
     }
     autoMessages.refresh();
   }
@@ -267,6 +289,14 @@ class WhatsappSettingController extends GetxController {
       .map((template) => template.name ?? '')
       .where((name) => name.isNotEmpty)
       .toList();
+
+  /// Only approved templates can be sent automatically (same as web:
+  /// no status or APPROVED)
+  List<WhatsappTemplate> get approvedTemplates => templates.where((t) {
+    final status = t.status?.toUpperCase() ?? '';
+    return (t.name ?? '').isNotEmpty &&
+        (status.isEmpty || status == 'APPROVED');
+  }).toList();
 
   WhatsappTemplate? templateNamed(String name) =>
       templates.firstWhereOrNull((t) => t.name == name);
@@ -297,22 +327,17 @@ class WhatsappSettingController extends GetxController {
       return;
     }
 
-    // What an on module needs is filled in
+    // What an on module needs is filled in (web wording)
     for (final m in autoMessages.where((m) => m.enabled)) {
-      final missing = m.isTemplate
-          ? m.templateName.isEmpty
-          : m.isText
-          ? m.message.trim().isEmpty
-          : m.flowId.isEmpty;
-      if (missing) {
-        _toast(
-          'Check ${m.label}',
-          m.isTemplate
-              ? 'Please select a template.'
-              : m.isText
-              ? 'Please write the message.'
-              : 'Please select a flow.',
-        );
+      final problem = m.isTemplate && m.templateName.isEmpty
+          ? 'Choose a template for ${m.label}.'
+          : m.isText && m.message.trim().isEmpty
+          ? 'Write the message for ${m.label}.'
+          : m.isFlow && m.flowId.isEmpty
+          ? 'Choose a flow for ${m.label}.'
+          : null;
+      if (problem != null) {
+        AppSnackbar.error('Not saved', message: problem);
         return;
       }
     }
@@ -345,21 +370,22 @@ class WhatsappSettingController extends GetxController {
       );
 
       if (response.isSuccess) {
-        _savedAutoMessages = _autoSignature;
+        _markAutoMessagesSaved();
         autoMessages.refresh();
+        AppSnackbar.success('Auto replies saved');
+      } else {
+        AppSnackbar.error(
+          'Not saved',
+          message: response.message('Could not save auto replies.'),
+        );
       }
-      _toast(
-        response.isSuccess ? 'Saved' : 'Not saved',
-        response.message(
-          response.isSuccess
-              ? 'Auto message updated successfully'
-              : 'Unable to save auto message.',
-        ),
-      );
     } catch (e) {
-      _toast(
+      AppSnackbar.error(
         'Not saved',
-        WhatsappActionResponse.errorOf(e, 'Unable to save auto message.'),
+        message: WhatsappActionResponse.errorOf(
+          e,
+          'Could not save auto replies.',
+        ),
       );
     } finally {
       isSavingAutoMessage.value = false;
@@ -470,10 +496,9 @@ class WhatsappSettingController extends GetxController {
 
       isEditingProfile.value = false;
 
-      Get.snackbar(
+      AppSnackbar.auto(
         'Profile updated',
-        'WhatsApp business profile has been saved.',
-        snackPosition: SnackPosition.BOTTOM,
+        message: 'WhatsApp business profile has been saved.',
       );
     } on ApiException catch (e) {
       profileError.value = e.message;
@@ -556,9 +581,12 @@ class WhatsappSettingController extends GetxController {
     final from = _hhmm(aiFrom.value);
     final to = _hhmm(aiTo.value);
 
-    // Same as web: "From" cannot be after "To"
-    if (from.compareTo(to) > 0) {
-      _toast('Check the time', 'From time cannot be later than To time.');
+    // Same as web: only checked when the AI is on; end must be after start
+    if (aiEnabled.value && from.compareTo(to) >= 0) {
+      AppSnackbar.error(
+        'Not saved',
+        message: 'The end time must be after the start time.',
+      );
       return;
     }
 
@@ -574,18 +602,24 @@ class WhatsappSettingController extends GetxController {
           },
         },
       );
-      _toast(
-        response.isSuccess ? 'Saved' : 'Not saved',
-        response.message(
-          response.isSuccess
-              ? 'AI configuration saved successfully'
-              : 'Unable to save AI configuration.',
-        ),
-      );
+      if (response.isSuccess) {
+        AppSnackbar.success(
+          'AI settings saved',
+          message: response.message('AI settings saved'),
+        );
+      } else {
+        AppSnackbar.error(
+          'Not saved',
+          message: response.message('Could not save the AI settings.'),
+        );
+      }
     } catch (e) {
-      _toast(
+      AppSnackbar.error(
         'Not saved',
-        WhatsappActionResponse.errorOf(e, 'Unable to save AI configuration.'),
+        message: WhatsappActionResponse.errorOf(
+          e,
+          'Could not save the AI settings.',
+        ),
       );
     } finally {
       isSavingAi.value = false;
@@ -619,11 +653,11 @@ class WhatsappSettingController extends GetxController {
         title: const Text('Delete template?'),
         content: Text('"$name" will be deleted from WhatsApp.'),
         actions: [
-          TextButton(
+          AppTextButton(
             onPressed: () => Get.back(result: false),
             child: const Text('Cancel'),
           ),
-          TextButton(
+          AppTextButton(
             onPressed: () => Get.back(result: true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: const Text('Delete'),
@@ -657,6 +691,6 @@ class WhatsappSettingController extends GetxController {
   }
 
   void _toast(String title, String message) {
-    Get.snackbar(title, message, snackPosition: SnackPosition.BOTTOM);
+    AppSnackbar.auto(title, message: message);
   }
 }

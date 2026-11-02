@@ -15,6 +15,8 @@
 // (connection) does not break. (On the web a new id was made on every save.)
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_snackbar.dart';
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -171,7 +173,7 @@ class _SectionTitle extends StatelessWidget {
 Widget _addButton(BuildContext context, String label, VoidCallback? onTap) =>
     Align(
       alignment: Alignment.centerLeft,
-      child: OutlinedButton.icon(
+      child: AppOutlinedButton.icon(
         style: waOutlineButton(context),
         onPressed: onTap,
         icon: const Icon(Icons.add, size: 18),
@@ -390,7 +392,7 @@ class _SendMessageEditorState extends State<_SendMessageEditor> {
                   ),
                 ),
               ),
-              IconButton(
+              PressIconButton(
                 tooltip: 'Remove',
                 visualDensity: VisualDensity.compact,
                 onPressed: () {
@@ -414,7 +416,7 @@ class _SendMessageEditorState extends State<_SendMessageEditor> {
                     ),
                     const SizedBox(height: 8),
                   ],
-                  OutlinedButton.icon(
+                  AppOutlinedButton.icon(
                     style: waOutlineButton(context),
                     onPressed: () => _pick(block),
                     icon: Icon(
@@ -554,7 +556,7 @@ class _ButtonsEditorState extends State<_ButtonsEditor> {
               },
             ),
           ),
-          IconButton(
+          PressIconButton(
             tooltip: 'Remove',
             onPressed: _buttons.length <= 1
                 ? null
@@ -652,7 +654,7 @@ class _ListEditorState extends State<_ListEditor> {
                             },
                           ),
                         ),
-                        IconButton(
+                        PressIconButton(
                           tooltip: 'Remove section',
                           onPressed: _sections.length <= 1
                               ? null
@@ -695,7 +697,7 @@ class _ListEditorState extends State<_ListEditor> {
                                 },
                               ),
                             ),
-                            IconButton(
+                            PressIconButton(
                               tooltip: 'Remove option',
                               onPressed: rows.length <= 1
                                   ? null
@@ -986,11 +988,7 @@ class _CarouselEditorState extends State<_CarouselEditor> {
 
   void _addCard() {
     if (_cards.length >= 10) {
-      Get.snackbar(
-        'Limit reached',
-        'You can add up to 10 cards.',
-        snackPosition: SnackPosition.BOTTOM,
-      );
+      AppSnackbar.auto('Limit reached', message: 'You can add up to 10 cards.');
       return;
     }
     _cards.add({
@@ -1088,7 +1086,7 @@ class _CarouselEditorState extends State<_CarouselEditor> {
                 style: TextStyle(color: p.text, fontWeight: FontWeight.w700),
               ),
               const Spacer(),
-              IconButton(
+              PressIconButton(
                 tooltip: 'Remove card',
                 onPressed: () {
                   _cards.removeAt(index);
@@ -1112,7 +1110,7 @@ class _CarouselEditorState extends State<_CarouselEditor> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: OutlinedButton.icon(
+                child: AppOutlinedButton.icon(
                   style: waOutlineButton(context),
                   onPressed: () async {
                     final file = await FilePicker.pickFile(
@@ -1212,7 +1210,7 @@ class _CarouselEditorState extends State<_CarouselEditor> {
                             },
                           ),
                         ),
-                        IconButton(
+                        PressIconButton(
                           tooltip: 'Remove',
                           onPressed: buttons.length <= 1
                               ? null

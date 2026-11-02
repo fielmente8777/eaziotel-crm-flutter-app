@@ -5,6 +5,7 @@
 //   SearchConsoleCard  : Google Search Console status
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
 
@@ -60,7 +61,7 @@ class IntegrationCard extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: item.connected
-                ? OutlinedButton(
+                ? AppOutlinedButton(
                     onPressed: onTap,
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 40),
@@ -69,7 +70,7 @@ class IntegrationCard extends StatelessWidget {
                     ),
                     child: const Text('Disconnect'),
                   )
-                : ElevatedButton(
+                : AppElevatedButton(
                     onPressed: busy ? null : onTap,
                     style: settingSmallButton(),
                     child: Text(busy ? 'Opening...' : 'Connect'),
@@ -140,7 +141,7 @@ class SearchConsoleCard extends StatelessWidget {
           SizedBox(
             width: double.infinity,
             child: connected
-                ? OutlinedButton.icon(
+                ? AppOutlinedButton.icon(
                     onPressed: onEdit,
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(0, 40),
@@ -150,7 +151,7 @@ class SearchConsoleCard extends StatelessWidget {
                     icon: const Icon(Icons.edit_outlined, size: 16),
                     label: const Text('Edit Settings'),
                   )
-                : ElevatedButton(
+                : AppElevatedButton(
                     onPressed: onEdit,
                     style: settingSmallButton(),
                     child: const Text('Set Up'),
@@ -177,11 +178,7 @@ class _Box extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: p.card,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: p.border),
-      ),
+      decoration: p.softCard,
       child: child,
     );
   }

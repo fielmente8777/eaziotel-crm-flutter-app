@@ -172,10 +172,16 @@ class WhatsappMessageModel {
     this.interactive,
     this.location,
     this.contacts = const [],
+    this.raw = const {},
   });
+
+  /// The whole message JSON - keeps what the typed fields drop
+  /// (media filename / caption / url, button, reaction, context ...)
+  final Map<String, dynamic> raw;
 
   factory WhatsappMessageModel.fromJson(Map<String, dynamic> json) {
     return WhatsappMessageModel(
+      raw: json,
       // ========================================================
       // TEMPLATE
       // ========================================================
@@ -497,8 +503,6 @@ class WhatsappInteractiveBodyModel {
 // 4. cards
 // ============================================================
 
-
-
 class WhatsappInteractiveActionModel {
   final String? button;
   final String? flowCta; // for the flow
@@ -545,8 +549,6 @@ class WhatsappInteractiveActionModel {
     };
   }
 }
-
-
 
 // ============================================================
 // INTERACTIVE BUTTON

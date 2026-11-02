@@ -13,6 +13,7 @@
 //                            LeadSourceList (email)
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/utils/res/t_responsive.dart';
 import 'package:eazotel/utils/res/t_responsive_builder.dart';
 import 'package:flutter/material.dart';
@@ -56,7 +57,7 @@ class NotificationSettingTab extends StatelessWidget {
                       child: Obx(() {
                         final saving = controller.isSaving.value;
 
-                        return ElevatedButton.icon(
+                        return AppElevatedButton.icon(
                           style: settingSmallButton(),
                           onPressed: saving ? null : controller.save,
                           icon: const Icon(Icons.save_outlined, size: 16),
@@ -207,7 +208,7 @@ class _Error extends StatelessWidget {
               style: TextStyle(color: p.text, fontSize: 15),
             ),
             const SizedBox(height: 14),
-            OutlinedButton.icon(
+            AppOutlinedButton.icon(
               onPressed: onRetry,
               style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
               icon: const Icon(Icons.refresh, size: 18),

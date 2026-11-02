@@ -9,6 +9,8 @@
 //   Library: search + category, tap a card -> the form gets filled
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_snackbar.dart';
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/utils/res/t_responsive.dart';
 import 'package:eazotel/utils/res/t_responsive_builder.dart';
 import 'package:flutter/material.dart';
@@ -170,7 +172,10 @@ class _EditBanner extends StatelessWidget {
                 style: TextStyle(color: p.text, fontSize: 12.5),
               ),
             ),
-            TextButton(onPressed: c.startCreate, child: const Text('Cancel')),
+            AppTextButton(
+              onPressed: c.startCreate,
+              child: const Text('Cancel'),
+            ),
           ],
         ),
       );
@@ -261,7 +266,7 @@ class _ContentSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = SettingPalette(context);
 
-    Widget addVariable(VoidCallback onTap) => TextButton.icon(
+    Widget addVariable(VoidCallback onTap) => AppTextButton.icon(
       style: TextButton.styleFrom(
         visualDensity: VisualDensity.compact,
         padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -438,13 +443,13 @@ class _ImagePicker extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              OutlinedButton.icon(
+              AppOutlinedButton.icon(
                 style: waOutlineButton(context),
                 onPressed: c.pickHeaderImage,
                 icon: const Icon(Icons.swap_horiz, size: 18),
                 label: const Text('Change'),
               ),
-              TextButton.icon(
+              AppTextButton.icon(
                 onPressed: () {
                   c.headerImagePath.value = null;
                   c.headerImageUrl.value = null;
@@ -606,7 +611,7 @@ class _ButtonsSection extends StatelessWidget {
                             ),
                           ),
                         ),
-                        IconButton(
+                        PressIconButton(
                           tooltip: 'Remove button',
                           visualDensity: VisualDensity.compact,
                           onPressed: () => c.removeButton(b),
@@ -623,7 +628,7 @@ class _ButtonsSection extends StatelessWidget {
               ),
             Align(
               alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
+              child: AppOutlinedButton.icon(
                 style: waOutlineButton(context),
                 onPressed:
                     c.buttons.length >= MessageTemplateController.maxButtons
@@ -782,12 +787,12 @@ class _SubmitRow extends StatelessWidget {
             alignment: WrapAlignment.end,
             children: [
               if (c.isEditing)
-                OutlinedButton(
+                AppOutlinedButton(
                   style: waOutlineButton(context),
                   onPressed: saving ? null : c.startCreate,
                   child: const Text('Cancel'),
                 ),
-              ElevatedButton.icon(
+              AppElevatedButton.icon(
                 style: waPrimaryButton(context),
                 onPressed: saving ? null : c.submit,
                 icon: saving
@@ -893,10 +898,9 @@ class _LibraryView extends StatelessWidget {
                         template: t,
                         onUse: () {
                           c.useLibrary(t);
-                          Get.snackbar(
+                          AppSnackbar.auto(
                             'Template added',
-                            'Review it and tap Create Template.',
-                            snackPosition: SnackPosition.BOTTOM,
+                            message: 'Review it and tap Create Template.',
                           );
                         },
                       ),

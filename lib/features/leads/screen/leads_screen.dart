@@ -100,7 +100,7 @@ class LeadsScreen extends StatelessWidget {
                 // ---------- tabs: stay on top ----------
                 SliverPersistentHeader(
                   pinned: true,
-                  delegate: _PinnedTabs(
+                  delegate: PinnedHeaderDelegate(
                     height: _tabsHeight,
                     background: background,
                     child: LeadsTabs(controller: leadsController),
@@ -130,7 +130,7 @@ class LeadsScreen extends StatelessWidget {
 
       // ---------- First-time loading ----------
       if (leadsController.isLoading && leads.isEmpty) {
-        return const _SliverFadeIn(
+        return const SliverFadeIn(
           key: ValueKey('loading'),
           sliver: SliverToBoxAdapter(child: LeadsShimmer()),
         );
@@ -138,7 +138,7 @@ class LeadsScreen extends StatelessWidget {
 
       // ---------- Empty ----------
       if (leads.isEmpty) {
-        return _SliverFadeIn(
+        return SliverFadeIn(
           key: const ValueKey('empty'),
           sliver: SliverFillRemaining(
             hasScrollBody: false,
@@ -160,7 +160,7 @@ class LeadsScreen extends StatelessWidget {
       // ---------- List (fades in again when the tab changes) ----------
       final loadingMore = leadsController.isLoadingMore;
 
-      return _SliverFadeIn(
+      return SliverFadeIn(
         key: ValueKey('list-${leadsController.selectedLeadTab.value}'),
         sliver: SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
@@ -179,91 +179,6 @@ class LeadsScreen extends StatelessWidget {
       );
     });
   }
-}
-
-// ============================================================
-// SLIVER FADE IN (200 ms ease-out, once per key)
-// ============================================================
-
-class _SliverFadeIn extends StatefulWidget {
-  const _SliverFadeIn({super.key, required this.sliver});
-
-  final Widget sliver;
-
-  @override
-  State<_SliverFadeIn> createState() => _SliverFadeInState();
-}
-
-class _SliverFadeInState extends State<_SliverFadeIn>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 200),
-  )..forward();
-
-  late final Animation<double> _opacity = CurvedAnimation(
-    parent: _controller,
-    curve: kEaseOut,
-  );
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return SliverFadeTransition(opacity: _opacity, sliver: widget.sliver);
-  }
-}
-
-// ============================================================
-// PINNED TABS (soft shadow once the list scrolls under them)
-// ============================================================
-
-class _PinnedTabs extends SliverPersistentHeaderDelegate {
-  _PinnedTabs({
-    required this.height,
-    required this.background,
-    required this.child,
-  });
-
-  final double height;
-  final Color background;
-  final Widget child;
-
-  @override
-  double get minExtent => height;
-
-  @override
-  double get maxExtent => height;
-
-  @override
-  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 150),
-      curve: kEaseOut,
-      decoration: BoxDecoration(
-        color: background,
-        boxShadow: overlaps
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ]
-            : const [],
-      ),
-      alignment: Alignment.center,
-      child: child,
-    );
-  }
-
-  @override
-  bool shouldRebuild(_PinnedTabs old) =>
-      old.background != background || old.height != height;
 }
 
 // ============================================================

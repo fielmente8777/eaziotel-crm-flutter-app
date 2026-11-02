@@ -56,14 +56,25 @@ class AutoMessageConfig {
   bool get isText => type == typeText;
   bool get isFlow => type == typeFlow;
 
-  /// Five modules: server name -> screen name (shown in this order)
+  /// Five modules: server name -> screen name (shown in this order, web labels)
   static const Map<String, String> modules = {
-    'eazbot': 'Eazbot Leads',
-    'webform': 'Webform Leads',
-    'metaLead': 'Meta Leads',
-    'googleLead': 'Google Leads',
+    'eazbot': 'Eazbot leads',
+    'webform': 'Website form leads',
+    'metaLead': 'Meta leads',
+    'googleLead': 'Google leads',
     'whatsapp': 'WhatsApp',
   };
+
+  /// One line under each module (same as web)
+  static const Map<String, String> descriptions = {
+    'eazbot': 'Visitors who chat with your website bot',
+    'webform': 'Enquiries from forms on your website',
+    'metaLead': 'Facebook and Instagram lead ads',
+    'googleLead': 'Google Ads lead forms',
+    'whatsapp': 'New guests who message you first',
+  };
+
+  String get description => descriptions[key] ?? '';
 
   AutoMessageConfig copy() => AutoMessageConfig(
     key: key,

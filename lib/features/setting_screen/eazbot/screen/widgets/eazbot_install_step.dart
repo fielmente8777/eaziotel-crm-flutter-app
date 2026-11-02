@@ -4,9 +4,10 @@
 // The script to put on the website (Next.js and Plain HTML), with a Copy button.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_snackbar.dart';
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
 
 import '../../../screen/widgets/setting_section_card.dart';
 import '../../controller/eazbot_setting_controller.dart';
@@ -70,14 +71,10 @@ class _CodeBox extends StatelessWidget {
                 ),
               ),
             ),
-            TextButton.icon(
+            AppTextButton.icon(
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: code));
-                Get.snackbar(
-                  'Copied',
-                  '$title code copied',
-                  snackPosition: SnackPosition.BOTTOM,
-                );
+                AppSnackbar.auto('Copied', message: '$title code copied');
               },
               icon: const Icon(Icons.copy, size: 15),
               label: const Text('Copy Code'),

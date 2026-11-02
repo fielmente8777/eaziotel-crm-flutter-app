@@ -5,7 +5,6 @@ import 'package:eazotel/features/whatsapp/controller/WhatsappImageController.dar
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
- 
 class WhatsappUndownloadedImage extends StatelessWidget {
   final WhatsappMediaController controller;
   final double maxWidth;

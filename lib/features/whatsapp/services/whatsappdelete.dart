@@ -1,4 +1,4 @@
- import 'dart:convert';
+import 'dart:convert';
 
 import 'package:eazotel/core/api/api_clint_servic.dart';
 import 'package:eazotel/core/constants/api_base_url.dart';
@@ -9,21 +9,15 @@ import 'package:flutter/foundation.dart';
 class WhatsappDeleteChat {
   WhatsappDeleteChat._();
 
-  static Future deleteChats({
-    required List<String> ids,
-  }) async {
+  static Future deleteChats({required List<String> ids}) async {
     try {
-      final body = {
-        'ids': ids,
-      };
+      final body = {'ids': ids};
 
       debugPrint('');
       debugPrint('==================================================');
       debugPrint('🗑️ WHATSAPP DELETE CHAT API');
       debugPrint('==================================================');
-      debugPrint(
-        'URL: ${BaseUrl.production2}${WhatsappApiEndpoint.deltechat}',
-      );
+      debugPrint('URL: ${BaseUrl.production2}${WhatsappApiEndpoint.deltechat}');
       debugPrint('REQUEST BODY: ${jsonEncode(body)}');
 
       final response = await ApiClient.delete(

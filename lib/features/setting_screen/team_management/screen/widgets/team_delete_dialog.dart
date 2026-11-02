@@ -4,6 +4,7 @@
 // Asks "Delete user?". On yes, controller.deleteUser.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/features/dashboard_screen/models/ProfileMembersModel.dart';
 import 'package:flutter/material.dart';
 
@@ -20,11 +21,11 @@ Future<void> confirmDeleteTeamUser(
       title: const Text('Delete user'),
       content: Text('Delete ${user.displayName ?? user.emailId}?'),
       actions: [
-        TextButton(
+        AppTextButton(
           onPressed: () => Navigator.pop(dialogContext, false),
           child: const Text('Cancel'),
         ),
-        TextButton(
+        AppTextButton(
           onPressed: () => Navigator.pop(dialogContext, true),
           child: const Text(
             'Delete',

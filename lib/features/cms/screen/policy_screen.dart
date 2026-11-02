@@ -178,8 +178,7 @@ class _PolicyScreenState extends State<PolicyScreen> {
                   const SizedBox(height: 12),
                   _Editor(
                     controller: _text,
-                    onChanged: (v) =>
-                        setState(() => _draft = cmsTextToHtml(v)),
+                    onChanged: (v) => setState(() => _draft = cmsTextToHtml(v)),
                   ),
                 ],
               ),

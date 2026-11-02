@@ -18,8 +18,10 @@ import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_cont
 import 'package:eazotel/features/notifications/controller/notification_controller.dart';
 import 'package:eazotel/features/onboarding/screen/onboarding_screen.dart';
 import 'package:eazotel/features/dashboard_screen/screens/dashboardScreen/whatsapp_screen.dart';
+import 'package:eazotel/features/eazotel_ai/screen/widgets/ai_floating_button.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:get/get.dart';
 
@@ -92,93 +94,114 @@ class _DashboardContent extends StatelessWidget {
     final activeIcon = isDark ? Colors.white : TAppColors.primary;
     final activeLabel = isDark ? const Color(0xFFC7D2FE) : TAppColors.primary;
 
-    return SafeArea(
-      child: Scaffold(
-        body: Obx(() {
-          switch (controller.selectedIndex.value) {
-            case 1:
-              return LeadsScreen(controller: controller);
-            case 2:
-              return whatsapp(controller: controller);
-            case 3:
-              return const SettingScreen();
-            default:
-              return DashboardScreen(controller: controller);
-          }
-        }),
-        bottomNavigationBar: Container(
-          decoration: BoxDecoration(
-            color: barColor,
-            border: Border(top: BorderSide(color: border)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? .3 : .06),
-                blurRadius: 16,
-                offset: const Offset(0, -4),
-              ),
-            ],
-          ),
-          child: Obx(
-            () => NavigationBarTheme(
-              data: NavigationBarThemeData(
-                backgroundColor: barColor,
-                surfaceTintColor: Colors.transparent,
-                indicatorColor: pill,
-                indicatorShape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                labelTextStyle: WidgetStateProperty.resolveWith(
-                  (states) => TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: states.contains(WidgetState.selected)
-                        ? FontWeight.w700
-                        : FontWeight.w500,
-                    color: states.contains(WidgetState.selected)
-                        ? activeLabel
-                        : idle,
-                  ),
-                ),
-                iconTheme: WidgetStateProperty.resolveWith(
-                  (states) => IconThemeData(
-                    size: 24,
-                    color: states.contains(WidgetState.selected)
-                        ? activeIcon
-                        : idle,
-                  ),
-                ),
-              ),
-              child: NavigationBar(
-                height: 66,
-                elevation: 0,
-                selectedIndex: controller.selectedIndex.value,
-                labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-                onDestinationSelected: controller.changeTab,
-                destinations: [
-                  const NavigationDestination(
-                    icon: Icon(Icons.space_dashboard_outlined),
-                    selectedIcon: Icon(Icons.space_dashboard_rounded),
-                    label: 'Home',
-                  ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.people_outline_rounded),
-                    selectedIcon: Icon(Icons.people_alt_rounded),
-                    label: 'Leads',
-                  ),
-                  NavigationDestination(
-                    icon: _svg(_whatsappIcon, idle),
-                    selectedIcon: _svg(_whatsappIcon, activeIcon),
-                    label: 'WhatsApp',
-                  ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.settings_outlined),
-                    selectedIcon: Icon(Icons.settings_rounded),
-                    label: 'Settings',
+    // Status bar: SafeArea is INSIDE the Scaffold, so the area behind the
+    // time / battery gets the page colour (it showed the white Android window
+    // when SafeArea wrapped the Scaffold). Icons light on dark, dark on light.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+          .copyWith(statusBarColor: Colors.transparent),
+      // Ask Eazotel AI button floats over every tab (movable, see
+      // eazotel_ai/screen/widgets/ai_floating_button.dart)
+      child: Stack(
+        children: [
+          Scaffold(
+            body: SafeArea(
+              bottom: false,
+              child: Obx(() {
+                switch (controller.selectedIndex.value) {
+                  case 1:
+                    return LeadsScreen(controller: controller);
+                  case 2:
+                    return whatsapp(controller: controller);
+                  case 3:
+                    return const SettingScreen();
+                  default:
+                    return DashboardScreen(controller: controller);
+                }
+              }),
+            ),
+            bottomNavigationBar: Container(
+              decoration: BoxDecoration(
+                color: barColor,
+                border: Border(top: BorderSide(color: border)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? .3 : .06),
+                    blurRadius: 16,
+                    offset: const Offset(0, -4),
                   ),
                 ],
               ),
+              child: Obx(
+                () => NavigationBarTheme(
+                  data: NavigationBarThemeData(
+                    backgroundColor: barColor,
+                    surfaceTintColor: Colors.transparent,
+                    indicatorColor: pill,
+                    indicatorShape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    labelTextStyle: WidgetStateProperty.resolveWith(
+                      (states) => TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: states.contains(WidgetState.selected)
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: states.contains(WidgetState.selected)
+                            ? activeLabel
+                            : idle,
+                      ),
+                    ),
+                    iconTheme: WidgetStateProperty.resolveWith(
+                      (states) => IconThemeData(
+                        size: 24,
+                        color: states.contains(WidgetState.selected)
+                            ? activeIcon
+                            : idle,
+                      ),
+                    ),
+                  ),
+                  child: NavigationBar(
+                    height: 66,
+                    elevation: 0,
+                    selectedIndex: controller.selectedIndex.value,
+                    labelBehavior:
+                        NavigationDestinationLabelBehavior.alwaysShow,
+                    onDestinationSelected: controller.changeTab,
+                    destinations: [
+                      const NavigationDestination(
+                        icon: Icon(Icons.space_dashboard_outlined),
+                        selectedIcon: Icon(Icons.space_dashboard_rounded),
+                        label: 'Home',
+                      ),
+                      const NavigationDestination(
+                        icon: Icon(Icons.people_outline_rounded),
+                        selectedIcon: Icon(Icons.people_alt_rounded),
+                        label: 'Leads',
+                      ),
+                      NavigationDestination(
+                        icon: _svg(_whatsappIcon, idle),
+                        selectedIcon: _svg(_whatsappIcon, activeIcon),
+                        label: 'WhatsApp',
+                      ),
+                      const NavigationDestination(
+                        icon: Icon(Icons.settings_outlined),
+                        selectedIcon: Icon(Icons.settings_rounded),
+                        label: 'Settings',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
-        ),
+          Positioned.fill(
+            child: AiFloatingButton(
+              // keep the bottom navigation free
+              bottomInset: 66 + MediaQuery.paddingOf(context).bottom + 4,
+            ),
+          ),
+        ],
       ),
     );
   }

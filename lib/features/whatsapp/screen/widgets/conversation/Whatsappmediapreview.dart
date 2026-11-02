@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:eazotel/features/whatsapp/controller/WhatsappImageController.dart.dart';
- import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 /// Common preview for Image / Video / Sticker:

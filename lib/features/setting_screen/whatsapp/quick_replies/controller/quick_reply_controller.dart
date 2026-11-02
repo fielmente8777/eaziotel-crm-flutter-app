@@ -10,6 +10,8 @@
 // new files are uploaded in "file".
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_snackbar.dart';
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -296,11 +298,11 @@ class QuickReplyController extends GetxController {
         title: const Text('Delete quick reply?'),
         content: Text('"${reply.title}" will be removed.'),
         actions: [
-          TextButton(
+          AppTextButton(
             onPressed: () => Get.back(result: false),
             child: const Text('Cancel'),
           ),
-          TextButton(
+          AppTextButton(
             onPressed: () => Get.back(result: true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: const Text('Delete'),
@@ -346,6 +348,6 @@ class QuickReplyController extends GetxController {
   }
 
   void _toast(String title, String message) {
-    Get.snackbar(title, message, snackPosition: SnackPosition.BOTTOM);
+    AppSnackbar.auto(title, message: message);
   }
 }

@@ -156,3 +156,91 @@ class FadeSwitch extends StatelessWidget {
     );
   }
 }
+
+// ============================================================
+// SLIVER FADE IN (200 ms ease-out, once per key)
+// ============================================================
+
+/// Fades a sliver in when it first appears. Give it a new key to fade
+/// again (e.g. loading -> list, or another tab).
+class SliverFadeIn extends StatefulWidget {
+  const SliverFadeIn({super.key, required this.sliver});
+
+  final Widget sliver;
+
+  @override
+  State<SliverFadeIn> createState() => _SliverFadeInState();
+}
+
+class _SliverFadeInState extends State<SliverFadeIn>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 200),
+  )..forward();
+
+  late final Animation<double> _opacity = CurvedAnimation(
+    parent: _controller,
+    curve: kEaseOut,
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SliverFadeTransition(opacity: _opacity, sliver: widget.sliver);
+  }
+}
+
+// ============================================================
+// PINNED HEADER (tabs that stay on top while the list scrolls)
+// ============================================================
+
+/// Fixed-height header for SliverPersistentHeader(pinned: true).
+/// Shows a soft shadow once the content scrolls under it.
+class PinnedHeaderDelegate extends SliverPersistentHeaderDelegate {
+  PinnedHeaderDelegate({
+    required this.height,
+    required this.background,
+    required this.child,
+  });
+
+  final double height;
+  final Color background;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      curve: kEaseOut,
+      decoration: BoxDecoration(
+        color: background,
+        boxShadow: overlaps
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : const [],
+      ),
+      alignment: Alignment.center,
+      child: child,
+    );
+  }
+
+  @override
+  bool shouldRebuild(PinnedHeaderDelegate old) => true;
+}

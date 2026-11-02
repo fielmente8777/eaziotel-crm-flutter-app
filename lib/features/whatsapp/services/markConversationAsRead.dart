@@ -1,4 +1,3 @@
-
 import 'package:eazotel/core/api/api_clint_servic.dart';
 import 'package:eazotel/core/constants/api_base_url.dart';
 import 'package:eazotel/core/constants/api_endpoints.dart';
@@ -11,8 +10,7 @@ class MarkConversationAsRead {
     required String conversationId,
   }) async {
     try {
-      final endpoint =
-          WhatsappApiEndpoint.markAsRead(conversationId);
+      final endpoint = WhatsappApiEndpoint.markAsRead(conversationId);
 
       debugPrint(
         'WHATSAPP MARK AS READ URL: '
@@ -37,16 +35,11 @@ class MarkConversationAsRead {
 
       return response;
     } catch (error, stackTrace) {
-      debugPrint(
-        'WHATSAPP MARK AS READ ERROR: $error',
-      );
+      debugPrint('WHATSAPP MARK AS READ ERROR: $error');
 
-      debugPrintStack(
-        stackTrace: stackTrace,
-      );
+      debugPrintStack(stackTrace: stackTrace);
 
       rethrow;
     }
   }
 }
-

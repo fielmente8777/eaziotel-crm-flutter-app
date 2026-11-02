@@ -10,9 +10,11 @@
 // ============================================================
 
 import 'package:eazotel/common/widgets/app_motion.dart';
+import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/leads/models/leads_responce_modle.dart';
 import 'package:eazotel/features/leads/screen/lead_details/lead_details_screen.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 import 'leads_style.dart';
 
@@ -40,162 +42,194 @@ class LeadCard extends StatelessWidget {
     final avatarColor = LeadsStyle.avatar(name);
     final ago = formatTimelineDate(date);
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      // press feedback (no entrance animation: rows of a scrolling list
-      // are recycled and would re-animate while scrolling)
-      child: PressScale(
-        child: Material(
-          color: p.card,
-          borderRadius: BorderRadius.circular(18),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => LeadsDetails(leads: lead),
-                ),
-              );
-            },
-            child: Stack(
-              children: [
-                Container(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
-                  foregroundDecoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: p.border),
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // ---------- Avatar ----------
-                      Container(
-                        width: 46,
-                        height: 46,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              avatarColor,
-                              avatarColor.withValues(alpha: .7),
-                            ],
-                          ),
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Text(
-                          initial,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
+    final dashboard = Get.find<DashboardController>();
 
-                      // ---------- Info ----------
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    displayName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: p.text,
-                                      fontSize: 15.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                _Pill(
-                                  text: status,
-                                  color: stageColor,
-                                  dot: true,
-                                ),
+    return Obx(() {
+      // the lead opened last stays highlighted after coming back
+      final selected = _sameLead(dashboard.selectedLead.value, lead);
+
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        // press feedback (no entrance animation: rows of a scrolling list
+        // are recycled and would re-animate while scrolling)
+        child: PressScale(
+          child: Material(
+            color: p.card,
+            borderRadius: BorderRadius.circular(18),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () async {
+                dashboard.selectedLead.value = lead;
+
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => LeadsDetails(leads: lead),
+                  ),
+                );
+
+                // Back from details: no API call. The details page changed
+                // this same lead object (stage, notes, assignee ...), so
+                // just redraw the list with it.
+                dashboard.leads.refresh();
+              },
+              child: Stack(
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    curve: kEaseOut,
+                    padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+                    decoration: BoxDecoration(
+                      color: selected ? p.tint(p.primary) : Colors.transparent,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    foregroundDecoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: selected ? p.primary : p.border,
+                        width: selected ? 1.6 : 1,
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // ---------- Avatar ----------
+                        Container(
+                          width: 46,
+                          height: 46,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                avatarColor,
+                                avatarColor.withValues(alpha: .7),
                               ],
                             ),
-                            if (contact.isNotEmpty) ...[
-                              const SizedBox(height: 3),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            initial,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+
+                        // ---------- Info ----------
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
                               Row(
                                 children: [
-                                  Icon(
-                                    lead.contact?.trim().isNotEmpty == true
-                                        ? Icons.call_outlined
-                                        : Icons.mail_outline,
-                                    size: 13,
-                                    color: p.subText,
-                                  ),
-                                  const SizedBox(width: 4),
                                   Expanded(
                                     child: Text(
-                                      contact,
+                                      displayName,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        color: p.subText,
-                                        fontSize: 12.5,
+                                        color: p.text,
+                                        fontSize: 15.5,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                   ),
+                                  const SizedBox(width: 8),
+                                  _Pill(
+                                    text: status,
+                                    color: stageColor,
+                                    dot: true,
+                                  ),
+                                ],
+                              ),
+                              if (contact.isNotEmpty) ...[
+                                const SizedBox(height: 3),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      lead.contact?.trim().isNotEmpty == true
+                                          ? Icons.call_outlined
+                                          : Icons.mail_outline,
+                                      size: 13,
+                                      color: p.subText,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        contact,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: p.subText,
+                                          fontSize: 12.5,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: _Pill(
+                                      text: source.toUpperCase(),
+                                      color: src.color,
+                                      icon: src.icon,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  if (ago.isNotEmpty) ...[
+                                    Icon(
+                                      Icons.schedule_rounded,
+                                      size: 13,
+                                      color: p.subText,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      ago,
+                                      style: TextStyle(
+                                        color: p.subText,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                  ],
                                 ],
                               ),
                             ],
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: _Pill(
-                                    text: source.toUpperCase(),
-                                    color: src.color,
-                                    icon: src.icon,
-                                  ),
-                                ),
-                                const Spacer(),
-                                if (ago.isNotEmpty) ...[
-                                  Icon(
-                                    Icons.schedule_rounded,
-                                    size: 13,
-                                    color: p.subText,
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    ago,
-                                    style: TextStyle(
-                                      color: p.subText,
-                                      fontSize: 11.5,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                // Thin strip in the stage color on the left
-                Positioned(
-                  left: 0,
-                  top: 0,
-                  bottom: 0,
-                  child: Container(width: 4, color: stageColor),
-                ),
-              ],
+                  // Thin strip in the stage color on the left
+                  Positioned(
+                    left: 0,
+                    top: 0,
+                    bottom: 0,
+                    child: Container(width: 4, color: stageColor),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-      ),
-    );
+      );
+    });
+  }
+
+  static bool _sameLead(LeadModel? a, LeadModel b) {
+    if (a == null) return false;
+    if (identical(a, b)) return true;
+
+    final idA = a.id ?? a.leadId;
+    final idB = b.id ?? b.leadId;
+    return idA != null && idA == idB;
   }
 
   String _value(String? value, String fallback) {

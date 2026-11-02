@@ -12,6 +12,7 @@
 // Phone: sheet from the bottom. Tablet / window: centered dialog.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/utils/res/t_responsive.dart';
 import 'package:flutter/material.dart';
 
@@ -100,11 +101,11 @@ class _NodeEditorState extends State<_NodeEditor> {
         title: const Text('Delete this step?'),
         content: const Text('Its arrows will be removed too.'),
         actions: [
-          TextButton(
+          AppTextButton(
             onPressed: () => Navigator.pop(context, false),
             child: const Text('Cancel'),
           ),
-          TextButton(
+          AppTextButton(
             onPressed: () => Navigator.pop(context, true),
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: const Text('Delete'),
@@ -159,7 +160,7 @@ class _NodeEditorState extends State<_NodeEditor> {
                   ],
                 ),
               ),
-              IconButton(
+              PressIconButton(
                 tooltip: 'Close',
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.close, color: Colors.white),
@@ -253,26 +254,26 @@ class _NodeEditorState extends State<_NodeEditor> {
             children: [
               // Icon only on small screens
               if (MediaQuery.sizeOf(context).width < 480)
-                IconButton(
+                PressIconButton(
                   tooltip: 'Delete step',
                   onPressed: _saving ? null : _delete,
                   icon: const Icon(Icons.delete_outline, color: Colors.red),
                 )
               else
-                TextButton.icon(
+                AppTextButton.icon(
                   onPressed: _saving ? null : _delete,
                   style: TextButton.styleFrom(foregroundColor: Colors.red),
                   icon: const Icon(Icons.delete_outline, size: 18),
                   label: const Text('Delete'),
                 ),
               const Spacer(),
-              OutlinedButton(
+              AppOutlinedButton(
                 style: waOutlineButton(context),
                 onPressed: _saving ? null : () => Navigator.of(context).pop(),
                 child: const Text('Cancel'),
               ),
               const SizedBox(width: 8),
-              ElevatedButton.icon(
+              AppElevatedButton.icon(
                 style: waPrimaryButton(context, color: type.color),
                 onPressed: _saving ? null : _save,
                 icon: Icon(

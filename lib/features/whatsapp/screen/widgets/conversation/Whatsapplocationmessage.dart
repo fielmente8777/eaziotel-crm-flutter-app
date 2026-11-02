@@ -90,9 +90,9 @@ class WhatsappLocationMessage extends StatelessWidget {
     } catch (_) {}
 
     if (!opened && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Unable to open maps')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Unable to open maps')));
     }
   }
 
@@ -119,6 +119,7 @@ class WhatsappLocationMessage extends StatelessWidget {
       ),
     );
   }
+
   @override
   Widget build(BuildContext context) {
     final name = _getString('name');
@@ -167,7 +168,22 @@ class WhatsappLocationMessage extends StatelessWidget {
                 height: 170,
                 width: double.infinity,
                 child: hasCoordinates
-                    ? _mapPreview(latitude, longitude)
+                    // the map ignores touches, so a clear layer on top takes
+                    // the tap (before, tapping the map itself did nothing)
+                    ? Stack(
+                        children: [
+                          Positioned.fill(
+                            child: _mapPreview(latitude, longitude),
+                          ),
+                          Positioned.fill(
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () =>
+                                  _openMap(context, latitude, longitude),
+                            ),
+                          ),
+                        ],
+                      )
                     : Container(
                         color: Colors.grey.shade300,
                         alignment: Alignment.center,
@@ -197,10 +213,7 @@ class WhatsappLocationMessage extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 3),
                         child: Text(
                           address,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: subTextColor,
-                          ),
+                          style: TextStyle(fontSize: 12, color: subTextColor),
                         ),
                       ),
                     if (hasCoordinates)
@@ -208,10 +221,7 @@ class WhatsappLocationMessage extends StatelessWidget {
                         padding: const EdgeInsets.only(top: 5),
                         child: Text(
                           '$latitude, $longitude',
-                          style: TextStyle(
-                            fontSize: 10,
-                            color: subTextColor,
-                          ),
+                          style: TextStyle(fontSize: 10, color: subTextColor),
                         ),
                       ),
                     if (hasCoordinates)

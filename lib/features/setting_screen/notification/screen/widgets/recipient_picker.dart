@@ -8,6 +8,7 @@
 // also shows in the list, so it is not removed by mistake.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 
 import '../../../screen/widgets/setting_section_card.dart';
@@ -151,11 +152,11 @@ class _RecipientPickerState extends State<_RecipientPicker> {
               ),
       ),
       actions: [
-        TextButton(
+        AppTextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
         ),
-        TextButton(
+        AppTextButton(
           onPressed: () {
             widget.controller.setValues(
               widget.source,

@@ -10,11 +10,18 @@
 //   Transactions  : list of recharges, page by page              (transactions API)
 // ============================================================
 
+import 'dart:io';
+
+import 'package:eazotel/common/widgets/app_snackbar.dart';
+import 'package:eazotel/env.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:razorpay_flutter/razorpay_flutter.dart';
 
+import '../models/whatsapp_action_response.dart';
 import '../models/whatsapp_billing.dart';
+import '../screen/widgets/credits_format.dart';
 import '../services/whatsapp_setting_service.dart';
 
 /// The two tabs of the Credits & Usage page
@@ -75,14 +82,120 @@ class WhatsappCreditsController extends GetxController {
     }
   }
 
-  /// The payment (Razorpay) API for "Add Credits" has not been found yet
-  void addCredits() {
-    Get.snackbar(
-      'Not connected yet',
-      'Adding credits needs the payment API. The screen is ready.',
-      snackPosition: SnackPosition.BOTTOM,
+  // ============================================================
+  // ADD CREDITS (same flow as web WhatsAppCreditsCard)
+  //   order (server) -> Razorpay checkout -> verify (server) ->
+  //   reload balance + transactions (page 1)
+  //   verify failed but paid -> "Payment received. Your balance will
+  //   update shortly." (the server webhook still credits it)
+  // ============================================================
+
+  /// true while the order is being made / Razorpay is open
+  final isPaying = false.obs;
+
+  Razorpay? _razorpay;
+  double _pendingAmount = 0;
+
+  static bool get paymentSupported =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS);
+
+  @override
+  void onClose() {
+    _razorpay?.clear();
+    super.onClose();
+  }
+
+  Future<void> addCredits(double amount) async {
+    if (isPaying.value || amount < 1) return;
+
+    if (!paymentSupported) {
+      AppSnackbar.info(
+        'Pay from the mobile app',
+        message:
+            'Razorpay works on Android and iOS. Please add credits from your phone.',
+      );
+      return;
+    }
+
+    isPaying.value = true;
+    try {
+      final order = await WhatsappSettingService.createCreditOrder(
+        hid: hid,
+        amount: amount,
+      );
+      final keyId = (order['keyId'] ?? '').toString();
+      final key = keyId.isNotEmpty ? keyId : Env.razorpayKeyId;
+      if (key.isEmpty || (order['orderId'] ?? '').toString().isEmpty) {
+        throw Exception('Could not start payment');
+      }
+
+      _pendingAmount = amount;
+      _razorpay ??= Razorpay()
+        ..on(Razorpay.EVENT_PAYMENT_SUCCESS, _onPaid)
+        ..on(Razorpay.EVENT_PAYMENT_ERROR, _onFailed)
+        ..on(Razorpay.EVENT_EXTERNAL_WALLET, (_) {});
+      _razorpay!.open({
+        'key': key,
+        'order_id': order['orderId'].toString(),
+        'amount': order['amount'],
+        'currency': (order['currency'] ?? 'INR').toString(),
+        'name': 'Eazotel WhatsApp',
+        'description': 'WhatsApp credits',
+        'theme': {'color': '#00C853'},
+      });
+    } catch (e) {
+      isPaying.value = false;
+      AppSnackbar.error(
+        'Could not start payment',
+        message: WhatsappActionResponse.errorOf(e, 'Please try again.'),
+      );
+    }
+  }
+
+  Future<void> _onPaid(PaymentSuccessResponse r) async {
+    try {
+      final ok = await WhatsappSettingService.verifyCreditPayment(
+        orderId: r.orderId ?? '',
+        paymentId: r.paymentId ?? '',
+        signature: r.signature ?? '',
+      );
+      if (ok) {
+        AppSnackbar.success(
+          'Credits added',
+          message: '${formatMoney(_pendingAmount)} added to your wallet',
+        );
+      } else {
+        AppSnackbar.info(
+          'Payment received',
+          message: 'Your balance will update shortly.',
+        );
+      }
+    } catch (e) {
+      debugPrint('WHATSAPP CREDITS: verify error: $e');
+      AppSnackbar.info(
+        'Payment received',
+        message: 'Your balance will update shortly.',
+      );
+    } finally {
+      isPaying.value = false;
+      await loadBilling();
+      await loadTransactions(page: 1);
+    }
+  }
+
+  void _onFailed(PaymentFailureResponse r) {
+    isPaying.value = false;
+    if (r.code == Razorpay.PAYMENT_CANCELLED) return; // closed by the user
+    AppSnackbar.error(
+      'Payment failed',
+      message: (r.message ?? '').trim().isEmpty
+          ? 'Please try again.'
+          : r.message!,
     );
   }
+
+  /// "See all" on Overview
+  void openTransactions() => selectedTab.value = CreditsTab.transactions;
 
   // ============================================================
   // 2. TRANSACTIONS (list of recharges)

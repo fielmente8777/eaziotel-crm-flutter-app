@@ -11,6 +11,7 @@
 // Until "Publish" all changes stay only in the app (hasChanges).
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/core/constants/api_base_url.dart';
 import 'package:eazotel/core/constants/api_endpoints.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
@@ -274,6 +275,6 @@ class ChatbotFlowController extends GetxController {
   }
 
   void _toast(String title, String message) {
-    Get.snackbar(title, message, snackPosition: SnackPosition.BOTTOM);
+    AppSnackbar.auto(title, message: message);
   }
 }

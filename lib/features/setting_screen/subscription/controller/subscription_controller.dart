@@ -7,8 +7,11 @@
 import 'package:eazotel/features/setting_screen/subscription/controller/services/Subscription_services.dart';
 import 'package:eazotel/features/setting_screen/subscription/model/subscription_model.dart';
 import 'package:eazotel/features/setting_screen/subscription/screen/subscription_plans_screen.dart';
+import 'package:eazotel/common/widgets/app_snackbar.dart';
+import 'package:eazotel/core/constants/api_base_url.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SubscriptionController extends GetxController {
   final isLoading = true.obs;
@@ -68,5 +71,17 @@ class SubscriptionController extends GetxController {
     load();
   }
 
-  void manageBilling() => upgradePlan();
+  /// Same as web: opens the billing portal in the browser
+  Future<void> manageBilling() async {
+    final ok = await launchUrl(
+      Uri.parse(BaseUrl.billingPortal),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!ok) {
+      AppSnackbar.error(
+        'Cannot open billing',
+        message: 'Please open ${BaseUrl.billingPortal} in your browser.',
+      );
+    }
+  }
 }

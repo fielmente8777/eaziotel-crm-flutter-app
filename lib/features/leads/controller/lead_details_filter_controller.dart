@@ -1,3 +1,4 @@
+import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/core/api/api_clint_servic.dart';
 import 'package:eazotel/core/constants/api_base_url.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
@@ -5,6 +6,7 @@ import 'package:eazotel/features/dashboard_screen/models/ProfileMembersModel.dar
 import 'package:eazotel/features/leads/models/leads_responce_modle.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 
 class LeadFilterController extends GetxController {
   final DashboardController dashboardController =
@@ -162,6 +164,8 @@ class LeadFilterController extends GetxController {
       return;
     }
 
+    final previous = selectedAttemptedBy.value;
+
     selectedAttemptedBy.value = name;
     selectedAttemptedByUser = user;
 
@@ -177,6 +181,12 @@ class LeadFilterController extends GetxController {
       currentLead?.assigneeEmail = user.emailId?.trim() ?? '';
 
       currentLead?.assigneeNumber = user.phone?.trim() ?? '';
+
+      AppSnackbar.success('Assigned', message: 'Attempted by $name');
+    } else {
+      // put the old value back on screen
+      selectedAttemptedBy.value = previous;
+      _failed('Could not assign the lead');
     }
   }
 
@@ -189,12 +199,18 @@ class LeadFilterController extends GetxController {
       return;
     }
 
+    final previous = selectedStage.value;
+
     selectedStage.value = stage;
 
     final bool success = await updateLead({'status': stage});
 
     if (success) {
       currentLead?.status = stage;
+      AppSnackbar.success('Stage updated', message: stage);
+    } else {
+      selectedStage.value = previous;
+      _failed('Could not change the stage');
     }
   }
 
@@ -206,6 +222,8 @@ class LeadFilterController extends GetxController {
     if (code.trim().isEmpty) {
       return;
     }
+
+    final previous = selectedTurnAwayCode.value;
 
     selectedTurnAwayCode.value = code;
 
@@ -220,6 +238,11 @@ class LeadFilterController extends GetxController {
       currentLead?.turnAwayCode = code;
 
       selectedStage.value = 'Turn Away';
+
+      AppSnackbar.success('Turned away', message: 'Code $code');
+    } else {
+      selectedTurnAwayCode.value = previous;
+      _failed('Could not save the turn away code');
     }
   }
 
@@ -311,6 +334,7 @@ class LeadFilterController extends GetxController {
     });
 
     if (!success) {
+      _failed('Could not save the follow up');
       return;
     }
 
@@ -326,11 +350,17 @@ class LeadFilterController extends GetxController {
 
     currentLead?.followUpDate = utcDate;
 
-    Get.snackbar(
-      'Success',
-      'Follow up updated successfully',
-      snackPosition: SnackPosition.BOTTOM,
-      duration: const Duration(seconds: 2),
+    AppSnackbar.success(
+      'Follow up saved',
+      message: DateFormat('dd MMM yyyy, hh:mm a').format(selectedDateTime),
+    );
+  }
+
+  /// Same failure message everywhere on this page
+  void _failed(String title) {
+    AppSnackbar.error(
+      title,
+      message: 'Please check your internet and try again.',
     );
   }
 

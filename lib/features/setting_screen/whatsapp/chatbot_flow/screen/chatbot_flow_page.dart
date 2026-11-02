@@ -8,6 +8,7 @@
 //   Changes stay only in the app until Publish ("Unsaved changes")
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/utils/res/t_responsive.dart';
 import 'package:eazotel/utils/res/t_responsive_builder.dart';
 import 'package:flutter/material.dart';
@@ -102,7 +103,7 @@ class _ChatbotFlowPageState extends State<ChatbotFlowPage> {
                   return _Message(
                     icon: Icons.cloud_off_outlined,
                     text: "Couldn't load the WhatsApp flow.",
-                    action: TextButton.icon(
+                    action: AppTextButton.icon(
                       onPressed: c.load,
                       icon: const Icon(Icons.refresh),
                       label: const Text('Try again'),
@@ -114,7 +115,7 @@ class _ChatbotFlowPageState extends State<ChatbotFlowPage> {
                     icon: Icons.account_tree_outlined,
                     text:
                         'No steps yet.\nStart with "Send Message" for the welcome text.',
-                    action: ElevatedButton.icon(
+                    action: AppElevatedButton.icon(
                       style: waPrimaryButton(context),
                       onPressed: _add,
                       icon: const Icon(Icons.add, size: 18),
@@ -198,19 +199,19 @@ class _Toolbar extends StatelessWidget {
                       ),
                     ),
                   ),
-                IconButton(
+                PressIconButton(
                   tooltip: 'Reload (drops unsaved changes)',
                   onPressed: publishing ? null : c.load,
                   icon: Icon(Icons.refresh, color: p.text),
                 ),
-                OutlinedButton.icon(
+                AppOutlinedButton.icon(
                   style: waOutlineButton(context),
                   onPressed: publishing ? null : onAdd,
                   icon: const Icon(Icons.add, size: 18),
                   label: const Text('Add step'),
                 ),
                 const SizedBox(width: 8),
-                ElevatedButton.icon(
+                AppElevatedButton.icon(
                   style: waPrimaryButton(
                     context,
                     color: const Color(0xFFFD5C01),

@@ -7,7 +7,7 @@ import 'package:eazotel/features/whatsapp/screen/widgets/conversation/whatsappMe
 import 'package:eazotel/features/whatsapp/screen/widgets/conversation/whatsappMessageTime.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/conversation/whatsappTextBubble.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/conversation/whatsappVideoMessage.dart';
-import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
+import 'package:eazotel/features/whatsapp/screen/widgets/conversation/whatsapp_extra_messages.dart';
 import 'package:flutter/material.dart';
 
 class WhatsappMessageBubble extends StatelessWidget {
@@ -38,6 +38,15 @@ class WhatsappMessageBubble extends StatelessWidget {
           createdAt: message.createdAt,
           status: message.status,
           isIncoming: message.isIncoming,
+        );
+      }
+
+      // a reply quote / reaction needs the shell; plain text keeps the
+      // light bubble
+      if (message.quotedText.isNotEmpty || message.reactionEmoji.isNotEmpty) {
+        return WaBubbleShell(
+          message: message,
+          child: WaBodyText(text: message.body ?? ''),
         );
       }
 
@@ -105,19 +114,33 @@ class WhatsappMessageBubble extends StatelessWidget {
       );
     }
 
-    // // DOCUMENT
-    // if (message.isDocument) {
-    //   return WhatsappDocumentMessage(
-    //     key: ValueKey('document_${message.uniqueKey}'),
-    //     messageId: messageId,
-    //     media: message.media,
-    //     body: message.body,
-    //     createdAt: message.createdAt,
-    //     status: message.status,
-    //     isIncoming: message.isIncoming,
-    //     ndid: ndid,
-    //   );
-    // }
+    // DOCUMENT (file card, tap = open)
+    if (message.isDocument) {
+      return WhatsappDocumentMessage(
+        key: ValueKey('document_${message.uniqueKey}'),
+        message: message,
+        ndid: ndid,
+      );
+    }
+
+    // TEMPLATE (campaigns, auto replies, template sends)
+    if (message.isTemplate) {
+      return WhatsappTemplateMessage(
+        key: ValueKey('template_${message.uniqueKey}'),
+        message: message,
+        ndid: ndid,
+      );
+    }
+
+    // BUTTON (guest tapped a template quick-reply button)
+    if (message.isButton) {
+      return WhatsappButtonReplyMessage(message: message);
+    }
+
+    // REACTION
+    if (message.isReaction) {
+      return WhatsappReactionMessage(message: message);
+    }
 
     // LOCATION
     if (message.isLocation) {
@@ -151,78 +174,8 @@ class WhatsappMessageBubble extends StatelessWidget {
       );
     }
 
-    // FALLBACK
-    return _WhatsappUnknownMessage(message: message);
-  }
-}
-
-// ================================================================
-// UNKNOWN MESSAGE
-// ================================================================
-class _WhatsappUnknownMessage extends StatelessWidget {
-  final WhatsappMessageItem message;
-
-  const _WhatsappUnknownMessage({required this.message});
-
-  @override
-  Widget build(BuildContext context) {
-    final isIncoming = message.isIncoming;
-
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    final bubbleColor = isIncoming
-        ? (isDark ? TAppColors.darkCard : Colors.white)
-        : (isDark ? const Color(0xff005c4b) : const Color(0xffd9fdd3));
-
-    final textColor = isDark ? Colors.white : Colors.black87;
-
-    return Align(
-      alignment: isIncoming ? Alignment.centerLeft : Alignment.centerRight,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.78,
-        ),
-        child: Container(
-          margin: EdgeInsets.only(
-            left: isIncoming ? 0 : 40,
-            right: isIncoming ? 40 : 0,
-            top: 2,
-            bottom: 2,
-          ),
-          padding: const EdgeInsets.fromLTRB(10, 7, 8, 6),
-          decoration: BoxDecoration(
-            color: bubbleColor,
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(9),
-              topRight: const Radius.circular(9),
-              bottomLeft: Radius.circular(isIncoming ? 2 : 9),
-              bottomRight: Radius.circular(isIncoming ? 9 : 2),
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Icon(Icons.help_outline, size: 18, color: textColor),
-
-              const SizedBox(width: 8),
-
-              Flexible(
-                child: Text(
-                  message.body ?? 'Unsupported message',
-                  softWrap: true,
-                  style: TextStyle(
-                    fontSize: 14,
-                    height: 1.35,
-                    color: textColor,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    // FALLBACK: its text if any, else a clear note with the type
+    return WhatsappUnsupportedBubble(message: message);
   }
 }
 

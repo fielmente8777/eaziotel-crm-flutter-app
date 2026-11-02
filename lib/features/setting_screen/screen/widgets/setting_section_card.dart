@@ -26,13 +26,31 @@ class SettingPalette {
   Color get subText =>
       isDark ? TAppColors.darkSecondaryText : TAppColors.lightSecondaryText;
   Color get primary => theme.colorScheme.primary;
+
+  /// Card of every Settings block: soft shadow in light, hairline border
+  /// in dark (skills: shadows read softer than hard borders)
+  BoxDecoration get softCard => BoxDecoration(
+    color: card,
+    borderRadius: BorderRadius.circular(18),
+    border: isDark ? Border.all(color: border) : null,
+    boxShadow: isDark
+        ? null
+        : [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
+  );
 }
 
 /// The app theme's buttons take full width; small buttons are needed here
+/// (corner radius 12 = same as AppButton)
 ButtonStyle settingSmallButton() => ElevatedButton.styleFrom(
-  minimumSize: const Size(0, 40),
+  minimumSize: const Size(0, 42),
   padding: const EdgeInsets.symmetric(horizontal: 20),
-  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
 );
 
 /// The box for each block: icon + title + subtitle + content
@@ -60,11 +78,7 @@ class SettingSectionCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: p.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: p.border),
-      ),
+      decoration: p.softCard,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -72,8 +86,22 @@ class SettingSectionCard extends StatelessWidget {
             Row(
               children: [
                 if (icon != null) ...[
-                  Icon(icon, size: 20, color: TAppColors.warning),
-                  const SizedBox(width: 8),
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: p.primary.withValues(alpha: p.isDark ? 0.2 : 0.1),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      icon,
+                      size: 18,
+                      color: p.isDark
+                          ? const Color(0xFFA5B4FC)
+                          : TAppColors.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
                 ],
                 Flexible(
                   fit: headerAction == null ? FlexFit.loose : FlexFit.tight,
@@ -81,16 +109,31 @@ class SettingSectionCard extends StatelessWidget {
                     title!,
                     style: TextStyle(
                       color: p.text,
-                      fontSize: 16,
+                      fontSize: 15.5,
                       fontWeight: FontWeight.w700,
+                      letterSpacing: -0.2,
                     ),
                   ),
                 ),
                 if (trailing != null) ...[
                   const SizedBox(width: 8),
-                  Text(
-                    trailing!,
-                    style: TextStyle(color: p.subText, fontSize: 11),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.subText.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      trailing!,
+                      style: TextStyle(
+                        color: p.subText,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ],
                 if (headerAction != null) ...[

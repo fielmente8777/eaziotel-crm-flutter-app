@@ -1,8 +1,28 @@
-import 'package:eazotel/features/leads/controller/lead_details_filter_controller.dart';
+// ============================================================
+// LEAD UPDATE CONTROLS (inside the ⋮ menu of Lead Details)
+//
+//   STAGE          : one-tap pills in each stage's colour
+//   ATTEMPTED BY   : team members as avatar chips (scrolls sideways)
+//   TURN AWAY CODE : small one-tap chips
+//   FOLLOW UP      : tile with the date -> date + time picker
+//
+// Same controller calls as the old dropdowns (LeadFilterController):
+// onStageChanged / onAttemptedByChanged / onTurnAwayCodeChanged /
+// selectFollowUpDateTime. Selection is live from its observables.
+//
+// Motion (skills/skills): selected chip fills in 200 ms kEaseOut,
+// press scale 0.97, selection haptic.
+// ============================================================
+
+import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/features/dashboard_screen/models/ProfileMembersModel.dart';
+import 'package:eazotel/features/leads/controller/lead_details_filter_controller.dart';
 import 'package:eazotel/features/leads/models/leads_responce_modle.dart';
+import 'package:eazotel/features/leads/screen/widgets/leads_style.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 
 class LeadDetailsFilterWidget extends StatelessWidget {
   final LeadModel leads;
@@ -15,284 +35,294 @@ class LeadDetailsFilterWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     controller.setCurrentLead(leads);
 
-    final String attemptedBy = leads.assignee?.trim().isNotEmpty == true
-        ? leads.assignee!.trim()
-        : 'Select';
-
-    final String status = leads.status?.trim().isNotEmpty == true
-        ? leads.status!.trim()
-        : 'Select';
-
-    final String turnAwayCode = leads.turnAwayCode?.trim().isNotEmpty == true
-        ? leads.turnAwayCode!.trim()
-        : 'Select';
+    final p = LeadsPalette(context);
 
     final List<UserModel> users =
-        controller.dashboardController.userNameResponse()?.data ?? [];
+        (controller.dashboardController.userNameResponse()?.data ?? [])
+            .where((u) => (u.displayName?.trim() ?? '').isNotEmpty)
+            .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ========================================================
-        // ATTEMPTED BY
-        // ========================================================
-        _attemptedByDropdown(users: users, currentValue: attemptedBy),
+        // ---------- STAGE ----------
+        _title(p, 'STAGE', Icons.flag_outlined),
+        Obx(() {
+          final current = controller.selectedStage.value.trim().isNotEmpty
+              ? controller.selectedStage.value.trim()
+              : (leads.status?.trim() ?? '');
 
-        const SizedBox(height: 12),
+          return Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final stage in controller.stageList)
+                _Pill(
+                  label: stage,
+                  color: LeadsStyle.stage(stage),
+                  selected: stage == current,
+                  dot: true,
+                  onTap: () => controller.onStageChanged(stage),
+                ),
+            ],
+          );
+        }),
 
-        // ========================================================
-        // STAGE
-        // ========================================================
-        _dropdown(
-          label: 'Stage',
-          currentValue: status,
-          value: controller.selectedStage,
-          items: controller.stageList,
-          onChanged: (value) {
-            if (value != null && value.isNotEmpty) {
-              controller.onStageChanged(value);
-            }
-          },
-        ),
+        const SizedBox(height: 22),
 
-        const SizedBox(height: 12),
+        // ---------- ATTEMPTED BY ----------
+        _title(p, 'ATTEMPTED BY', Icons.person_outline_rounded),
+        if (users.isEmpty)
+          Text(
+            'No team members found.',
+            style: TextStyle(color: p.subText, fontSize: 13),
+          )
+        else
+          SizedBox(
+            height: 44,
+            child: Obx(() {
+              final current = controller.selectedAttemptedBy.value.trim();
 
-        // ========================================================
-        // TURN AWAY CODE
-        // ========================================================
-        _dropdown(
-          label: 'Turn Away Code',
-          currentValue: turnAwayCode,
-          value: controller.selectedTurnAwayCode,
-          items: controller.turnAwayCodeList,
-          onChanged: (value) {
-            if (value != null && value.isNotEmpty) {
-              controller.onTurnAwayCodeChanged(value);
-            }
-          },
-        ),
+              return ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: users.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (_, i) {
+                  final user = users[i];
+                  final name = user.displayName!.trim();
 
-        const SizedBox(height: 12),
+                  return _Pill(
+                    label: name,
+                    color: LeadsStyle.avatar(name),
+                    selected: name == current,
+                    avatar: name[0].toUpperCase(),
+                    onTap: () => controller.onAttemptedByChanged(user),
+                  );
+                },
+              );
+            }),
+          ),
 
-        // ========================================================
-        // FOLLOW UP
-        // ========================================================
-        _followUpDateTime(context),
+        const SizedBox(height: 22),
+
+        // ---------- TURN AWAY CODE ----------
+        _title(p, 'TURN AWAY CODE', Icons.block_outlined),
+        Obx(() {
+          final current = controller.selectedTurnAwayCode.value.trim();
+
+          return Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final code in controller.turnAwayCodeList)
+                _Pill(
+                  label: code,
+                  color: const Color(0xFFEF4444),
+                  selected: code == current,
+                  onTap: () => controller.onTurnAwayCodeChanged(code),
+                ),
+            ],
+          );
+        }),
+
+        const SizedBox(height: 22),
+
+        // ---------- FOLLOW UP ----------
+        _title(p, 'FOLLOW UP', Icons.event_outlined),
+        _followUpTile(context, p),
       ],
     );
   }
 
-  // ============================================================
-  // FOLLOW UP DATE + TIME
-  // ============================================================
+  Widget _title(LeadsPalette p, String text, IconData icon) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          Icon(icon, size: 15, color: p.subText),
+          const SizedBox(width: 6),
+          Text(text, style: p.sectionTitle),
+        ],
+      ),
+    );
+  }
 
-  Widget _followUpDateTime(BuildContext context) {
+  Widget _followUpTile(BuildContext context, LeadsPalette p) {
     return Obx(() {
-      final DateTime? date = controller.selectedFollowUpDate.value;
+      final date = controller.selectedFollowUpDate.value?.toLocal();
 
-      String displayValue = '';
-
-      if (date != null) {
-        final DateTime localDate = date.toLocal();
-
-        final String day = localDate.day.toString().padLeft(2, '0');
-
-        final String month = localDate.month.toString().padLeft(2, '0');
-
-        final String year = localDate.year.toString();
-
-        int hour = localDate.hour;
-
-        final String minute = localDate.minute.toString().padLeft(2, '0');
-
-        final String period = hour >= 12 ? 'PM' : 'AM';
-
-        if (hour == 0) {
-          hour = 12;
-        } else if (hour > 12) {
-          hour -= 12;
-        }
-
-        displayValue =
-            '$day/$month/$year '
-            '$hour:$minute $period';
-      }
-
-      return InkWell(
-        onTap: () async {
-          await controller.selectFollowUpDateTime(context);
-        },
-        borderRadius: BorderRadius.circular(4),
-        child: InputDecorator(
-          decoration: const InputDecoration(
-            labelText: 'Follow Up',
-            labelStyle: TextStyle(fontSize: 13),
-            border: OutlineInputBorder(),
-            contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  displayValue.isEmpty ? 'Select Follow Up' : displayValue,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 14),
+      return PressScale(
+        child: Material(
+          color: date != null ? p.tint(p.primary) : p.inner,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => controller.selectFollowUpDateTime(context),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: date != null ? p.tintBorder(p.primary) : p.border,
                 ),
               ),
-
-              const Icon(Icons.keyboard_arrow_down, size: 20),
-            ],
+              child: Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: p.tint(p.primary),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Icon(
+                      Icons.calendar_month_rounded,
+                      size: 19,
+                      color: p.accent,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          date == null
+                              ? 'Set a follow up'
+                              : DateFormat('EEE, dd MMM yyyy').format(date),
+                          style: TextStyle(
+                            color: p.text,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(
+                          date == null
+                              ? 'Pick a date and time to call back'
+                              : DateFormat('hh:mm a').format(date),
+                          style: TextStyle(color: p.subText, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    date == null
+                        ? Icons.add_rounded
+                        : Icons.edit_calendar_outlined,
+                    size: 20,
+                    color: p.accent,
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       );
     });
   }
+}
 
-  // ============================================================
-  // ATTEMPTED BY
-  // ============================================================
+/// One-tap chip: tinted when selected (in its own colour), with an
+/// optional coloured dot (stage) or letter avatar (team member)
+class _Pill extends StatelessWidget {
+  final String label;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+  final bool dot;
+  final String? avatar;
 
-  Widget _attemptedByDropdown({
-    required List<UserModel> users,
-    required String currentValue,
-  }) {
-    return Obx(() {
-      final validUsers = users.where((user) {
-        final name = user.displayName?.trim() ?? '';
+  const _Pill({
+    required this.label,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+    this.dot = false,
+    this.avatar,
+  });
 
-        return name.isNotEmpty;
-      }).toList();
+  @override
+  Widget build(BuildContext context) {
+    final p = LeadsPalette(context);
 
-      int? selectedIndex;
-
-      final String selectedName = controller.selectedAttemptedBy.value.trim();
-
-      if (selectedName.isNotEmpty) {
-        final int index = validUsers.indexWhere(
-          (user) => (user.displayName?.trim() ?? '') == selectedName,
-        );
-
-        if (index != -1) {
-          selectedIndex = index;
-        }
-      } else if (currentValue != 'Select') {
-        final int index = validUsers.indexWhere(
-          (user) => (user.displayName?.trim() ?? '') == currentValue,
-        );
-
-        if (index != -1) {
-          selectedIndex = index;
-        }
-      }
-
-      return DropdownButtonFormField<int>(
-        value: selectedIndex,
-
-        decoration: const InputDecoration(
-          labelText: 'Attempted By',
-          labelStyle: TextStyle(fontSize: 13),
-          border: OutlineInputBorder(),
-          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-        ),
-
-        isExpanded: true,
-
-        hint: Text(currentValue),
-
-        items: List.generate(validUsers.length, (index) {
-          final user = validUsers[index];
-
-          final String name = user.displayName?.trim() ?? '';
-
-          return DropdownMenuItem<int>(
-            value: index,
-            child: Text(
-              name,
-              style: const TextStyle(fontSize: 14),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+    return PressScale(
+      child: Semantics(
+        button: true,
+        selected: selected,
+        child: GestureDetector(
+          onTap: () {
+            if (selected) return;
+            HapticFeedback.selectionClick();
+            onTap();
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: kEaseOut,
+            padding: EdgeInsets.fromLTRB(avatar != null ? 4 : 12, 7, 12, 7),
+            decoration: BoxDecoration(
+              color: selected ? p.tint(color) : p.card,
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: selected ? color : p.border,
+                width: selected ? 1.5 : 1,
+              ),
             ),
-          );
-        }),
-
-        onChanged: (int? index) async {
-          if (index == null) {
-            return;
-          }
-
-          if (index < 0 || index >= validUsers.length) {
-            return;
-          }
-
-          final UserModel user = validUsers[index];
-
-          await controller.onAttemptedByChanged(user);
-        },
-      );
-    });
-  }
-
-  // ============================================================
-  // COMMON DROPDOWN
-  // ============================================================
-
-  Widget _dropdown({
-    required String label,
-    required String currentValue,
-    required RxString value,
-    required List<String> items,
-    required ValueChanged<String?> onChanged,
-  }) {
-    return Obx(() {
-      final List<String> uniqueItems = items
-          .map((item) => item.trim())
-          .where((item) => item.isNotEmpty)
-          .toSet()
-          .toList();
-
-      final String controllerValue = value.value.trim();
-
-      final String selectedValue = controllerValue.isNotEmpty
-          ? controllerValue
-          : currentValue;
-
-      final bool hasSelectedValue =
-          selectedValue.isNotEmpty &&
-          selectedValue != 'Select' &&
-          uniqueItems.contains(selectedValue);
-
-      return DropdownButtonFormField<String>(
-        value: hasSelectedValue ? selectedValue : null,
-
-        decoration: InputDecoration(
-          labelText: label,
-          labelStyle: const TextStyle(fontSize: 13),
-          border: const OutlineInputBorder(),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 16,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (avatar != null) ...[
+                  CircleAvatar(
+                    radius: 14,
+                    backgroundColor: color,
+                    child: Text(
+                      avatar!,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ] else if (dot) ...[
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                ],
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: selected ? p.onTint(color) : p.text,
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+                // a tick slides in on the selected one
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 200),
+                  curve: kEaseOut,
+                  child: selected
+                      ? Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: Icon(
+                            Icons.check_rounded,
+                            size: 16,
+                            color: p.onTint(color),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
           ),
         ),
-
-        isExpanded: true,
-
-        hint: Text(currentValue),
-
-        items: uniqueItems.map((item) {
-          return DropdownMenuItem<String>(
-            value: item,
-            child: Text(
-              item,
-              style: const TextStyle(fontSize: 14),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          );
-        }).toList(),
-
-        onChanged: onChanged,
-      );
-    });
+      ),
+    );
   }
 }

@@ -32,11 +32,9 @@ class WhatsappService {
       },
     );
 
-    final Map<String, dynamic> data =
-        jsonDecode(response.body);
+    final Map<String, dynamic> data = jsonDecode(response.body);
 
-    if (response.statusCode >= 200 &&
-        response.statusCode < 300) {
+    if (response.statusCode >= 200 && response.statusCode < 300) {
       return data;
     }
 
@@ -46,8 +44,7 @@ class WhatsappService {
     );
   }
 
-  static Future<WhatsappMessagesResponseModel>
-      getConversationMessages({
+  static Future<WhatsappMessagesResponseModel> getConversationMessages({
     required String conversationId,
   }) async {
     final token = await TokenStorage.getAccessToken();
@@ -69,11 +66,9 @@ class WhatsappService {
       },
     );
 
-    final Map<String, dynamic> data =
-        jsonDecode(response.body);
+    final Map<String, dynamic> data = jsonDecode(response.body);
 
-    if (response.statusCode >= 200 &&
-        response.statusCode < 300) {
+    if (response.statusCode >= 200 && response.statusCode < 300) {
       return WhatsappMessagesResponseModel.fromJson(data);
     }
 

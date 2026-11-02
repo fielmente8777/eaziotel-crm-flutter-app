@@ -258,8 +258,7 @@ class _Error extends StatelessWidget {
   final MetaInsightsController c;
 
   void _openIntegration() {
-    Get.put(SettingController()).selectedTab.value = SettingTab.integration;
-    Get.to(() => const SettingScreen())?.then((_) => c.load());
+    openSettings(tab: SettingTab.integration)?.then((_) => c.load());
   }
 
   @override

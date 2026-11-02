@@ -28,10 +28,7 @@ class WhatsappMessageSand {
         endpoint,
         authenticated: true,
         baseUrl: BaseUrl.production2,
-        body: {
-          'phone': phone,
-          'text': text,
-        },
+        body: {'phone': phone, 'text': text},
       );
 
       debugPrint('STATUS: ${response.statusCode}');

@@ -1,8 +1,8 @@
+import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/features/booking_engine/controller/booking_controller_mixin.dart';
 import 'package:eazotel/features/cms/models/cms_action_response_model.dart';
 import 'package:eazotel/features/cms/models/website_data_response_model.dart';
 import 'package:eazotel/features/cms/services/cms_service.dart';
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -132,17 +132,14 @@ class CmsController extends GetxController with BookingControllerMixin {
     return urls.first;
   }
 
+  /// Centre AppSnackbar (app rule) for every CMS page
   @override
   void toast(String message, {bool error = false}) {
-    Get.snackbar(
-      error ? 'Error' : 'Website',
-      message,
-      snackPosition: SnackPosition.BOTTOM,
-      margin: const EdgeInsets.all(12),
-      backgroundColor: error ? const Color(0xFFEF4444) : null,
-      colorText: error ? Colors.white : null,
-      duration: const Duration(seconds: 3),
-    );
+    if (error) {
+      AppSnackbar.error('Not saved', message: message);
+    } else {
+      AppSnackbar.success(message);
+    }
   }
 
   // ============================================================
@@ -156,10 +153,24 @@ class CmsController extends GetxController with BookingControllerMixin {
     XFile? newLogo,
   }) => _run(
     () async {
-      final logo = newLogo != null
-          ? await _upload(newLogo)
-          : (this.footer.logo ?? '');
-      return Future.wait([
+      // 1. a new logo is uploaded first (a failed upload stops the save, so
+      //    the old logo is never replaced by an empty one)
+      String logo = this.footer.logo ?? '';
+      if (newLogo != null) {
+        try {
+          logo = await _upload(newLogo);
+        } catch (_) {
+          return [
+            CmsActionResponseModel(
+              status: false,
+              message: 'Could not upload the logo. Please try again.',
+            ),
+          ];
+        }
+      }
+      // 2. the three saves together (same as web); the failing one names
+      //    its part
+      final results = await Future.wait([
         CmsService.saveSocialLinks(
           hid: hid,
           body: {
@@ -203,6 +214,17 @@ class CmsController extends GetxController with BookingControllerMixin {
           },
         ),
       ]);
+      const parts = ['Social links', 'Contact details', 'Tracking codes'];
+      return [
+        for (final (i, r) in results.indexed)
+          r.isSuccess
+              ? r
+              : CmsActionResponseModel(
+                  status: false,
+                  message:
+                      '${parts[i]}: ${(r.message ?? '').trim().isEmpty ? 'could not be saved' : r.message}',
+                ),
+      ];
     },
     success: 'Profile updated',
     error: 'Could not update the profile.',

@@ -283,6 +283,57 @@ class WhatsappSettingService {
   }
 
   // ============================================================
+  // ADD CREDITS (Razorpay)  - same as web whatsappBusinessApi
+  //   createCreditOrder   : POST /billing/razorpay/order?hid=  {amount}
+  //                         -> result.docs {orderId, amount (paise), currency, keyId}
+  //   verifyCreditPayment : POST /billing/razorpay/verify  {razorpay_* ids}
+  // ============================================================
+
+  static Future<Map<String, dynamic>> createCreditOrder({
+    required String hid,
+    required num amount,
+  }) async {
+    final response = await ApiClient.post(
+      '${WhatsappApiEndpoint.billingOrder}?hid=$hid',
+      body: {'amount': amount},
+      authenticated: true,
+      baseUrl: BaseUrl.production2,
+    );
+    debugPrint('💳 WHATSAPP CREDITS ORDER: ${response.statusCode}');
+
+    final json = WhatsappActionResponse.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+    if (!json.isSuccess) {
+      throw Exception(json.message('Could not start payment'));
+    }
+    final docs = json.result is Map ? json.result['docs'] : null;
+    return docs is Map ? Map<String, dynamic>.from(docs) : {};
+  }
+
+  /// true = the server confirmed the payment
+  static Future<bool> verifyCreditPayment({
+    required String orderId,
+    required String paymentId,
+    required String signature,
+  }) async {
+    final response = await ApiClient.post(
+      WhatsappApiEndpoint.billingVerify,
+      body: {
+        'razorpay_order_id': orderId,
+        'razorpay_payment_id': paymentId,
+        'razorpay_signature': signature,
+      },
+      authenticated: true,
+      baseUrl: BaseUrl.production2,
+    );
+    debugPrint('💳 WHATSAPP CREDITS VERIFY: ${response.statusCode}');
+
+    final json = jsonDecode(response.body);
+    return json is Map && json['success'] == true;
+  }
+
+  // ============================================================
   // TRANSACTIONS  (Credits & Usage > Transactions)
   // GET /api/v1/whatsapp/billing/transactions?hid=<hid>&page=1&limit=10
   // result.docs -> items, pagination
@@ -339,7 +390,14 @@ class WhatsappSettingService {
   // result.docs.flow._id
   // ============================================================
 
-  static Future<List<String>> getFlowIds({required String hid}) async {
+  static Future<List<String>> getFlowIds({required String hid}) async =>
+      (await getChatbotFlows(hid: hid)).keys.toList();
+
+  /// Same API, id -> name (flowName / name, else the id) for the
+  /// auto message "Flow" picker (web shows the flow name)
+  static Future<Map<String, String>> getChatbotFlows({
+    required String hid,
+  }) async {
     try {
       final response = await ApiClient.get(
         '${WhatsappApiEndpoint.chatbotFlow}?hid=$hid',
@@ -365,10 +423,19 @@ class WhatsappSettingService {
       final flow = json['result']?['docs']?['flow'];
       final flows = flow is List ? flow : [flow];
 
-      return [
+      String nameOf(Map item) {
+        for (final key in ['flowName', 'name']) {
+          final v = item[key]?.toString().trim() ?? '';
+          if (v.isNotEmpty) return v;
+        }
+        return item['_id'].toString();
+      }
+
+      return {
         for (final item in flows)
-          if (item is Map && item['_id'] != null) item['_id'].toString(),
-      ];
+          if (item is Map && item['_id'] != null)
+            item['_id'].toString(): nameOf(item),
+      };
     } catch (e, stackTrace) {
       debugPrint('');
       debugPrint('==================================================');

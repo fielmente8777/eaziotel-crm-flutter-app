@@ -415,8 +415,7 @@ class _WhatsappFlowResponseMessage extends StatelessWidget {
     final bodyText = (interactive.body?.text ?? '').trim();
 
     // flow_token is internal, do not show it to the user
-    final entries = (interactive.data ?? <String, dynamic>{})
-        .entries
+    final entries = (interactive.data ?? <String, dynamic>{}).entries
         .where((e) => e.key != 'flow_token')
         .toList();
 

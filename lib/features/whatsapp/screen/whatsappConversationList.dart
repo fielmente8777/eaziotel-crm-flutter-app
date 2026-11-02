@@ -1,3 +1,4 @@
+import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/whatsapp/controller/whatsappController.dart';
 import 'package:eazotel/features/whatsapp/models/whatsappMessegesLeads.dart';
@@ -129,136 +130,168 @@ class _WhatsappScreenState extends State<WhatsappScreen> {
         child: Scaffold(
           backgroundColor: theme.scaffoldBackgroundColor,
 
-          // ==================== APP BAR ====================
-          appBar: AppBar(
-            automaticallyImplyLeading: false,
-            backgroundColor: selectionMode
-                ? p.tint(WaPalette.green)
-                : theme.scaffoldBackgroundColor,
-            surfaceTintColor: Colors.transparent,
-            elevation: 0,
-            leading: selectionMode
-                ? IconButton(
-                    icon: const Icon(Icons.close),
-                    onPressed: deleting
-                        ? null
-                        : controller.clearConversationSelection,
-                  )
-                : null,
-            titleSpacing: selectionMode ? 0 : 16,
-            title: selectionMode
-                ? Text(
-                    '$selectedCount selected',
-                    style: TextStyle(
-                      color: p.text,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  )
-                : Row(
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: p.tint(WaPalette.green),
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        child: Icon(
-                          Icons.chat_rounded,
-                          color: p.accent,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Flexible(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'WhatsApp',
-                              style: TextStyle(
-                                color: p.text,
-                                fontSize: 20,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -.3,
+          // ==================== HEADER + LIST ====================
+          // Header + search hide when scrolling down and come back when
+          // scrolling up (scroll-linked, skills/skills); in selection mode
+          // the header stays so Select all / Delete are always reachable.
+          body: SafeArea(
+            bottom: false,
+            child: RefreshIndicator(
+              color: WaPalette.green,
+              onRefresh: controller.getConversations,
+              child: CustomScrollView(
+                physics: const BouncingScrollPhysics(
+                  parent: AlwaysScrollableScrollPhysics(),
+                ),
+                slivers: [
+                  SliverAppBar(
+                    primary: false,
+                    floating: true,
+                    snap: true,
+                    pinned: selectionMode,
+                    scrolledUnderElevation: 0,
+                    automaticallyImplyLeading: false,
+                    backgroundColor: selectionMode
+                        ? p.tint(WaPalette.green)
+                        : theme.scaffoldBackgroundColor,
+                    surfaceTintColor: Colors.transparent,
+                    elevation: 0,
+                    leading: selectionMode
+                        ? IconButton(
+                            icon: const Icon(Icons.close),
+                            onPressed: deleting
+                                ? null
+                                : controller.clearConversationSelection,
+                          )
+                        : null,
+                    titleSpacing: selectionMode ? 0 : 16,
+                    title: selectionMode
+                        ? Text(
+                            '$selectedCount selected',
+                            style: TextStyle(
+                              color: p.text,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          )
+                        : Row(
+                            children: [
+                              Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: p.tint(WaPalette.green),
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                                child: Icon(
+                                  Icons.chat_rounded,
+                                  color: p.accent,
+                                  size: 20,
+                                ),
                               ),
-                            ),
-                            Text(
-                              '${controller.conversations.length} conversations',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(color: p.subText, fontSize: 12),
-                            ),
-                          ],
+                              const SizedBox(width: 10),
+                              Flexible(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'WhatsApp',
+                                      style: TextStyle(
+                                        color: p.text,
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w800,
+                                        letterSpacing: -.3,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${controller.conversations.length} conversations',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: p.subText,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                    actions: [
+                      if (deleting)
+                        // Deleting: small hourglass (no spinner)
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Icon(
+                            Icons.hourglass_top_rounded,
+                            size: 20,
+                            color: p.accent,
+                          ),
+                        )
+                      else if (selectionMode) ...[
+                        IconButton(
+                          tooltip: 'Select all',
+                          icon: const Icon(Icons.select_all_outlined),
+                          onPressed: controller.selectAllConversations,
                         ),
-                      ),
+                        IconButton(
+                          tooltip: 'Delete',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: selectedCount == 0
+                              ? null
+                              : () => confirmAndDeleteConversations(
+                                  context,
+                                  controller,
+                                ),
+                        ),
+                      ] else if (deleting)
+                        IconButton(
+                          tooltip: 'Delete chats',
+                          icon: const Icon(Icons.delete_outline),
+                          onPressed: controller.startConversationSelection,
+                        ),
                     ],
+                    bottom: PreferredSize(
+                      preferredSize: const Size.fromHeight(66),
+                      child: Search(controller: controller),
+                    ),
                   ),
-            actions: [
-              if (deleting)
-                // Deleting: small hourglass (no spinner)
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Icon(
-                    Icons.hourglass_top_rounded,
-                    size: 20,
-                    color: p.accent,
-                  ),
-                )
-              else if (selectionMode) ...[
-                IconButton(
-                  tooltip: 'Select all',
-                  icon: const Icon(Icons.select_all_outlined),
-                  onPressed: controller.selectAllConversations,
-                ),
-                IconButton(
-                  tooltip: 'Delete',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: selectedCount == 0
-                      ? null
-                      : () =>
-                            confirmAndDeleteConversations(context, controller),
-                ),
-              ] else if (deleting)
-                IconButton(
-                  tooltip: 'Delete chats',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: controller.startConversationSelection,
-                ),
-            ],
-          ),
 
-          // ==================== BODY ====================
-          body: Column(
-            children: [
-              Search(controller: controller),
-              const SizedBox(height: 4),
-              ActionTab(controller: controller, theme: theme),
-              const SizedBox(height: 12),
-              Expanded(
-                child: ConversationList(controller: controller, theme: theme),
+                  // ---------- tabs: stay on top ----------
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: PinnedHeaderDelegate(
+                      height: 58,
+                      background: theme.scaffoldBackgroundColor,
+                      child: ActionTab(controller: controller, theme: theme),
+                    ),
+                  ),
+
+                  ConversationList(controller: controller, theme: theme),
+                ],
               ),
-            ],
+            ),
           ),
 
-          floatingActionButton: FloatingActionButton(
-            tooltip: 'New chat',
-            onPressed: () {
-              showModalBottomSheet(
-                context: context,
-                isScrollControlled: true,
-                backgroundColor: Colors.transparent,
-                builder: (context) {
-                  return const AddContect();
-                },
-              );
-            },
-            backgroundColor: WaPalette.green,
-            foregroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
+          floatingActionButton: PressScale(
+            child: FloatingActionButton(
+              tooltip: 'New chat',
+              onPressed: () {
+                showModalBottomSheet(
+                  context: context,
+                  isScrollControlled: true,
+                  backgroundColor: Colors.transparent,
+                  builder: (context) {
+                    return const AddContect();
+                  },
+                );
+              },
+              backgroundColor: WaPalette.green,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Icon(Icons.add_comment_rounded),
             ),
-            child: const Icon(Icons.add_comment_rounded),
           ),
         ),
       );
@@ -382,26 +415,32 @@ class ConversationList extends StatelessWidget {
       // ----------------------------------------------------------
 
       if (controller.isLoading.value) {
-        return const WaConversationShimmer();
+        return const SliverFadeIn(
+          key: ValueKey('loading'),
+          sliver: SliverFillRemaining(child: WaConversationShimmer()),
+        );
       }
 
       // ----------------------------------------------------------
       // ERROR
       // ----------------------------------------------------------
       if (controller.errorMessage.value.isNotEmpty) {
-        return _StateMessage(
-          icon: Icons.cloud_off_rounded,
-          color: TAppColors.error,
-          title: 'Failed to reload',
-          message: controller.errorMessage.value,
-          action: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: WaPalette.green,
-              foregroundColor: Colors.white,
+        return _stateSliver(
+          'error',
+          _StateMessage(
+            icon: Icons.cloud_off_rounded,
+            color: TAppColors.error,
+            title: 'Failed to reload',
+            message: controller.errorMessage.value,
+            action: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: WaPalette.green,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: controller.getConversations,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Retry'),
             ),
-            onPressed: controller.getConversations,
-            icon: const Icon(Icons.refresh_rounded, size: 18),
-            label: const Text('Retry'),
           ),
         );
       }
@@ -435,17 +474,20 @@ class ConversationList extends StatelessWidget {
       if (chats.isEmpty) {
         final int tab = controller.selectedTab.value;
 
-        return _StateMessage(
-          icon: Icons.forum_outlined,
-          color: WaPalette.green,
-          title: tab == 0
-              ? 'No active conversations'
-              : tab == 1
-              ? 'No inactive conversations'
-              : 'No converted conversations',
-          message: controller.searchText.value.isNotEmpty
-              ? 'Try a different name or number.'
-              : 'New chats will show up here.',
+        return _stateSliver(
+          'empty-$tab',
+          _StateMessage(
+            icon: Icons.forum_outlined,
+            color: WaPalette.green,
+            title: tab == 0
+                ? 'No active conversations'
+                : tab == 1
+                ? 'No inactive conversations'
+                : 'No converted conversations',
+            message: controller.searchText.value.isNotEmpty
+                ? 'Try a different name or number.'
+                : 'New chats will show up here.',
+          ),
         );
       }
 
@@ -459,95 +501,110 @@ class ConversationList extends StatelessWidget {
       // ----------------------------------------------------------
       // LIST
       // ----------------------------------------------------------
-      return ListView.builder(
-        physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-        itemCount: chats.length,
-        itemBuilder: (context, index) {
-          final WhatsappConversationModel chat = chats[index];
+      // fades in again when the tab changes; rows themselves don't
+      // animate in (recycled list, opened many times a day)
+      return SliverFadeIn(
+        key: ValueKey('list-${controller.selectedTab.value}'),
+        sliver: SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+          sliver: SliverList.builder(
+            itemCount: chats.length,
+            itemBuilder: (context, index) {
+              final WhatsappConversationModel chat = chats[index];
 
-          final bool isSelected = selectedIds.contains(chat.id);
+              final bool isSelected = selectedIds.contains(chat.id);
 
-          // NAME
-          final String name = chat.name?.trim().isNotEmpty == true
-              ? chat.name!
-              : chat.phone;
+              // NAME
+              final String name = chat.name?.trim().isNotEmpty == true
+                  ? chat.name!
+                  : chat.phone;
 
-          // SOCKET MESSAGE
-          final socketMessage =
-              controller.latestSocketMessagesByConversation[chat.id];
+              // SOCKET MESSAGE
+              final socketMessage =
+                  controller.latestSocketMessagesByConversation[chat.id];
 
-          // MESSAGE
-          String message;
+              // MESSAGE
+              String message;
 
-          if (socketMessage != null &&
-              socketMessage.body?.trim().isNotEmpty == true) {
-            message = socketMessage.body!;
-          } else if (chat.lastMessage?.text?.trim().isNotEmpty == true) {
-            message = chat.lastMessage!.text!;
-          } else {
-            message = 'No message';
-          }
-
-          // TIME
-          String time = '';
-
-          final createdAt =
-              socketMessage?.updatedAt ?? chat.lastMessage?.updatedAt;
-          final createdDate = DateTime.tryParse(createdAt.toString());
-
-          if (createdDate != null) {
-            final localDate = createdDate.toLocal();
-            final difference = DateTime.now().difference(localDate);
-
-            if (difference.inHours >= 24) {
-              time =
-                  '${localDate.day.toString().padLeft(2, '0')}/'
-                  '${localDate.month.toString().padLeft(2, '0')}/'
-                  '${localDate.year}';
-            } else {
-              time = TimeOfDay.fromDateTime(localDate).format(context);
-            }
-          }
-
-          // UNREAD
-          final int unreadCount =
-              socketMessage?.unreadCount ?? chat.unreadCount;
-
-          return _ChatTile(
-            name: name,
-            phone: chat.phone,
-            message: message,
-            time: time,
-            status: chat.status,
-            unreadCount: unreadCount,
-            isLive: socketMessage != null,
-            isSelected: isSelected,
-            onLongPress: () => controller.toggleConversationSelection(chat.id),
-            onTap: () {
-              // In selection mode, tap = select / unselect
-              if (selectionMode) {
-                controller.toggleConversationSelection(chat.id);
-                return;
+              if (socketMessage != null &&
+                  socketMessage.body?.trim().isNotEmpty == true) {
+                message = socketMessage.body!;
+              } else if (chat.lastMessage?.text?.trim().isNotEmpty == true) {
+                message = chat.lastMessage!.text!;
+              } else {
+                message = 'No message';
               }
 
-              controller.getConversationMessages(conversationId: chat.id);
-              controller.markConversationAsReadLocally(chat.id);
+              // TIME
+              String time = '';
 
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => WhatsappConversationMesseg(
-                    chat: chat,
-                    whatsapptemplate: controller.templateController,
-                  ),
-                ),
+              final createdAt =
+                  socketMessage?.updatedAt ?? chat.lastMessage?.updatedAt;
+              final createdDate = DateTime.tryParse(createdAt.toString());
+
+              if (createdDate != null) {
+                final localDate = createdDate.toLocal();
+                final difference = DateTime.now().difference(localDate);
+
+                if (difference.inHours >= 24) {
+                  time =
+                      '${localDate.day.toString().padLeft(2, '0')}/'
+                      '${localDate.month.toString().padLeft(2, '0')}/'
+                      '${localDate.year}';
+                } else {
+                  time = TimeOfDay.fromDateTime(localDate).format(context);
+                }
+              }
+
+              // UNREAD
+              final int unreadCount =
+                  socketMessage?.unreadCount ?? chat.unreadCount;
+
+              return _ChatTile(
+                name: name,
+                phone: chat.phone,
+                message: message,
+                time: time,
+                status: chat.status,
+                unreadCount: unreadCount,
+                isLive: socketMessage != null,
+                isSelected: isSelected,
+                onLongPress: () =>
+                    controller.toggleConversationSelection(chat.id),
+                onTap: () {
+                  // In selection mode, tap = select / unselect
+                  if (selectionMode) {
+                    controller.toggleConversationSelection(chat.id);
+                    return;
+                  }
+
+                  controller.getConversationMessages(conversationId: chat.id);
+                  controller.markConversationAsReadLocally(chat.id);
+
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => WhatsappConversationMesseg(
+                        chat: chat,
+                        whatsapptemplate: controller.templateController,
+                      ),
+                    ),
+                  );
+                },
               );
             },
-          );
-        },
+          ),
+        ),
       );
     });
+  }
+
+  /// Empty / error message filling the space under the tabs
+  Widget _stateSliver(String key, Widget message) {
+    return SliverFadeIn(
+      key: ValueKey(key),
+      sliver: SliverFillRemaining(hasScrollBody: false, child: message),
+    );
   }
 }
 
@@ -629,62 +686,68 @@ class _TabButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = WaPalette(context);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-          decoration: BoxDecoration(
-            color: selected ? WaPalette.green : p.card,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: selected ? WaPalette.green : p.border),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: WaPalette.green.withValues(alpha: .3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
+    return PressScale(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 200),
+            curve: kEaseOut,
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            decoration: BoxDecoration(
+              color: selected ? WaPalette.green : p.card,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: selected ? WaPalette.green : p.border),
+              boxShadow: selected
+                  ? [
+                      BoxShadow(
+                        color: WaPalette.green.withValues(alpha: .3),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: selected ? Colors.white : p.text,
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                     ),
-                  ]
-                : null,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Flexible(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: selected ? Colors.white : p.text,
-                    fontSize: 13,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(
-                  color: selected
-                      ? Colors.white.withValues(alpha: .25)
-                      : p.tint(WaPalette.green),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '$count',
-                  style: TextStyle(
-                    color: selected ? Colors.white : p.accent,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? Colors.white.withValues(alpha: .25)
+                        : p.tint(WaPalette.green),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: TextStyle(
+                      color: selected ? Colors.white : p.accent,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -774,196 +837,198 @@ class _ChatTile extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: isSelected ? p.tint(WaPalette.green) : p.card,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
+      child: PressScale(
+        child: Material(
+          color: isSelected ? p.tint(WaPalette.green) : p.card,
           borderRadius: BorderRadius.circular(16),
-          onLongPress: onLongPress,
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isSelected
-                    ? WaPalette.green
-                    : unread
-                    ? WaPalette.green.withValues(alpha: .45)
-                    : p.border,
-                width: isSelected ? 1.5 : 1,
-              ),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // ================= AVATAR (+ tick when selected) =================
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    WaAvatar(name: name),
-                    if (isSelected || isLive)
-                      Positioned(
-                        right: -1,
-                        bottom: -1,
-                        child: Container(
-                          width: isSelected ? 20 : 13,
-                          height: isSelected ? 20 : 13,
-                          decoration: BoxDecoration(
-                            color: WaPalette.green,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: p.card, width: 2),
-                          ),
-                          child: isSelected
-                              ? const Icon(
-                                  Icons.check_rounded,
-                                  size: 12,
-                                  color: Colors.white,
-                                )
-                              : null,
-                        ),
-                      ),
-                  ],
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onLongPress: onLongPress,
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: isSelected
+                      ? WaPalette.green
+                      : unread
+                      ? WaPalette.green.withValues(alpha: .45)
+                      : p.border,
+                  width: isSelected ? 1.5 : 1,
                 ),
-
-                const SizedBox(width: 12),
-
-                // ================= DETAILS =================
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // ================= AVATAR (+ tick when selected) =================
+                  Stack(
+                    clipBehavior: Clip.none,
                     children: [
-                      // NAME / TIME
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: p.text,
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w700,
-                              ),
+                      WaAvatar(name: name),
+                      if (isSelected || isLive)
+                        Positioned(
+                          right: -1,
+                          bottom: -1,
+                          child: Container(
+                            width: isSelected ? 20 : 13,
+                            height: isSelected ? 20 : 13,
+                            decoration: BoxDecoration(
+                              color: WaPalette.green,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: p.card, width: 2),
                             ),
+                            child: isSelected
+                                ? const Icon(
+                                    Icons.check_rounded,
+                                    size: 12,
+                                    color: Colors.white,
+                                  )
+                                : null,
                           ),
-                          if (time.isNotEmpty) ...[
-                            const SizedBox(width: 8),
-                            Text(
-                              time,
-                              style: TextStyle(
-                                color: unread ? p.accent : p.subText,
-                                fontSize: 11.5,
-                                fontWeight: unread
-                                    ? FontWeight.w700
-                                    : FontWeight.w500,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-
-                      // PHONE (only when the name is different)
-                      if (phone.isNotEmpty && phone != name) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          phone,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: p.subText, fontSize: 12),
                         ),
-                      ],
+                    ],
+                  ),
 
-                      const SizedBox(height: 6),
+                  const SizedBox(width: 12),
 
-                      // MESSAGE / UNREAD
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              message,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: unread ? p.text : p.subText,
-                                fontSize: 13.5,
-                                fontWeight: unread
-                                    ? FontWeight.w600
-                                    : FontWeight.w400,
-                              ),
-                            ),
-                          ),
-                          if (unread) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              constraints: const BoxConstraints(minWidth: 22),
-                              height: 22,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                              ),
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: WaPalette.green,
-                                borderRadius: BorderRadius.circular(11),
-                              ),
+                  // ================= DETAILS =================
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        // NAME / TIME
+                        Row(
+                          children: [
+                            Expanded(
                               child: Text(
-                                unreadCount > 99 ? '99+' : '$unreadCount',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
+                                name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: p.text,
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
-                          ],
-                        ],
-                      ),
-
-                      // STATUS
-                      if (status.trim().isNotEmpty) ...[
-                        const SizedBox(height: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 9,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: p.tint(statusColor),
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                margin: const EdgeInsets.only(right: 5),
-                                decoration: BoxDecoration(
-                                  color: statusColor,
-                                  shape: BoxShape.circle,
+                            if (time.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              Text(
+                                time,
+                                style: TextStyle(
+                                  color: unread ? p.accent : p.subText,
+                                  fontSize: 11.5,
+                                  fontWeight: unread
+                                      ? FontWeight.w700
+                                      : FontWeight.w500,
                                 ),
                               ),
-                              Flexible(
+                            ],
+                          ],
+                        ),
+
+                        // PHONE (only when the name is different)
+                        if (phone.isNotEmpty && phone != name) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            phone,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: p.subText, fontSize: 12),
+                          ),
+                        ],
+
+                        const SizedBox(height: 6),
+
+                        // MESSAGE / UNREAD
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                message,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: unread ? p.text : p.subText,
+                                  fontSize: 13.5,
+                                  fontWeight: unread
+                                      ? FontWeight.w600
+                                      : FontWeight.w400,
+                                ),
+                              ),
+                            ),
+                            if (unread) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                constraints: const BoxConstraints(minWidth: 22),
+                                height: 22,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: WaPalette.green,
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
                                 child: Text(
-                                  status,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: p.onTint(statusColor),
+                                  unreadCount > 99 ? '99+' : '$unreadCount',
+                                  style: const TextStyle(
+                                    color: Colors.white,
                                     fontSize: 11,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
                               ),
                             ],
-                          ),
+                          ],
                         ),
+
+                        // STATUS
+                        if (status.trim().isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: p.tint(statusColor),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 6,
+                                  height: 6,
+                                  margin: const EdgeInsets.only(right: 5),
+                                  decoration: BoxDecoration(
+                                    color: statusColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                Flexible(
+                                  child: Text(
+                                    status,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: p.onTint(statusColor),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

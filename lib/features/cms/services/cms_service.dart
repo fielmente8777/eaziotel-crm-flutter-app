@@ -39,8 +39,12 @@ class CmsService {
         baseUrl: _base,
       );
       // The body is large (all hotels + all images), so only its size is logged
-      _log('WEBSITE DATA API', url, response.statusCode,
-          '(${response.body.length} chars)');
+      _log(
+        'WEBSITE DATA API',
+        url,
+        response.statusCode,
+        '(${response.body.length} chars)',
+      );
 
       final data = jsonDecode(response.body);
       if (data is! Map) return null;
@@ -102,9 +106,7 @@ class CmsService {
   static Future<CmsActionResponseModel> saveOffers({
     required String hid,
     required List<Map<String, dynamic>> offers,
-  }) => _save('SAVE OFFERS API', CmsApiEndpoint.offers, hid, {
-    'offer': offers,
-  });
+  }) => _save('SAVE OFFERS API', CmsApiEndpoint.offers, hid, {'offer': offers});
 
   // ============================================================
   // EVENTS

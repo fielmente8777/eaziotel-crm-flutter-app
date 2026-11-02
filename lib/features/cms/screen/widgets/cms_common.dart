@@ -288,10 +288,7 @@ class CmsItemCard extends StatelessWidget {
                             line,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: p.subText,
-                              fontSize: 12.5,
-                            ),
+                            style: TextStyle(color: p.subText, fontSize: 12.5),
                           ),
                         ),
                       if ((body ?? '').isNotEmpty)

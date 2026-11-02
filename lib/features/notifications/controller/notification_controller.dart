@@ -18,6 +18,7 @@ import 'dart:convert';
 
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/notifications/models/app_notification.dart';
+import 'package:eazotel/theme_controller.dart';
 import 'package:eazotel/features/whatsapp/controller/whatsappController.dart';
 import 'package:eazotel/features/whatsapp/models/WhatsappSocketMessageModel.dart';
 import 'package:eazotel/features/whatsapp/models/whatsappMessegesLeads.dart';
@@ -266,11 +267,25 @@ class NotificationController extends GetxController {
   // BANNER (a small one on top of the app)
   // ============================================================
 
-  void _showBanner(AppNotification n) {
-    final context = Get.context;
-    if (context == null) return;
+  /// App theme without a BuildContext (ThemeController, else the phone's)
+  bool _isDarkTheme() {
+    final mode = Get.isRegistered<ThemeController>()
+        ? Get.find<ThemeController>().themeMode.value
+        : ThemeMode.system;
+    if (mode == ThemeMode.system) {
+      return WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+          Brightness.dark;
+    }
+    return mode == ThemeMode.dark;
+  }
 
-    final p = WaPalette(context);
+  void _showBanner(AppNotification n) {
+    if (Get.context == null) return;
+
+    // Not WaPalette(Get.context): Theme.of from a socket callback (outside a
+    // build) made the root navigator depend on Theme -> framework assertions
+    // "_dependents.isEmpty" / "wrong build scope" when a message arrived.
+    final p = WaPalette.fromDark(_isDarkTheme());
 
     if (Get.isSnackbarOpen) Get.closeCurrentSnackbar();
 

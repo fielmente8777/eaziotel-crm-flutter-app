@@ -8,6 +8,7 @@
 // After Publish, the list in the "Flow Name" tab is refreshed.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:get/get.dart';
 
@@ -177,6 +178,6 @@ class FlowBuilderController extends GetxController {
   }
 
   void _toast(String title, String message) {
-    Get.snackbar(title, message, snackPosition: SnackPosition.BOTTOM);
+    AppSnackbar.auto(title, message: message);
   }
 }

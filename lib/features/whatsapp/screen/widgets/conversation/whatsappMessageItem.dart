@@ -1,6 +1,17 @@
 import 'package:eazotel/features/whatsapp/models/WhatsappMessagesResponseModel.dart';
 import 'package:eazotel/features/whatsapp/models/WhatsappSocketMessageModel.dart';
 
+// ============================================================
+// WHATSAPP MESSAGE ITEM
+//
+// One chat message, from the API or the socket, in one shape.
+// `raw` keeps the whole JSON so every WhatsApp type can be shown
+// (web: ConversationalTool/WhatsApp/components/MessageBubble.jsx):
+//   text, image, sticker, video, audio / voice, document, location,
+//   contacts, interactive, template, button (reply to a template
+//   button), reaction, unsupported (+ reply quote, caption, filename).
+// ============================================================
+
 class WhatsappMessageItem {
   final String? id;
   final String? messageId;
@@ -19,6 +30,9 @@ class WhatsappMessageItem {
 
   final WhatsappInteractiveModel? interactive;
 
+  /// The whole message JSON (template, button, reaction, context ...)
+  final Map<String, dynamic> raw;
+
   const WhatsappMessageItem({
     this.id,
     this.messageId,
@@ -33,6 +47,7 @@ class WhatsappMessageItem {
     this.location,
     this.contacts,
     this.interactive,
+    this.raw = const {},
   });
 
   // ============================================================
@@ -50,10 +65,12 @@ class WhatsappMessageItem {
       sender: message.sender,
       status: message.status,
       messageType: message.messageType,
-      media: _normalize(message.media),
+      // the raw media keeps filename / caption / url (the typed one drops them)
+      media: _rawMap(message.raw['media']) ?? _normalize(message.media),
       location: _normalize(_readProperty(message, 'location')),
       contacts: _normalize(_readProperty(message, 'contacts')),
       interactive: message.interactive,
+      raw: message.raw,
     );
   }
 
@@ -75,7 +92,8 @@ class WhatsappMessageItem {
       media: _normalize(message.media),
       location: _normalize(_readProperty(message, 'location')),
       contacts: _normalize(_readProperty(message, 'contacts')),
-      interactive: message.interactive,  
+      interactive: message.interactive,
+      raw: message.raw,
     );
   }
 
@@ -98,6 +116,7 @@ class WhatsappMessageItem {
       location: location,
       contacts: contacts,
       interactive: interactive,
+      raw: raw,
     );
   }
 
@@ -158,12 +177,17 @@ class WhatsappMessageItem {
   bool get isText => type == 'text';
   bool get isImage => type == 'image';
   bool get isVideo => type == 'video';
-  bool get isAudio => type == 'audio' || type == 'voice';
-  bool get isDocument => type == 'document';
+  bool get isAudio => type == 'audio' || type == 'voice' || type == 'ptt';
+  bool get isDocument => type == 'document' || type == 'file';
   bool get isSticker => type == 'sticker';
   bool get isLocation => type == 'location';
-  bool get isContacts => type == 'contacts';
+  bool get isContacts => type == 'contacts' || type == 'contact';
   bool get isInteractive => type == 'interactive';
+  bool get isTemplate => type == 'template';
+
+  /// The guest tapped a quick-reply button of a template
+  bool get isButton => type == 'button';
+  bool get isReaction => type == 'reaction';
 
   bool get isUnknown {
     return !isText &&
@@ -174,12 +198,130 @@ class WhatsappMessageItem {
         !isSticker &&
         !isLocation &&
         !isContacts &&
-        !isInteractive;
+        !isInteractive &&
+        !isTemplate &&
+        !isButton &&
+        !isReaction;
+  }
+
+  // ============================================================
+  // EXTRA DATA (from raw)
+  // ============================================================
+
+  Map<String, dynamic>? get _mediaMap =>
+      media is Map ? Map<String, dynamic>.from(media as Map) : null;
+
+  /// Caption of an image / video / document
+  String get caption {
+    final fromMedia = _mediaMap?['caption']?.toString().trim() ?? '';
+    if (fromMedia.isNotEmpty) return fromMedia;
+    return raw['caption']?.toString().trim() ?? '';
+  }
+
+  /// "invoice.pdf" (documents)
+  String get fileName {
+    final m = _mediaMap;
+    for (final key in ['filename', 'fileName', 'name']) {
+      final v = m?[key]?.toString().trim() ?? '';
+      if (v.isNotEmpty) return v;
+    }
+    return '';
+  }
+
+  String get mimeType =>
+      _mediaMap?['mimeType']?.toString() ??
+      _mediaMap?['mime_type']?.toString() ??
+      '';
+
+  /// Media URL: a ready URL, else our media proxy by id (same as web
+  /// getMediaUrl)
+  String mediaUrl(String? ndid) {
+    final url = _mediaMap?['url']?.toString() ?? _mediaMap?['link']?.toString();
+    if (url != null && url.startsWith('http')) return url;
+    final id = _mediaMap?['id']?.toString() ?? '';
+    if (id.isEmpty || (ndid ?? '').isEmpty) return '';
+    return 'https://gian-1eve.onrender.com/api/v1/whatsapp/media/$id/?ndid=$ndid';
+  }
+
+  /// Text of the message this one replies to (reply quote)
+  String get quotedText {
+    final ctx = raw['context'];
+    if (ctx is! Map) return '';
+    for (final key in ['message', 'body', 'text']) {
+      final v = ctx[key];
+      if (v is String && v.trim().isNotEmpty) return v.trim();
+      if (v is Map && v['body'] != null) return v['body'].toString();
+    }
+    return '';
+  }
+
+  /// Emoji reacted on this message (or the emoji of a reaction message)
+  String get reactionEmoji {
+    final r = raw['reaction'];
+    if (r is Map) return r['emoji']?.toString() ?? '';
+    return '';
+  }
+
+  /// Text of the template button the guest tapped
+  String get buttonText {
+    final b = raw['button'];
+    if (b is Map) {
+      final t = b['text'] ?? b['payload'];
+      if (t != null) return t.toString();
+    }
+    return body ?? '';
+  }
+
+  /// { "template": { "name": .., "components": [..] } }
+  Map<String, dynamic>? get _template {
+    final wrap = raw['template'];
+    if (wrap is! Map) return null;
+    final inner = wrap['template'];
+    if (inner is Map) return Map<String, dynamic>.from(inner);
+    return Map<String, dynamic>.from(wrap);
+  }
+
+  String get templateName => _template?['name']?.toString() ?? '';
+
+  /// The first HEADER parameter of the template:
+  /// (type: image | video | document | text, url / text, filename)
+  ({String type, String value, String fileName})? templateHeader(String? ndid) {
+    final components = _template?['components'];
+    if (components is! List) return null;
+    final header = components.whereType<Map>().where(
+      (c) => c['type']?.toString().toLowerCase() == 'header',
+    );
+    if (header.isEmpty) return null;
+    final params = header.first['parameters'];
+    if (params is! List || params.isEmpty || params.first is! Map) return null;
+
+    final p = params.first as Map;
+    final kind = p['type']?.toString().toLowerCase() ?? '';
+    if (kind == 'text') {
+      return (type: 'text', value: p['text']?.toString() ?? '', fileName: '');
+    }
+
+    final data = p[kind];
+    String url = mediaUrl(ndid);
+    var name = '';
+    if (data is Map) {
+      final link = data['link']?.toString() ?? data['url']?.toString() ?? '';
+      if (url.isEmpty && link.startsWith('http')) url = link;
+      if (url.isEmpty && data['id'] != null && (ndid ?? '').isNotEmpty) {
+        url =
+            'https://gian-1eve.onrender.com/api/v1/whatsapp/media/${data['id']}/?ndid=$ndid';
+      }
+      name = data['filename']?.toString() ?? '';
+    }
+    return (type: kind, value: url, fileName: name);
   }
 
   // ============================================================
   // HELPERS
   // ============================================================
+
+  static Map<String, dynamic>? _rawMap(dynamic value) =>
+      value is Map ? Map<String, dynamic>.from(value) : null;
 
   /// reads message.location / message.contacts (null if the field is missing).
   static dynamic _readProperty(dynamic object, String property) {

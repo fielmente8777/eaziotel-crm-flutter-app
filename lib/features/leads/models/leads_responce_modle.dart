@@ -134,6 +134,9 @@ class LeadModel {
   String? message;
   String? checkIn;
   String? checkOut;
+
+  /// "number_of_guest" (web shows it as Guests); number or text
+  String? numberOfGuest;
   String? location;
   String? createdAt;
   String? createdFrom;
@@ -179,6 +182,7 @@ class LeadModel {
     this.message,
     this.checkIn,
     this.checkOut,
+    this.numberOfGuest,
     this.location,
     this.createdAt,
     this.createdFrom,
@@ -221,6 +225,7 @@ class LeadModel {
       message: json['Message'],
       checkIn: json['check_in'],
       checkOut: json['check_out'],
+      numberOfGuest: json['number_of_guest']?.toString(),
       location: json['location'],
       createdAt: json['Created_at'],
       createdFrom: json['created_from'],
@@ -271,7 +276,6 @@ class LeadModel {
       '_id': id,
       'ndid': ndid,
       'conversationId': conversationId,
-      'ndid': ndid,
       'hId': hId,
       'Name': name,
       'guest_id': guestId,
@@ -281,6 +285,7 @@ class LeadModel {
       'Message': message,
       'check_in': checkIn,
       'check_out': checkOut,
+      'number_of_guest': numberOfGuest,
       'location': location,
       'Created_at': createdAt,
       'created_from': createdFrom,

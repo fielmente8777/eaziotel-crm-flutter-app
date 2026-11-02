@@ -6,7 +6,8 @@
 //   2. profile_hotels_card    : list of hotels
 //   3. profile_urls_card      : landing pages + websites
 //   4. profile_password_card  : password badalna
-//   5. profile_app_card       : Appearance (theme) + Account (log out, version)
+// Theme (Appearance) and Log out moved to the Settings menu
+// (SettingTab.appearance, SettingLogoutRow in screen/widgets/setting_menu.dart).
 // ============================================================
 
 import 'package:eazotel/utils/res/t_responsive_builder.dart';
@@ -14,7 +15,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../controller/profile_setting_controller.dart';
-import 'widgets/profile_app_card.dart';
 import 'widgets/profile_hotels_card.dart';
 import 'widgets/profile_password_card.dart';
 import 'widgets/profile_card.dart';
@@ -45,10 +45,6 @@ class ProfileSettingTab extends StatelessWidget {
                 SettingUrlsCard(controller: controller, r: r),
                 SizedBox(height: gap),
                 SettingPasswordCard(controller: controller),
-                SizedBox(height: gap),
-                const SettingAppearanceCard(),
-                SizedBox(height: gap),
-                const SettingAccountCard(),
                 SizedBox(height: gap + 8),
               ],
             ),

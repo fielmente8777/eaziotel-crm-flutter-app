@@ -10,6 +10,8 @@
 //   4. CHANGE PASSWORD : form check + API call
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_snackbar.dart';
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/core/api/apiexception/api_exception.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/headerLocationController.dart';
@@ -146,11 +148,11 @@ class ProfileSettingController extends GetxController {
           'Bookings and leads already recorded for it are not deleted.',
         ),
         actions: [
-          TextButton(
+          AppTextButton(
             onPressed: () => Get.back(result: false),
             child: const Text('Cancel'),
           ),
-          TextButton(
+          AppTextButton(
             onPressed: () => Get.back(result: true),
             child: const Text('Remove', style: TextStyle(color: Colors.red)),
           ),
@@ -190,14 +192,7 @@ class ProfileSettingController extends GetxController {
       (f['local'] ?? '').isEmpty ? 'Saved' : f['local']!;
 
   void _toast(String title, String message, {bool error = false}) {
-    Get.snackbar(
-      title,
-      message,
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: error ? const Color(0xFFEF4444) : null,
-      colorText: error ? Colors.white : null,
-      margin: const EdgeInsets.all(12),
-    );
+    AppSnackbar.auto(title, message: message, error: error);
   }
 
   // ============================================================
@@ -285,10 +280,9 @@ class ProfileSettingController extends GetxController {
       newPassword.clear();
       confirmPassword.clear();
 
-      Get.snackbar(
+      AppSnackbar.auto(
         'Password changed',
-        result.message ?? 'Your password has been updated.',
-        snackPosition: SnackPosition.BOTTOM,
+        message: result.message ?? 'Your password has been updated.',
       );
     } catch (e) {
       debugPrint('CHANGE PASSWORD ERROR: $e');
@@ -305,10 +299,9 @@ class ProfileSettingController extends GetxController {
 
   /// TODO: add the call in [ProfileSettingService] when the backend API is available
   void _notConnected(String action) {
-    Get.snackbar(
+    AppSnackbar.auto(
       'Not connected yet',
-      '$action needs its API. The screen is ready.',
-      snackPosition: SnackPosition.BOTTOM,
+      message: '$action needs its API. The screen is ready.',
     );
   }
 

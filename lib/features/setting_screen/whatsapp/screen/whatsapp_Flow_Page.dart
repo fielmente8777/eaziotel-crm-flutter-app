@@ -1,3 +1,4 @@
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/features/setting_screen/whatsapp/controller/whatsapp_Flow_controller.dart';
 import 'package:eazotel/features/setting_screen/whatsapp/flow_builder/screen/flow_builder_view.dart';
 import 'package:eazotel/features/whatsapp/models/FlowResponseModel.dart';
@@ -130,7 +131,7 @@ class _FlowListTab extends StatelessWidget {
               children: [
                 Text(error, style: TextStyle(color: p.subText)),
                 const SizedBox(height: 12),
-                OutlinedButton(
+                AppOutlinedButton(
                   onPressed: controller.loadFlows,
                   child: const Text('Retry'),
                 ),
@@ -218,7 +219,7 @@ class _FlowTable extends StatelessWidget {
                       _cell(_formatDate(flows[i].createdAt), _wDate, p),
                       SizedBox(
                         width: _wAction,
-                        child: IconButton(
+                        child: PressIconButton(
                           icon: Icon(
                             Icons.remove_red_eye_outlined,
                             size: 18,
@@ -370,7 +371,7 @@ class _FlowPreviewDialog extends StatelessWidget {
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerRight,
-                child: OutlinedButton(
+                child: AppOutlinedButton(
                   onPressed: () => Navigator.of(context).pop(),
                   child: const Text('Close'),
                 ),

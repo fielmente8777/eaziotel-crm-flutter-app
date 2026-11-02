@@ -568,8 +568,7 @@ class _NotConnected extends StatelessWidget {
 
   /// Open Settings with the Integration tab selected
   void _openIntegration() {
-    Get.put(SettingController()).selectedTab.value = SettingTab.integration;
-    Get.to(() => const SettingScreen())?.then((_) => onRetry());
+    openSettings(tab: SettingTab.integration)?.then((_) => onRetry());
   }
 
   @override

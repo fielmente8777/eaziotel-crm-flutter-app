@@ -374,18 +374,9 @@ class WhatsappMessageInput extends StatelessWidget {
   ) {
     return Row(
       children: [
-        // EMOJI
-        IconButton(
-          onPressed: () {
-            debugPrint(createdDate.toString());
-            debugPrint('time ago');
-            debugPrint(timeAgo);
-          },
-          icon: Icon(
-            Icons.emoji_emotions_outlined,
-            color: Colors.grey.shade600,
-          ),
-        ),
+        // (emoji button removed - it only printed debug logs; the phone
+        // keyboard has its own emoji key)
+        const SizedBox(width: 14),
 
         // TEXT
         Expanded(

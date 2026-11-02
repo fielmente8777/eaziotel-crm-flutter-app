@@ -5,6 +5,7 @@
 //   Customize : pick a color + greeting message + small preview
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -76,11 +77,11 @@ class _Customize extends StatelessWidget {
           ),
         ),
         actions: [
-          TextButton(
+          AppTextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: const Text('Cancel'),
           ),
-          TextButton(
+          AppTextButton(
             onPressed: () => Navigator.pop(
               dialogContext,
               EazbotSettingController.fromHex(input.text),
@@ -122,7 +123,7 @@ class _Customize extends StatelessWidget {
                   selected: color == selected,
                   onTap: () => controller.color.value = color,
                 ),
-              OutlinedButton.icon(
+              AppOutlinedButton.icon(
                 onPressed: () => _pickCustom(context),
                 style: OutlinedButton.styleFrom(
                   minimumSize: const Size(0, 36),
