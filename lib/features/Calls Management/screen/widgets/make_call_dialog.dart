@@ -1,3 +1,4 @@
+import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/core/api/apiexception/api_exception.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/dashboard_screen/models/ProfileMembersModel.dart';
@@ -133,10 +134,9 @@ class _MakeCallDialogState extends State<_MakeCallDialog> {
 
       Navigator.of(context).pop();
 
-      Get.snackbar(
+      AppSnackbar.success(
         'Calling $toNumber',
-        'You will get a call on $fromNumber first.',
-        snackPosition: SnackPosition.BOTTOM,
+        message: 'You will get a call on $fromNumber first.',
       );
     } catch (e) {
       debugPrint('MAKE CALL ERROR: $e');

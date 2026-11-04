@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand colour for the notification icon / header (TAppColors.primary) -->
+    <color name="eazotel_brand">#5146E5</color>
+</resources>

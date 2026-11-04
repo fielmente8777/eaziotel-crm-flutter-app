@@ -8,6 +8,7 @@ import 'package:eazotel/features/dashboard_screen/models/auth_user_model.dart';
 import 'package:eazotel/features/dashboard_screen/models/HotelIdProfileResponseModel%20.dart';
 import 'package:eazotel/features/dashboard_screen/models/analytics_responce_modle.dart';
 import 'package:eazotel/features/dashboard_screen/services/dashboard_api_service.dart';
+import 'package:eazotel/features/notifications/services/push_service.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -96,8 +97,18 @@ class DashboardController extends GetxController
       await authFuture;
 
       user.value = result;
-      needsOnboarding.value =
-          !result.status || result.profile.hotels.isEmpty;
+
+      // save this phone for push (new leads, WhatsApp) - not awaited.
+      // getuser has no "User" key, the email comes from user-details
+      final email = result.userEmail.isNotEmpty
+          ? result.userEmail
+          : (authUser.value?.email ?? '');
+      if (email.isNotEmpty && result.profile.ndid.isNotEmpty) {
+        PushService.registerDevice(email: email, ndid: result.profile.ndid);
+      } else {
+        debugPrint('PUSH: device not saved (no email / ndid)');
+      }
+      needsOnboarding.value = !result.status || result.profile.hotels.isEmpty;
       if (needsOnboarding.value == true) return;
       final endDate = DateTime.tryParse(result.subscriptionDetails.endDate);
       isSubscriptionActive.value = endDate?.isAfter(DateTime.now()) ?? false;

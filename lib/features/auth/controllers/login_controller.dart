@@ -8,6 +8,7 @@ import 'package:eazotel/core/constants/api_endpoints.dart';
 import 'package:eazotel/core/local_storage/session_cleaner.dart';
 import 'package:eazotel/core/local_storage/token_storage.dart';
 import 'package:eazotel/features/auth/screens/login_screen.dart';
+import 'package:eazotel/features/notifications/services/push_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -347,6 +348,9 @@ class LoginController extends GetxController {
 
     // 2. Let the dashboard's exit transition finish and its widgets go away
     await Future.delayed(const Duration(milliseconds: 500));
+
+    // stop pushes on this phone (needs the login token, so before clearing)
+    await PushService.unregisterDevice();
 
     try {
       // 3. Clear all controllers, SharedPreferences (token, hotel id ...)

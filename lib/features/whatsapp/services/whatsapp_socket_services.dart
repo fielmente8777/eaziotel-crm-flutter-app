@@ -19,6 +19,20 @@ class WhatsappSocketService {
 
   static bool get isConnected => _channel != null;
 
+  // Other features on the same socket (notification centre:
+  // NOTIFICATION_NEW / NOTIFICATION_READ). They get every event as is.
+  static final List<void Function(Map<String, dynamic>)> _listeners = [];
+  static final List<void Function()> _connectListeners = [];
+
+  static void addListener(void Function(Map<String, dynamic>) listener) =>
+      _listeners.add(listener);
+  static void removeListener(void Function(Map<String, dynamic>) listener) =>
+      _listeners.remove(listener);
+  static void addOnConnected(void Function() listener) =>
+      _connectListeners.add(listener);
+  static void removeOnConnected(void Function() listener) =>
+      _connectListeners.remove(listener);
+
   // ============================================================
   // CONNECT
   // ============================================================
@@ -111,6 +125,13 @@ class WhatsappSocketService {
 
     _channel = channel;
     _reconnectAttempts = 0;
+
+    // e.g. the notification centre (re)subscribes on every connect
+    for (final listener in List.of(_connectListeners)) {
+      try {
+        listener();
+      } catch (_) {}
+    }
 
     print('');
     print('==================================================');
@@ -262,6 +283,12 @@ class WhatsappSocketService {
       }
 
       final data = Map<String, dynamic>.from(decoded);
+
+      for (final listener in List.of(_listeners)) {
+        try {
+          listener(data);
+        } catch (_) {}
+      }
 
       final event = data['event'];
       final eventData = data['data'];

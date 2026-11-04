@@ -636,3 +636,43 @@ class AiChatApiEndpoint {
   static String conversation(String id) =>
       '/api/v1/chatbot/conversations/${Uri.encodeComponent(id)}';
 }
+
+// ============================================================
+// PUSH (FCM, production2, gian src/routes/fcm.route.ts)
+// ============================================================
+class PushApiEndpoint {
+  PushApiEndpoint._();
+
+  /// POST {fcmToken, deviceId, platform, email, ndid, osVersion, appVersion,
+  /// permission} = save / update this phone (upsert by deviceId).
+  /// DELETE {deviceId, fcmToken} = logout
+  static const String device = '/api/v1/fcm/device';
+
+  /// POST {title?, body?, kind?} -> push to all phones of the logged-in user
+  static const String test = '/api/v1/fcm/test';
+}
+
+// ============================================================
+// NOTIFICATION CENTRE (production2, gian routes/inAppNotification.route.ts)
+// Same API as the web navbar bell. Every call takes ?hid=
+// ============================================================
+class NotificationApiEndpoint {
+  NotificationApiEndpoint._();
+
+  /// GET ?hid&status=all|unread&category&cursor&limit
+  /// -> result {docs[], nextCursor, hasMore}
+  /// DELETE {ids} = remove for this user
+  static const String list = '/api/v1/notifications';
+
+  /// GET ?hid -> result {total, byCategory}
+  static const String unreadCount = '/api/v1/notifications/unread-count';
+
+  /// PATCH {ids}
+  static const String read = '/api/v1/notifications/read';
+
+  /// PATCH ?category
+  static const String readAll = '/api/v1/notifications/read-all';
+
+  static String unread(String id) =>
+      '/api/v1/notifications/${Uri.encodeComponent(id)}/unread';
+}

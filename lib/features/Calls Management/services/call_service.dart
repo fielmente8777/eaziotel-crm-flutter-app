@@ -86,18 +86,53 @@ class CallService {
 
   /// POST /api/v1/call/auth/make-call?hid=..
   /// never delete this coment
-  /// body: {"fromNumber": "+9192...", "toNumber": "+9178..."}
+  /// body: {"fromNumber": "+917505603141", "toNumber": "+91"}
   Future<void> makeCall({
     required String hid,
     required String fromNumber,
     required String toNumber,
   }) async {
-    await ApiClient.post(
-      '${CallApiEndpoint.makeCall}?hid=$hid',
-      body: {'fromNumber': fromNumber, 'toNumber': toNumber},
-      authenticated: true,
-      baseUrl: BaseUrl.production2,
-    );
+    try {
+      await ApiClient.post(
+        '${CallApiEndpoint.makeCall}?hid=$hid',
+        body: {'fromNumber': fromNumber, 'toNumber': toNumber},
+        authenticated: true,
+        baseUrl: BaseUrl.production2,
+      );
+    } on ApiException catch (e) {
+      // the server answers 500 but the real reason is in the body, e.g.
+      // "Insufficient balance to make a call. Please recharge your account."
+      final reason = _callError(e.responseBody);
+      if (reason == null) rethrow;
+      throw ApiException(
+        message: reason,
+        type: e.type,
+        statusCode: e.statusCode,
+        responseBody: e.responseBody,
+      );
+    }
+  }
+
+  /// Reason from a failed make-call body: the `<Message>` inside "details"
+  /// (Twilio XML), else "message" / "error" from the JSON.
+  static String? _callError(String? body) {
+    if (body == null || body.isEmpty) return null;
+
+    final fromXml = RegExp(
+      r'<Message>([\s\S]*?)</Message>',
+    ).firstMatch(body)?.group(1)?.trim();
+    if (fromXml != null && fromXml.isNotEmpty) return fromXml;
+
+    try {
+      final json = jsonDecode(body);
+      if (json is Map) {
+        for (final key in ['message', 'responseMessage', 'error']) {
+          final v = json[key]?.toString().trim() ?? '';
+          if (v.isNotEmpty) return v;
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
   // ============================================================
