@@ -6,6 +6,7 @@
 // ============================================================
 
 import 'package:eazotel/common/widgets/app_button.dart';
+import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
 
@@ -30,51 +31,162 @@ class IntegrationCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = SettingPalette(context);
+    final state = item.state;
+    final problemColor = state == IntegrationState.error
+        ? TAppColors.error
+        : TAppColors.warning;
 
-    return _Box(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    return PressScale(
+      child: GestureDetector(
+        onTap: onTap,
+        child: _Box(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _Logo(icon: item.icon, color: item.color),
-              const Spacer(),
-              if (item.connected) const _ConnectedBadge(),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _Logo(icon: item.icon, color: item.color),
+                  const Spacer(),
+                  StatusPill(state: state),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                item.title,
+                style: TextStyle(
+                  color: p.text,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              Text(
+                item.category.label.toUpperCase(),
+                style: TextStyle(
+                  color: p.subText.withValues(alpha: .8),
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: .6,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                item.description,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: p.subText,
+                  fontSize: 12.5,
+                  height: 1.45,
+                ),
+              ),
+              if (item.problem.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: problemColor.withValues(alpha: .1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 15,
+                        color: problemColor,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          item.problem,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: problemColor,
+                            fontSize: 12,
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Divider(height: 1, color: p.border),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Text(
+                    item.connected ? 'Manage' : 'Details',
+                    style: TextStyle(
+                      color: p.subText,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded, size: 16, color: p.subText),
+                  const Spacer(),
+                  AppButton(
+                    label: item.connected
+                        ? (item.problem.isNotEmpty ? 'Fix it' : 'Open')
+                        : 'Connect',
+                    icon: item.connected ? null : Icons.power_rounded,
+                    size: AppButtonSize.small,
+                    variant: item.connected
+                        ? AppButtonVariant.secondary
+                        : AppButtonVariant.primary,
+                    loading: busy,
+                    onPressed: onTap,
+                  ),
+                ],
+              ),
             ],
           ),
-          const SizedBox(height: 12),
+        ),
+      ),
+    );
+  }
+}
+
+/// Connected / Needs attention / Not working / Available
+class StatusPill extends StatelessWidget {
+  const StatusPill({super.key, required this.state});
+
+  final IntegrationState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = SettingPalette(context);
+    final (label, color) = switch (state) {
+      IntegrationState.connected => ('Connected', TAppColors.success),
+      IntegrationState.warn => ('Needs attention', TAppColors.warning),
+      IntegrationState.error => ('Not working', TAppColors.error),
+      IntegrationState.available => ('Not connected', p.subText),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 5),
           Text(
-            item.title,
+            label,
             style: TextStyle(
-              color: p.text,
-              fontSize: 14,
+              color: color,
+              fontSize: 11,
               fontWeight: FontWeight.w600,
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            item.description,
-            style: TextStyle(color: p.subText, fontSize: 12, height: 1.4),
-          ),
-          const SizedBox(height: 14),
-          SizedBox(
-            width: double.infinity,
-            child: item.connected
-                ? AppOutlinedButton(
-                    onPressed: onTap,
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(0, 40),
-                      foregroundColor: p.text,
-                      side: BorderSide(color: p.border),
-                    ),
-                    child: const Text('Disconnect'),
-                  )
-                : AppElevatedButton(
-                    onPressed: busy ? null : onTap,
-                    style: settingSmallButton(),
-                    child: Text(busy ? 'Opening...' : 'Connect'),
-                  ),
           ),
         ],
       ),
@@ -118,7 +230,11 @@ class SearchConsoleCard extends StatelessWidget {
                 color: connected ? TAppColors.success : p.subText,
               ),
               const Spacer(),
-              if (connected) const _ConnectedBadge(),
+              StatusPill(
+                state: connected
+                    ? IntegrationState.connected
+                    : IntegrationState.available,
+              ),
             ],
           ),
           const SizedBox(height: 12),
@@ -200,29 +316,6 @@ class _Logo extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
       ),
       child: Icon(icon, color: color, size: 22),
-    );
-  }
-}
-
-class _ConnectedBadge extends StatelessWidget {
-  const _ConnectedBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: TAppColors.success),
-      ),
-      child: const Text(
-        'Connected',
-        style: TextStyle(
-          color: TAppColors.success,
-          fontSize: 11,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
     );
   }
 }

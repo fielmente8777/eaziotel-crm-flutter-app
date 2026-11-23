@@ -30,7 +30,6 @@ import 'package:eazotel/features/leads/screen/widgets/lead_card.dart'
     show formatTimelineDate;
 import 'package:eazotel/features/leads/screen/widgets/leads_style.dart';
 import 'package:eazotel/features/whatsapp/services/whatsapp_chat_opener.dart';
-import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -380,7 +379,7 @@ class _LeadsDetailsState extends State<LeadsDetails> {
                 ],
               ),
               child: Text(
-                _name[0].toUpperCase(),
+                _name.characters.first.toUpperCase(),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 24,
@@ -465,6 +464,17 @@ class _LeadsDetailsState extends State<LeadsDetails> {
     final p = LeadsPalette(context);
     final hasPhone = _phone.isNotEmpty;
 
+    // same strength on all tiles: darker on light theme, brighter on dark
+    final callColor = p.isDark
+        ? const Color(0xFF10B981)
+        : const Color(0xFF047857);
+    final whatsappColor = p.isDark
+        ? const Color(0xFF22C55E)
+        : const Color(0xFF15803D);
+    final emailColor = p.isDark
+        ? const Color(0xFF0EA5E9)
+        : const Color(0xFF0369A1);
+
     return Obx(() {
       final converted = _isConverted;
 
@@ -479,7 +489,7 @@ class _LeadsDetailsState extends State<LeadsDetails> {
               icon: Icons.call_rounded,
               vertical: true,
               variant: AppButtonVariant.tonal,
-              color: TAppColors.success,
+              color: callColor,
               onPressed: hasPhone
                   ? () => showMakeCallDialog(context, number: _phone)
                   : null,
@@ -492,9 +502,7 @@ class _LeadsDetailsState extends State<LeadsDetails> {
               icon: Icons.chat_rounded,
               vertical: true,
               variant: AppButtonVariant.tonal,
-              color: p.isDark
-                  ? TAppColors.whatsappDark
-                  : TAppColors.whatsappLight,
+              color: whatsappColor,
               onPressed: hasPhone
                   ? () => WhatsappChatOpener.open(
                       context,
@@ -512,7 +520,7 @@ class _LeadsDetailsState extends State<LeadsDetails> {
               icon: Icons.mail_outline_rounded,
               vertical: true,
               variant: AppButtonVariant.tonal,
-              color: const Color(0xFF0EA5E9),
+              color: emailColor,
               onPressed: _email.isNotEmpty
                   ? () => launchUrl(Uri.parse('mailto:$_email'))
                   : null,
@@ -530,7 +538,7 @@ class _LeadsDetailsState extends State<LeadsDetails> {
               variant: converted
                   ? AppButtonVariant.primary
                   : AppButtonVariant.tonal,
-              color: const Color(0xFF16A34A),
+              color: whatsappColor,
               loading: _converting,
               onPressed: converted
                   ? () => showLeadActionsMenu(context, lead)

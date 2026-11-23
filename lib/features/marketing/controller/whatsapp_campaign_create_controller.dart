@@ -15,8 +15,10 @@ import 'package:eazotel/features/whatsapp/models/whatsappTemaplateModle.dart';
 import 'package:eazotel/features/whatsapp/services/whatsappTemplate.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 
 import '../services/marketing_service.dart';
+import '../services/whatsapp_contact_import.dart';
 
 /// Template type (the web's TEMPLATE_CATEGORIES)
 enum CampaignCategory {
@@ -32,10 +34,24 @@ enum CampaignCategory {
 }
 
 class WhatsappCampaignCreateController extends GetxController {
+  WhatsappCampaignCreateController({List<WaImportContact>? importedContacts})
+    : importedContacts = importedContacts ?? const [];
+
   /// Meta's tier-1 limit: this many different contacts in 24 hours
   static const int dailySendLimit = 1000;
 
+  /// gian rejects imports larger than this (campaignController.createCampaign)
+  static const int maxImported = 10000;
+
   static final RegExp _placeholder = RegExp(r'\{\{\s*\d+\s*\}\}');
+
+  /// Contacts read from a file ("Import contacts"). Empty = normal source mode.
+  final List<WaImportContact> importedContacts;
+
+  bool get isExcelMode => importedContacts.isNotEmpty;
+
+  /// Excel mode only: also send to the chosen source's CRM contacts
+  final includeCrm = false.obs;
 
   final DashboardController dashboard = Get.isRegistered<DashboardController>()
       ? Get.find<DashboardController>()
@@ -79,7 +95,9 @@ class WhatsappCampaignCreateController extends GetxController {
   void onInit() {
     super.onInit();
     loadTemplates();
-    loadAudience();
+    // Import mode starts with only the file's contacts; the CRM count is
+    // loaded only if the user turns "also include CRM" on.
+    if (!isExcelMode) loadAudience();
   }
 
   // ============================================================
@@ -93,9 +111,15 @@ class WhatsappCampaignCreateController extends GetxController {
     return approved && (t.category ?? '').toLowerCase() == category.value.name;
   }).toList();
 
-  double get cost => audience.value * category.value.pricePerMessage;
+  /// How many people this campaign reaches.
+  /// Excel mode: the imported contacts (+ the CRM source when that is on).
+  int get recipientsCount => isExcelMode
+      ? importedContacts.length + (includeCrm.value ? audience.value : 0)
+      : audience.value;
 
-  bool get overLimit => audience.value > dailySendLimit;
+  double get cost => recipientsCount * category.value.pricePerMessage;
+
+  bool get overLimit => recipientsCount > dailySendLimit;
 
   /// The first thing still missing (null = all good, can send)
   String? get missing {
@@ -106,6 +130,19 @@ class WhatsappCampaignCreateController extends GetxController {
       ...headerValues,
     ].every((v) => v.trim().isNotEmpty);
     if (!filled) return 'Fill in every template value';
+
+    if (isExcelMode) {
+      if (importedContacts.length > maxImported) {
+        final max = NumberFormat.decimalPattern('en_IN').format(maxImported);
+        return 'An import can have at most $max contacts';
+      }
+      final hasCrm = includeCrm.value && audience.value > 0;
+      if (importedContacts.isEmpty && !hasCrm) {
+        return 'No contacts to send to';
+      }
+      return null;
+    }
+
     if (!isAudienceLoading.value && audience.value == 0) {
       return 'No contacts match this audience';
     }
@@ -180,6 +217,12 @@ class WhatsappCampaignCreateController extends GetxController {
     loadAudience();
   }
 
+  /// Excel mode: also add the chosen source's CRM contacts
+  void setIncludeCrm(bool value) {
+    includeCrm.value = value;
+    if (value) loadAudience();
+  }
+
   // ============================================================
   // LOAD
   // ============================================================
@@ -242,6 +285,11 @@ class WhatsappCampaignCreateController extends GetxController {
         hid: hid,
         name: name.value.trim(),
         source: source.value,
+        // Import mode: the file's contacts (+ CRM only when includeCrm is on)
+        recipients: isExcelMode
+            ? importedContacts.map((c) => c.toJson()).toList()
+            : null,
+        includeCrm: includeCrm.value,
         // Same as web: the header value is sent as one string (only one {{1}} in the header)
         template: {
           'templateId': t.id,

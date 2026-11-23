@@ -162,6 +162,9 @@ class ProfileModel {
   final String domain;
   final String hotelDescription;
   final String hotelEmail;
+
+  /// Sender of email campaigns (replies come here). Empty = hotel email.
+  final String marketingEmail;
   final String hotelName;
   final String hotelPhone;
 
@@ -186,6 +189,7 @@ class ProfileModel {
     required this.domain,
     required this.hotelDescription,
     required this.hotelEmail,
+    this.marketingEmail = '',
     required this.hotelName,
     required this.hotelPhone,
     required this.hotels,
@@ -217,6 +221,7 @@ class ProfileModel {
       domain: _stringValue(json['domain']),
       hotelDescription: _stringValue(json['hotelDescription']),
       hotelEmail: _stringValue(json['hotelEmail']),
+      marketingEmail: _stringValue(json['marketingEmail']),
       hotelName: _stringValue(json['hotelName']),
       hotelPhone: _stringValue(json['hotelPhone']),
       hotels: hotelList,

@@ -8,6 +8,8 @@
 // logout, app version. "View profile" at the top of the drawer opens it too.
 // ============================================================
 
+import 'package:eazotel/core/access/app_access.dart';
+import 'package:eazotel/features/Calls%20Management/controller/balance_alert_controller.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/bottom_nav_controller.dart';
 import 'package:eazotel/features/dashboard_screen/screens/dashboardScreen/dashboard_screen.dart';
 import 'package:eazotel/features/leads/screen/leads_screen.dart';
@@ -60,6 +62,14 @@ class DashboardBottomNav extends StatelessWidget {
 class _DashboardContent extends StatelessWidget {
   const _DashboardContent();
 
+  /// Tab indexes the user may open: Home 0, Leads 1, WhatsApp 2, Settings 3
+  static List<int> _visibleTabs() => [
+    0,
+    if (AppAccess.can(AppArea.leads)) 1,
+    if (AppAccess.can(AppArea.whatsapp)) 2,
+    3,
+  ];
+
   static const String _whatsappIcon =
       'assets/bottomNavigationIcon/whatsapp.svg';
 
@@ -78,6 +88,10 @@ class _DashboardContent extends StatelessWidget {
     // (no need to wait for the WhatsApp tab to open)
     if (!Get.isRegistered<NotificationController>()) {
       Get.put(NotificationController(), permanent: true);
+    }
+    // Calling balance low / used up -> pop-up when the app opens
+    if (!Get.isRegistered<BalanceAlertController>()) {
+      Get.put(BalanceAlertController(), permanent: true);
     }
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
@@ -108,6 +122,10 @@ class _DashboardContent extends StatelessWidget {
             body: SafeArea(
               bottom: false,
               child: Obx(() {
+                // a tab the member has no access to shows Home
+                if (!_visibleTabs().contains(controller.selectedIndex.value)) {
+                  return DashboardScreen(controller: controller);
+                }
                 switch (controller.selectedIndex.value) {
                   case 1:
                     return LeadsScreen(controller: controller);
@@ -132,8 +150,32 @@ class _DashboardContent extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Obx(
-                () => NavigationBarTheme(
+              child: Obx(() {
+                final tabs = _visibleTabs();
+                final selected = tabs.indexOf(controller.selectedIndex.value);
+                final all = [
+                  const NavigationDestination(
+                    icon: Icon(Icons.space_dashboard_outlined),
+                    selectedIcon: Icon(Icons.space_dashboard_rounded),
+                    label: 'Home',
+                  ),
+                  const NavigationDestination(
+                    icon: Icon(Icons.people_outline_rounded),
+                    selectedIcon: Icon(Icons.people_alt_rounded),
+                    label: 'Leads',
+                  ),
+                  NavigationDestination(
+                    icon: _svg(_whatsappIcon, idle),
+                    selectedIcon: _svg(_whatsappIcon, activeIcon),
+                    label: 'WhatsApp',
+                  ),
+                  const NavigationDestination(
+                    icon: Icon(Icons.settings_outlined),
+                    selectedIcon: Icon(Icons.settings_rounded),
+                    label: 'Settings',
+                  ),
+                ];
+                return NavigationBarTheme(
                   data: NavigationBarThemeData(
                     backgroundColor: barColor,
                     surfaceTintColor: Colors.transparent,
@@ -164,35 +206,14 @@ class _DashboardContent extends StatelessWidget {
                   child: NavigationBar(
                     height: 66,
                     elevation: 0,
-                    selectedIndex: controller.selectedIndex.value,
+                    selectedIndex: selected < 0 ? 0 : selected,
                     labelBehavior:
                         NavigationDestinationLabelBehavior.alwaysShow,
-                    onDestinationSelected: controller.changeTab,
-                    destinations: [
-                      const NavigationDestination(
-                        icon: Icon(Icons.space_dashboard_outlined),
-                        selectedIcon: Icon(Icons.space_dashboard_rounded),
-                        label: 'Home',
-                      ),
-                      const NavigationDestination(
-                        icon: Icon(Icons.people_outline_rounded),
-                        selectedIcon: Icon(Icons.people_alt_rounded),
-                        label: 'Leads',
-                      ),
-                      NavigationDestination(
-                        icon: _svg(_whatsappIcon, idle),
-                        selectedIcon: _svg(_whatsappIcon, activeIcon),
-                        label: 'WhatsApp',
-                      ),
-                      const NavigationDestination(
-                        icon: Icon(Icons.settings_outlined),
-                        selectedIcon: Icon(Icons.settings_rounded),
-                        label: 'Settings',
-                      ),
-                    ],
+                    onDestinationSelected: (i) => controller.changeTab(tabs[i]),
+                    destinations: [for (final t in tabs) all[t]],
                   ),
-                ),
-              ),
+                );
+              }),
             ),
           ),
           Positioned.fill(

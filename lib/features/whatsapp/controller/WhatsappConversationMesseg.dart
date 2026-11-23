@@ -1,7 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/core/api/apiexception/api_exception.dart';
+import 'package:eazotel/features/whatsapp/models/whatsapp_send_failure.dart';
+import 'package:eazotel/features/whatsapp/screen/widgets/conversation/whatsappMessageItem.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/conversation/whatsappUploadProgress.dart';
 import 'package:eazotel/features/whatsapp/services/markConversationAsRead.dart';
 import 'package:eazotel/features/whatsapp/services/whatsappMessegSand.dart';
@@ -31,6 +35,17 @@ class WhatsappConversationDetailController extends GetxController {
   final Rx<File?> pickedImage = Rx<File?>(null);
   final RxBool isUploading = false.obs;
 
+  // ---- In-chat message search ----
+  final RxBool isSearching = false.obs;
+  final RxString searchQuery = ''.obs;
+
+  void openSearch() => isSearching.value = true;
+
+  void closeSearch() {
+    isSearching.value = false;
+    searchQuery.value = '';
+  }
+
   // ============================================================
   // CONTROLLERS
   // ============================================================
@@ -52,6 +67,11 @@ class WhatsappConversationDetailController extends GetxController {
   final Set<String> _countedMessageIds = {};
 
   final Set<String> _knownSocketMessageIds = {};
+
+  /// A new guest message arriving while the chat is open must be marked read
+  /// again, so the guest's WhatsApp gets the blue "seen" ticks. Debounced so
+  /// a burst of messages makes one call.
+  Timer? _markReadDebounce;
 
   // ============================================================
   // MARK AS READ
@@ -148,6 +168,7 @@ class WhatsappConversationDetailController extends GetxController {
     final messages = whatsappController.socketMessages;
 
     bool hasNewMessage = false;
+    bool hasNewIncoming = false;
 
     for (final message in messages) {
       if (message.conversationId != conversationId) {
@@ -173,6 +194,7 @@ class WhatsappConversationDetailController extends GetxController {
 
       if (isIncoming) {
         _countUnreadMessage(messageId);
+        hasNewIncoming = true;
       }
     }
 
@@ -183,6 +205,21 @@ class WhatsappConversationDetailController extends GetxController {
         scrollToBottom();
       });
     }
+
+    // Chat is open and a new guest message came in -> send the read receipt
+    // again so the guest sees the blue ticks (not only on first open).
+    if (hasNewIncoming) {
+      _markReadSoon();
+    }
+  }
+
+  /// Debounced mark-as-read for messages that arrive while the chat is open.
+  void _markReadSoon() {
+    _markReadDebounce?.cancel();
+    _markReadDebounce = Timer(const Duration(milliseconds: 700), () {
+      if (isClosed) return;
+      markConversationAsRead();
+    });
   }
 
   // ============================================================
@@ -290,6 +327,14 @@ class WhatsappConversationDetailController extends GetxController {
       phone: phone,
       text: localText,
       messageId: tempMessageId,
+      messageType: 'template',
+      caption: localText,
+      raw: whatsappTemplateRaw(
+        name: finalTemplateName,
+        language: finalLanguage,
+        params: finalParams,
+        headerParams: finalHeaderParams,
+      ),
     );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -337,6 +382,8 @@ class WhatsappConversationDetailController extends GetxController {
       debugPrint('TEMPLATE SEND ERROR: $e');
 
       debugPrintStack(stackTrace: stackTrace);
+
+      _markSendFailed(tempMessageId, e);
 
       return false;
     } finally {
@@ -831,6 +878,70 @@ class WhatsappConversationDetailController extends GetxController {
       }
     } catch (e) {
       debugPrint('SEND MESSAGE ERROR: $e');
+
+      _markSendFailed(tempMessageId, e);
+    }
+  }
+
+  // ============================================================
+  // FAILED MESSAGE: TRY AGAIN (web useSendMessage resend)
+  // ============================================================
+
+  void _markSendFailed(String id, Object error) {
+    whatsappController.setMessageSendState(id, 'failed');
+
+    AppSnackbar.error(
+      'Could not send the message',
+      message: error is ApiException ? error.message : null,
+    );
+  }
+
+  final Set<String> _resending = {};
+
+  Future<void> resend(WhatsappMessageItem message) async {
+    final id = message.messageId ?? message.id ?? '';
+    final payload = message.resendPayload(chat.phone?.toString() ?? '');
+
+    if (payload == null || id.isEmpty) {
+      AppSnackbar.error(
+        'This message cannot be sent again',
+        message: 'Please send a new one.',
+      );
+      return;
+    }
+
+    if (!_resending.add(id)) return;
+
+    whatsappController.setMessageSendState(id, 'sending');
+
+    try {
+      final response = await WhatsappMessageSand.resendMessage(
+        hid: whatsappController.hid,
+        payload: {
+          ...payload,
+          // a local message never reached the server: nothing to reuse
+          if (!id.startsWith('temp')) 'retryOf': id,
+        },
+      );
+
+      String? newId;
+      try {
+        newId = jsonDecode(
+          response.body,
+        )['result']?['docs']?['messageId']?.toString();
+      } catch (e) {
+        debugPrint('RESEND RESPONSE PARSE ERROR: $e');
+      }
+
+      whatsappController.finishResend(oldId: id, newId: newId);
+
+      // WhatsApp has only accepted it: delivery can still fail after this
+      AppSnackbar.success('Sent to WhatsApp', message: 'Waiting for delivery');
+    } catch (e) {
+      debugPrint('RESEND ERROR: $e');
+      _markSendFailed(id, e);
+    } finally {
+      _resending.remove(id);
     }
   }
 
@@ -881,6 +992,7 @@ class WhatsappConversationDetailController extends GetxController {
   @override
   void onClose() {
     _socketWorker.dispose();
+    _markReadDebounce?.cancel();
 
     if (whatsappController.currentConversationId.value == conversationId) {
       whatsappController.setCurrentConversation('');

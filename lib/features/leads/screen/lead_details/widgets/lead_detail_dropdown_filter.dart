@@ -95,7 +95,7 @@ class LeadDetailsFilterWidget extends StatelessWidget {
                     label: name,
                     color: LeadsStyle.avatar(name),
                     selected: name == current,
-                    avatar: name[0].toUpperCase(),
+                    avatar: name.characters.first.toUpperCase(),
                     onTap: () => controller.onAttemptedByChanged(user),
                   );
                 },

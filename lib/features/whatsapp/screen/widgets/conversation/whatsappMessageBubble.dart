@@ -8,20 +8,64 @@ import 'package:eazotel/features/whatsapp/screen/widgets/conversation/whatsappMe
 import 'package:eazotel/features/whatsapp/screen/widgets/conversation/whatsappTextBubble.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/conversation/whatsappVideoMessage.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/conversation/whatsapp_extra_messages.dart';
+import 'package:eazotel/features/whatsapp/screen/widgets/conversation/whatsapp_send_failure_note.dart';
 import 'package:flutter/material.dart';
 
 class WhatsappMessageBubble extends StatelessWidget {
   final WhatsappMessageItem message;
   final String? ndid;
 
+  /// Try again under a failed message
+  final void Function(WhatsappMessageItem message)? onResend;
+
   const WhatsappMessageBubble({
     super.key,
     required this.message,
     required this.ndid,
+    this.onResend,
   });
 
   @override
   Widget build(BuildContext context) {
+    final bubble = _bubble();
+    if (!message.isFailed) return bubble;
+
+    return WaResendScope(
+      onResend: onResend,
+      // WaBubbleShell draws the reason inside the bubble, like web
+      child: _usesShell
+          ? bubble
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                bubble,
+                WhatsappSendFailureNote(
+                  message: message,
+                  onResend: onResend,
+                  outsideBubble: true,
+                ),
+              ],
+            ),
+    );
+  }
+
+  bool get _usesShell =>
+      !message.isImage &&
+      !message.isSticker &&
+      !message.isVideo &&
+      !message.isAudio &&
+      !message.isLocation &&
+      !message.isContacts &&
+      !message.isInteractive &&
+      !message.isReaction &&
+      !_isMapsText;
+
+  bool get _isMapsText =>
+      message.isText &&
+      WhatsappLocationMessage.parseMapsLink(message.body ?? '') != null;
+
+  Widget _bubble() {
     final messageId = message.messageId ?? message.id ?? '';
 
     // TEXT
@@ -43,7 +87,9 @@ class WhatsappMessageBubble extends StatelessWidget {
 
       // a reply quote / reaction needs the shell; plain text keeps the
       // light bubble
-      if (message.quotedText.isNotEmpty || message.reactionEmoji.isNotEmpty) {
+      if (message.isFailed ||
+          message.quotedText.isNotEmpty ||
+          message.reactionEmoji.isNotEmpty) {
         return WaBubbleShell(
           message: message,
           child: WaBodyText(text: message.body ?? ''),

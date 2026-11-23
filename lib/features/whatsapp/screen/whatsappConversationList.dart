@@ -1,3 +1,4 @@
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/whatsapp/controller/whatsappController.dart';
@@ -248,6 +249,17 @@ class _WhatsappScreenState extends State<WhatsappScreen> {
                           tooltip: 'Delete chats',
                           icon: const Icon(Icons.delete_outline),
                           onPressed: controller.startConversationSelection,
+                        )
+                      else
+                        Padding(
+                          padding: const EdgeInsets.only(right: 16),
+                          child: AppButton(
+                            label: 'New chat',
+                            icon: Icons.add_comment_rounded,
+                            size: AppButtonSize.small,
+                            color: WaPalette.green,
+                            onPressed: () => _openNewChat(context),
+                          ),
                         ),
                     ],
                     bottom: PreferredSize(
@@ -271,31 +283,20 @@ class _WhatsappScreenState extends State<WhatsappScreen> {
               ),
             ),
           ),
-
-          floatingActionButton: PressScale(
-            child: FloatingActionButton(
-              tooltip: 'New chat',
-              onPressed: () {
-                showModalBottomSheet(
-                  context: context,
-                  isScrollControlled: true,
-                  backgroundColor: Colors.transparent,
-                  builder: (context) {
-                    return const AddContect();
-                  },
-                );
-              },
-              backgroundColor: WaPalette.green,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: const Icon(Icons.add_comment_rounded),
-            ),
-          ),
         ),
       );
     });
+  }
+
+  void _openNewChat(BuildContext context) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) {
+        return const AddContect();
+      },
+    );
   }
 }
 

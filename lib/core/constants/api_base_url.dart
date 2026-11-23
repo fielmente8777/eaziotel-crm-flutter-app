@@ -12,6 +12,7 @@ class BaseUrl {
   // static const String production2 = 'http://localhost:8000';
 
   static const String socketUrl = 'wss://gian-1eve.onrender.com';
+  // static const String socketUrl = 'ws://localhost:8000';
 
   /// Zoho billing portal (web BILLING_PORTAL_URL) - "Manage billing"
   static const String billingPortal =

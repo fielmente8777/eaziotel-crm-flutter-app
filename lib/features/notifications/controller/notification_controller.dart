@@ -258,7 +258,7 @@ class NotificationController extends GetxController {
       case 'NOTIFICATION_NEW':
         final raw = data['notification'];
         if (raw is! Map) return;
-        _onNew(
+        _receive(
           ServerNotification.fromJson(Map<String, dynamic>.from(raw)),
           int.tryParse('${data['unreadCount'] ?? ''}'),
         );
@@ -276,9 +276,29 @@ class NotificationController extends GetxController {
     }
   }
 
-  void _onNew(ServerNotification n, int? unread) {
+  /// A WhatsApp event without data.unreadCount comes from a server on the old
+  /// code: its title has the 24 h message count, not the unread one. The list
+  /// API gives that row with the chat's real count.
+  Future<void> _receive(ServerNotification n, int? unread) async {
     if (n.hid != null && n.hid != currentHid.value) return;
 
+    var row = n;
+    if (n.category == 'whatsapp' && n.data['unreadCount'] == null) {
+      try {
+        final page = await NotificationsApiService.list(
+          hid: currentHid.value,
+          category: 'whatsapp',
+          limit: 5,
+        );
+        row = page.items.firstWhereOrNull((x) => x.id == n.id) ?? n;
+      } catch (e) {
+        debugPrint('NOTIFICATION REAL COUNT ERROR: $e');
+      }
+    }
+    _onNew(row, unread);
+  }
+
+  void _onNew(ServerNotification n, int? unread) {
     final fits =
         (category.value.isEmpty || category.value == n.category) &&
         (status.value != 'unread' || !n.isRead);
@@ -289,12 +309,13 @@ class NotificationController extends GetxController {
     if (unread != null) unreadTotal.value = unread;
     refreshCount();
 
-    // No push on this phone -> the in-app banner + sound alert instead.
-    // Never for the chat that is open on screen.
+    // Push is the alert now. Show the in-app banner + sound only as a
+    // fallback when push isn't configured at all (so no double with the
+    // system push). Never for the chat that is open on screen.
     final openChat = Get.isRegistered<WhatsappController>()
         ? Get.find<WhatsappController>().currentConversationId.value
         : '';
-    if (!PushService.pushReady &&
+    if (!PushService.pushConfigured &&
         !(n.category == 'whatsapp' && n.entityId == openChat)) {
       _showBanner(n);
       _playSound();
@@ -391,8 +412,9 @@ class NotificationController extends GetxController {
     final index = items.indexOf(n);
     if (index == -1) return;
     items.removeAt(index);
-    if (!n.isRead)
+    if (!n.isRead) {
       unreadTotal.value = (unreadTotal.value - 1).clamp(0, 1 << 30);
+    }
 
     try {
       await NotificationsApiService.remove(currentHid.value, [n.id]);

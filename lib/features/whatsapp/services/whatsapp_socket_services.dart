@@ -1,12 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:eazotel/core/constants/api_base_url.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 class WhatsappSocketService {
   WhatsappSocketService._();
-
-  static const String socketUrl = 'wss://gian-1eve.onrender.com';
 
   static WebSocketChannel? _channel;
 
@@ -85,13 +84,13 @@ class WhatsappSocketService {
     print('==================================================');
     print('🔌 CONNECTING WHATSAPP SOCKET');
     print('==================================================');
-    print('URL: $socketUrl');
+    print('URL: ${BaseUrl.socketUrl}');
     print('==================================================');
 
     WebSocketChannel? channel;
 
     try {
-      channel = WebSocketChannel.connect(Uri.parse(socketUrl));
+      channel = WebSocketChannel.connect(Uri.parse(BaseUrl.socketUrl));
 
       // connect() returns right away. The real connection result
       // comes in "ready" — with no internet (Failed host lookup) the error

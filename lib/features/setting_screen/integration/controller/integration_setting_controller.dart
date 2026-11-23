@@ -5,13 +5,16 @@
 //
 // This file has 4 parts:
 //   1. DATA LOAD      : which integrations are connected + Search Console
-//   2. FILTER         : search box + All / Communication / Analytics tabs
+//   2. FILTER         : search box + All / Messaging / Leads & ads / Analytics
 //   3. SEARCH CONSOLE : save the property type + domain
 //   4. BUTTONS        : Connect / Disconnect
 // ============================================================
 
 import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
+import 'package:eazotel/features/marketing/models/email_models.dart';
+import 'package:eazotel/features/marketing/screen/sender_mailbox_screen.dart';
+import 'package:eazotel/features/marketing/services/email_marketing_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -83,11 +86,20 @@ class IntegrationSettingController extends GetxController {
     errorMessage.value = null;
 
     try {
-      final docs = await IntegrationSettingService.getIntegrations(hid: hid);
+      final results = await Future.wait([
+        IntegrationSettingService.getIntegrations(hid: hid),
+        _loadMailbox(),
+      ]);
+      final docs = results[0] as Map<String, dynamic>;
+      final sender = results[1] as ({SenderMailbox? mailbox, SesSender? ses})?;
 
       items.assignAll([
         for (final item in IntegrationItem.all)
-          item.copyWith(connected: IntegrationItem.isOn(docs[item.apiKey])),
+          item.apiKey == IntegrationItem.senderMailbox
+              ? _mailboxItem(item, sender?.mailbox, sender?.ses)
+              : item.copyWith(
+                  connected: IntegrationItem.isOn(docs[item.apiKey]),
+                ),
       ]);
     } catch (e) {
       debugPrint('INTEGRATION: load error: $e');
@@ -102,6 +114,76 @@ class IntegrationSettingController extends GetxController {
 
     isLoading.value = false;
   }
+
+  /// The hotel's own mailbox + Amazon sender for campaign emails
+  /// (null = could not load / older server)
+  Future<({SenderMailbox? mailbox, SesSender? ses})?> _loadMailbox() async {
+    try {
+      final res = await EmailMarketingService.getMailbox(hid);
+      return (mailbox: res.mailbox, ses: res.ses);
+    } catch (e) {
+      debugPrint('INTEGRATION: mailbox error: $e');
+      return null;
+    }
+  }
+
+  /// web integrationHealth senderMailboxChecks: the worst check on the card
+  IntegrationItem _mailboxItem(
+    IntegrationItem item,
+    SenderMailbox? box,
+    SesSender? ses,
+  ) {
+    if (ses != null) {
+      final where = ses.isDomain ? ses.identity : ses.fromEmail;
+      if (ses.failed) {
+        return item.copyWith(
+          connected: true,
+          problemIsError: true,
+          problem: ses.lastError.isNotEmpty
+              ? ses.lastError
+              : 'Amazon could not verify $where.',
+        );
+      }
+      if (!ses.verified) {
+        return item.copyWith(
+          connected: true,
+          problem: ses.isDomain
+              ? 'Waiting for Amazon to verify $where. Add the DNS records shown in Manage.'
+              : 'Waiting for the verification link Amazon sent to $where to be clicked.',
+        );
+      }
+      // verified: the mail server isn't used, so its checks don't matter
+      return item.copyWith(connected: true);
+    }
+    if (box == null) return item.copyWith(connected: false);
+    if (box.broken) {
+      return item.copyWith(
+        connected: true,
+        problemIsError: true,
+        problem: box.lastError.isNotEmpty
+            ? box.lastError
+            : 'Your mail server refused the login. Update the password to keep sending.',
+      );
+    }
+    if (!box.providerSavesSent &&
+        box.saveToSent &&
+        box.lastSentCopyError.isNotEmpty) {
+      return item.copyWith(
+        connected: true,
+        problem: "The last copy couldn't be saved: ${box.lastSentCopyError}",
+      );
+    }
+    return item.copyWith(connected: true);
+  }
+
+  // ============================================================
+  // SUMMARY (web Integration.jsx)
+  // ============================================================
+
+  int get connectedCount => items.where((i) => i.connected).length;
+  int get availableCount => items.where((i) => !i.connected).length;
+  List<IntegrationItem> get problems =>
+      items.where((i) => i.connected && i.problem.isNotEmpty).toList();
 
   Future<void> _loadGoogleStatus() async {
     try {
@@ -144,7 +226,10 @@ class IntegrationSettingController extends GetxController {
           category.value == IntegrationCategory.all ||
           item.category == category.value;
 
-      return inTab && item.title.toLowerCase().contains(query);
+      return inTab &&
+          '${item.title} ${item.description} ${item.category.label}'
+              .toLowerCase()
+              .contains(query);
     }).toList();
   }
 
@@ -233,6 +318,7 @@ class IntegrationSettingController extends GetxController {
     required String subDomain,
     required String accountSid,
     required String virtualNumber,
+    bool updating = false,
   }) async {
     final body = {
       'apiKey': apiKey.trim(),
@@ -249,12 +335,15 @@ class IntegrationSettingController extends GetxController {
     isConnectingExotel.value = true;
 
     try {
-      await IntegrationSettingService.connectExotel(body: body);
+      await IntegrationSettingService.connectExotel(hid: hid, body: body);
 
       // Show "Connected" on the card
       await load();
 
-      _message('Exotel', 'Exotel connected successfully.');
+      _message(
+        'Exotel',
+        updating ? 'Exotel keys updated.' : 'Exotel connected successfully.',
+      );
       return null;
     } catch (e) {
       return e.toString().replaceFirst('Exception: ', '');
@@ -272,6 +361,11 @@ class IntegrationSettingController extends GetxController {
   final connectingKey = RxnString();
 
   Future<void> onAction(IntegrationItem item) async {
+    // the mailbox is set up in the app: connect, test, change, disconnect
+    if (item.apiKey == IntegrationItem.senderMailbox) {
+      await Get.to(() => const SenderMailboxScreen());
+      return load();
+    }
     if (!item.connected && item.apiKey == 'googleAdsInsight') {
       return _connectGoogleAds(item);
     }

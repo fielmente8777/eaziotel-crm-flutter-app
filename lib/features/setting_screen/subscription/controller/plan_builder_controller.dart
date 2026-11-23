@@ -169,7 +169,7 @@ class PlanBuilderController extends GetxController {
 
   /// Paid plans (same as web: plans with price 0 are not shown)
   List<BillingPlan> get visiblePlans =>
-      plans.where((p) => p.price > 0 || p.isEnterprise).toList();
+      plans.where((p) => p.price > 0 || p.needsSales).toList();
 
   int get remainingDays {
     final end = subscription?.endDate;
@@ -252,8 +252,12 @@ class PlanBuilderController extends GetxController {
 
   /// Same as web: at least one new app is needed
   /// Renew: the plan alone is fine. Otherwise (same as web) at least one new app.
+  /// Enterprise / custom plan selected: Contact our team instead of Pay
+  bool get isSalesPlan => selectedPlan.value?.needsSales ?? false;
+
   bool get canPay =>
       !isProcessing.value &&
+      !isSalesPlan &&
       (isRenewal ? selectedPlan.value != null : newApps.isNotEmpty);
 
   // ============================================================
@@ -261,7 +265,7 @@ class PlanBuilderController extends GetxController {
   // ============================================================
 
   void selectPlan(BillingPlan plan) {
-    if (plan.isEnterprise || isPurchasedPlan(plan.id)) return;
+    if (plan.needsSales || isPurchasedPlan(plan.id)) return;
 
     // Read before planChanged turns on (after that nothing counts as purchased)
     final previouslyBought = _purchasedIds.toList();
@@ -297,7 +301,7 @@ class PlanBuilderController extends GetxController {
 
   Future<void> pay() async {
     final plan = selectedPlan.value;
-    if (!canPay || plan == null) return;
+    if (!canPay || plan == null || plan.needsSales) return;
 
     if (!paymentSupported) {
       _toast(

@@ -227,6 +227,66 @@ class ProfileSettingController extends GetxController {
   void saveLinks() => _notConnected('Saving links');
 
   // ============================================================
+  // MARKETING EMAIL (web: components/MarketingEmail.jsx)
+  // The address email campaigns go out under; guests' replies land there.
+  // Not set = campaigns use the hotel email.
+  // ============================================================
+
+  final marketingEmailField = TextEditingController();
+  final isEditingMarketingEmail = false.obs;
+  final isSavingMarketingEmail = false.obs;
+  final marketingEmailError = RxnString();
+
+  /// Saved address, '' = not set. Kept here because ProfileModel is final.
+  final savedMarketingEmail = ''.obs;
+  Worker? _profileWorker;
+
+  /// null if fine, otherwise the error to show
+  static String? validateMarketingEmail(String email) {
+    final valid = RegExp(
+      r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+      caseSensitive: false,
+    ).hasMatch(email);
+    return valid ? null : 'Enter a valid email address.';
+  }
+
+  void startEditingMarketingEmail() {
+    marketingEmailField.text = savedMarketingEmail.value;
+    marketingEmailError.value = null;
+    isEditingMarketingEmail.value = true;
+  }
+
+  void cancelEditingMarketingEmail() {
+    if (isSavingMarketingEmail.value) return;
+    isEditingMarketingEmail.value = false;
+  }
+
+  Future<void> saveMarketingEmail() async {
+    if (isSavingMarketingEmail.value) return;
+
+    final email = marketingEmailField.text.trim().toLowerCase();
+    marketingEmailError.value = validateMarketingEmail(email);
+    if (marketingEmailError.value != null) return;
+
+    if (email == savedMarketingEmail.value) {
+      isEditingMarketingEmail.value = false;
+      return;
+    }
+
+    isSavingMarketingEmail.value = true;
+    try {
+      savedMarketingEmail.value = await _service.updateMarketingEmail(email);
+      isEditingMarketingEmail.value = false;
+      AppSnackbar.success('Marketing email saved');
+    } catch (e) {
+      debugPrint('MARKETING EMAIL ERROR: $e');
+      AppSnackbar.error('Could not save the marketing email');
+    } finally {
+      isSavingMarketingEmail.value = false;
+    }
+  }
+
+  // ============================================================
   // CHANGE PASSWORD
   // ============================================================
 
@@ -306,7 +366,19 @@ class ProfileSettingController extends GetxController {
   }
 
   @override
+  void onInit() {
+    super.onInit();
+    savedMarketingEmail.value = profile?.marketingEmail ?? '';
+    // profile arrives later, or changes on switch account
+    _profileWorker = ever(dashboard.user, (_) {
+      savedMarketingEmail.value = profile?.marketingEmail ?? '';
+    });
+  }
+
+  @override
   void onClose() {
+    _profileWorker?.dispose();
+    marketingEmailField.dispose();
     currentPassword.dispose();
     newPassword.dispose();
     confirmPassword.dispose();

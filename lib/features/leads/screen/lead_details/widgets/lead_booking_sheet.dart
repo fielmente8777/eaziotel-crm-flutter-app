@@ -18,6 +18,7 @@ import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/features/booking_engine/models/booking_rooms_response_model.dart';
 import 'package:eazotel/features/leads/controller/lead_booking_controller.dart';
 import 'package:eazotel/features/leads/models/leads_responce_modle.dart';
+import 'package:eazotel/features/leads/screen/widgets/lead_form_parts.dart';
 import 'package:eazotel/features/leads/screen/widgets/leads_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -185,33 +186,33 @@ class _LeadBookingSheet extends StatelessWidget {
   // GUEST
   // ============================================================
   Widget _guest(LeadsPalette p) {
-    return _Section(
+    return LeadFormSection(
       title: 'GUEST',
       icon: Icons.person_outline_rounded,
       child: Column(
         children: [
-          _Input(
+          LeadFormInput(
             label: 'Guest name *',
             controller: controller.nameField,
             icon: Icons.badge_outlined,
             capitalization: TextCapitalization.words,
           ),
           const SizedBox(height: 10),
-          _Input(
+          LeadFormInput(
             label: 'Phone number *',
             controller: controller.phoneField,
             icon: Icons.call_outlined,
             keyboard: TextInputType.phone,
           ),
           const SizedBox(height: 10),
-          _Input(
+          LeadFormInput(
             label: 'Email',
             controller: controller.emailField,
             icon: Icons.mail_outline_rounded,
             keyboard: TextInputType.emailAddress,
           ),
           const SizedBox(height: 10),
-          _Input(
+          LeadFormInput(
             label: 'Address / City',
             controller: controller.addressField,
             icon: Icons.location_on_outlined,
@@ -228,7 +229,7 @@ class _LeadBookingSheet extends StatelessWidget {
   Widget _stay(BuildContext context, LeadsPalette p) {
     final day = DateFormat('EEE, dd MMM');
 
-    return _Section(
+    return LeadFormSection(
       title: 'STAY',
       icon: Icons.calendar_month_outlined,
       child: Column(
@@ -301,7 +302,7 @@ class _LeadBookingSheet extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: _Counter(
+                child: LeadFormCounter(
                   label: 'Guests',
                   icon: Icons.group_outlined,
                   value: controller.guests,
@@ -309,7 +310,7 @@ class _LeadBookingSheet extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: _Counter(
+                child: LeadFormCounter(
                   label: 'Rooms',
                   icon: Icons.bed_outlined,
                   value: controller.roomsCount,
@@ -374,7 +375,7 @@ class _LeadBookingSheet extends StatelessWidget {
   // ROOM
   // ============================================================
   Widget _room(LeadsPalette p) {
-    return _Section(
+    return LeadFormSection(
       title: 'ROOM',
       icon: Icons.bed_outlined,
       child: Obx(() {
@@ -452,10 +453,10 @@ class _LeadBookingSheet extends StatelessWidget {
   // SPECIAL REQUESTS
   // ============================================================
   Widget _requests(LeadsPalette p) {
-    return _Section(
+    return LeadFormSection(
       title: 'SPECIAL REQUESTS',
       icon: Icons.edit_note_rounded,
-      child: _Input(
+      child: LeadFormInput(
         label: 'Early check-in, extra bed, airport pickup…',
         controller: controller.requestsField,
         maxLines: 3,
@@ -468,7 +469,7 @@ class _LeadBookingSheet extends StatelessWidget {
   // SUMMARY
   // ============================================================
   Widget _summary(LeadsPalette p) {
-    return _Section(
+    return LeadFormSection(
       title: 'BOOKING SUMMARY',
       icon: Icons.receipt_long_outlined,
       child: Obx(() {
@@ -646,179 +647,6 @@ String _roomName(BookingRoomModel room) {
 // ============================================================
 // SMALL PARTS
 // ============================================================
-
-/// Soft card with a small uppercase title
-class _Section extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  final Widget child;
-
-  const _Section({
-    required this.title,
-    required this.icon,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = LeadsPalette(context);
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: p.softCard,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 15, color: p.subText),
-              const SizedBox(width: 6),
-              Text(title, style: p.sectionTitle),
-            ],
-          ),
-          const SizedBox(height: 12),
-          child,
-        ],
-      ),
-    );
-  }
-}
-
-/// Filled rounded text field (brand border on focus)
-class _Input extends StatelessWidget {
-  final String label;
-  final TextEditingController controller;
-  final IconData? icon;
-  final TextInputType? keyboard;
-  final int maxLines;
-  final TextCapitalization capitalization;
-
-  const _Input({
-    required this.label,
-    required this.controller,
-    this.icon,
-    this.keyboard,
-    this.maxLines = 1,
-    this.capitalization = TextCapitalization.none,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = LeadsPalette(context);
-    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: c, width: w),
-    );
-
-    return TextField(
-      controller: controller,
-      keyboardType: keyboard,
-      maxLines: maxLines,
-      textCapitalization: capitalization,
-      textInputAction: maxLines > 1
-          ? TextInputAction.newline
-          : TextInputAction.next,
-      style: TextStyle(color: p.text, fontSize: 14),
-      decoration: InputDecoration(
-        isDense: true,
-        filled: true,
-        fillColor: p.inner,
-        labelText: maxLines > 1 ? null : label,
-        hintText: maxLines > 1 ? label : null,
-        labelStyle: TextStyle(color: p.subText, fontSize: 13),
-        hintStyle: TextStyle(color: p.subText, fontSize: 13),
-        prefixIcon: icon == null
-            ? null
-            : Icon(icon, size: 19, color: p.subText),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
-        ),
-        border: border(p.border),
-        enabledBorder: border(p.border),
-        focusedBorder: border(p.primary, 1.5),
-      ),
-    );
-  }
-}
-
-/// − value + (never below 1)
-class _Counter extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final RxInt value;
-
-  const _Counter({
-    required this.label,
-    required this.icon,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = LeadsPalette(context);
-
-    Widget step(IconData i, VoidCallback? onTap) => AppIconButton(
-      icon: i,
-      variant: AppIconButtonVariant.tonal,
-      color: onTap == null ? p.subText : p.accent,
-      size: 34,
-      onPressed: onTap == null
-          ? null
-          : () {
-              HapticFeedback.selectionClick();
-              onTap();
-            },
-    );
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-      decoration: BoxDecoration(
-        color: p.inner,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: p.border),
-      ),
-      child: Obx(
-        () => Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(icon, size: 14, color: p.subText),
-                      const SizedBox(width: 4),
-                      Text(
-                        label,
-                        style: TextStyle(color: p.subText, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    '${value.value}',
-                    style: TextStyle(
-                      color: p.text,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            step(
-              Icons.remove_rounded,
-              value.value > 1 ? () => value.value-- : null,
-            ),
-            const SizedBox(width: 6),
-            step(Icons.add_rounded, () => value.value++),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// One room as a radio card
 class _RoomOption extends StatelessWidget {

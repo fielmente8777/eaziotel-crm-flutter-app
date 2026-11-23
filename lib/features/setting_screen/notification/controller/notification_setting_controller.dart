@@ -1,31 +1,22 @@
 // ============================================================
 // NOTIFICATION SETTING CONTROLLER
-//
-//   Screen (widgets)  --->  this controller  --->  services  --->  API
-//
-// This file has 4 parts:
-//   1. DATA LOAD          : config, WhatsApp switch, templates, flow, team
-//   2. CALL NOTIFICATION  : message for Not Answered / Missed Call / Busy
-//   3. LEAD SOURCES       : who gets WhatsApp / Email for which source
-//   4. SAVE               : send the whole setting to the server
+// (web: Settings/Notification/hooks/useNotificationSettings.js)
+// Settings load into a draft; changes stay there until Save.
+// The WhatsApp switch is the exception: it saves at once.
 // ============================================================
 
 import 'package:eazotel/common/widgets/app_snackbar.dart';
-import 'package:eazotel/core/api/apiexception/api_exception.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/whatsapp/models/whatsappTemaplateModle.dart';
 import 'package:eazotel/features/whatsapp/services/whatsappTemplate.dart';
-import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
+import '../../integration/services/integration_setting_service.dart';
 import '../../whatsapp/services/whatsapp_setting_service.dart';
-import '../models/notification_config.dart';
 import '../models/notification_recipient.dart';
+import '../models/notification_settings.dart';
 import '../models/template_meta.dart';
 import '../services/notification_setting_service.dart';
-
-/// WhatsApp (number) ya Email notification
-enum NotificationChannel { whatsapp, email }
 
 class NotificationSettingController extends GetxController {
   final DashboardController dashboard = Get.isRegistered<DashboardController>()
@@ -35,294 +26,234 @@ class NotificationSettingController extends GetxController {
   String get hid => dashboard.selectedHotelId.value;
 
   // ============================================================
-  // 1. DATA LOAD
+  // STATE
   // ============================================================
 
   final isLoading = true.obs;
+  final error = RxnString();
+  final isSaving = false.obs;
 
-  /// null = all good. If there is text, a full-screen message + Retry.
-  final errorMessage = RxnString();
+  final saved = Rxn<NotificationSettings>();
+  final draft = Rxn<NotificationSettings>();
 
-  /// "Enable WhatsApp" switch
+  /// WhatsApp account
+  final whatsappLoading = true.obs;
   final whatsappEnabled = false.obs;
-
-  /// "Call Notification" switch
-  final callEnabled = false.obs;
-
-  /// Not Answered / Missed Call / Busy
-  final callMessages = <CallMessage>[].obs;
-
-  /// Webform / Eazbot / Whatsapp / Facebook / Google
-  final sources = <LeadSourceNotification>[].obs;
-
+  final phoneNumberId = ''.obs;
   final templates = <WhatsappTemplate>[].obs;
-  final flowIds = <String>[].obs;
+
+  /// Exotel (missed-call follow-up needs it)
+  final exotelLoading = true.obs;
+  final exotelConnected = false.obs;
+
+  Worker? _hotelWorker;
+  int _loadId = 0;
+
+  bool get whatsappInPlan =>
+      dashboard.user.value?.subscriptionDetails.appAccess.whatsapp ?? true;
+  bool get whatsappConnected => phoneNumberId.value.isNotEmpty;
+  bool get isDirty =>
+      draft.value != null &&
+      saved.value != null &&
+      draft.value!.signature != saved.value!.signature;
 
   @override
   void onInit() {
     super.onInit();
-
     load();
+    _hotelWorker = ever(dashboard.selectedHotelId, (_) => load());
   }
+
+  @override
+  void onClose() {
+    _hotelWorker?.dispose();
+    super.onClose();
+  }
+
+  // ============================================================
+  // LOAD
+  // ============================================================
 
   Future<void> load() async {
+    final id = ++_loadId;
     if (hid.isEmpty) {
-      errorMessage.value = 'No hotel selected';
+      error.value = 'No hotel selected.';
       isLoading.value = false;
       return;
     }
 
-    isLoading.value = true;
-    errorMessage.value = null;
+    isLoading.value = draft.value == null;
+    error.value = null;
 
-    // The config is required. The page still opens even if the rest
-    // (switch, templates, flow, team) fails.
+    // the rest loads alongside; the page only waits for the settings
+    _loadWhatsapp(id);
+    _loadExotel(id);
+    if (dashboard.userNameResponse.value == null) {
+      dashboard.getUserDetails();
+    }
+
     try {
-      final docs = await NotificationSettingService.getConfig(hid: hid);
-      final config = NotificationConfig.fromJson(docs);
-
-      sources.assignAll(config.sources);
-      callEnabled.value = config.callEnabled;
-      callMessages.assignAll(config.callMessages);
-      _callConfigId = config.callConfigId;
+      final settings = await NotificationSettingService.getSettings(hid);
+      if (id != _loadId) return;
+      saved.value = settings;
+      draft.value = settings;
     } catch (e) {
-      debugPrint('NOTIFICATION: config error: $e');
-
-      errorMessage.value = 'Unable to load notification settings.';
-      isLoading.value = false;
-      return;
+      if (id != _loadId) return;
+      error.value = NotificationSettingService.errorText(
+        e,
+        'Could not load the notification settings.',
+      );
+    } finally {
+      if (id == _loadId) isLoading.value = false;
     }
-
-    await Future.wait([
-      _loadWhatsappSwitch(),
-      _loadTemplates(),
-      _loadFlowIds(),
-      _loadTeam(),
-    ]);
-
-    isLoading.value = false;
   }
 
-  /// account/connection/details -> notification.enable
-  Future<void> _loadWhatsappSwitch() async {
+  Future<void> _loadWhatsapp(int id) async {
+    if (!whatsappInPlan) {
+      whatsappLoading.value = false;
+      return;
+    }
+    whatsappLoading.value = true;
     try {
       final details = await WhatsappSettingService.getAccountDetails(hid: hid);
       final notification = details['notification'];
-
+      final phone = details['phoneNumber'];
+      if (id != _loadId) return;
       whatsappEnabled.value =
           notification is Map && notification['enable'] == true;
-    } catch (e) {
-      debugPrint('NOTIFICATION: whatsapp switch error: $e');
+      phoneNumberId.value = phone is Map ? '${phone['id'] ?? ''}' : '';
+    } catch (_) {
+      if (id == _loadId) phoneNumberId.value = '';
     }
-  }
-
-  Future<void> _loadTemplates() async {
     try {
       final response = await WhatsappTemaplate.getWhatsappTemplates(hid: hid);
-
-      templates.assignAll(response.result?.docs?.data ?? []);
-    } catch (e) {
-      debugPrint('NOTIFICATION: templates error: $e');
-    }
+      if (id != _loadId) return;
+      templates.assignAll(
+        (response.result?.docs?.data ?? []).where(
+          (t) => (t.name ?? '').isNotEmpty,
+        ),
+      );
+    } catch (_) {}
+    if (id == _loadId) whatsappLoading.value = false;
   }
 
-  Future<void> _loadFlowIds() async {
+  Future<void> _loadExotel(int id) async {
+    exotelLoading.value = true;
     try {
-      flowIds.assignAll(await WhatsappSettingService.getFlowIds(hid: hid));
-    } catch (e) {
-      debugPrint('NOTIFICATION: flow error: $e');
+      final docs = await IntegrationSettingService.getIntegrations(hid: hid);
+      if (id == _loadId) exotelConnected.value = docs['exotel'] == true;
+    } catch (_) {
+      if (id == _loadId) exotelConnected.value = false;
     }
-  }
-
-  /// The dashboard already has the team members; if not, fetch them
-  Future<void> _loadTeam() async {
-    if (dashboard.userNameResponse.value != null) return;
-
-    try {
-      await dashboard.getUserDetails();
-    } catch (e) {
-      debugPrint('NOTIFICATION: team error: $e');
-    }
+    if (id == _loadId) exotelLoading.value = false;
   }
 
   // ============================================================
-  // 2. CALL NOTIFICATION
-  // For now the change is only on screen (no save API found).
+  // TEAM (who can receive alerts)
   // ============================================================
 
-  void setCallType(CallMessage message, String type) {
-    message.type = type;
-    message.selection = null; // type changed -> clear the old selection
-    callMessages.refresh();
-  }
-
-  void setCallSelection(CallMessage message, String? selection) {
-    message.selection = selection;
-    callMessages.refresh();
-  }
-
-  /// Options of the second dropdown: template names or flow ids
-  List<String> optionsFor(CallMessage message) {
-    if (message.isFlow) return flowIds.toList();
-
-    return templates
-        .map((template) => template.name ?? '')
-        .where((name) => name.isNotEmpty)
-        .toList();
-  }
-
-  /// The selected template (for the preview). null for a flow.
-  WhatsappTemplate? templateFor(CallMessage message) {
-    if (message.isFlow) return null;
-
-    return templates.firstWhereOrNull((t) => t.name == message.selection);
-  }
-
-  // ============================================================
-  // 3. LEAD SOURCES
-  // ============================================================
-
-  /// Team members who have a number (WhatsApp) / email (Email)
-  List<NotificationRecipient> recipientsFor(NotificationChannel channel) {
+  List<NotificationRecipient> recipients(AlertChannel channel) {
     final users = dashboard.userNameResponse.value?.data ?? [];
-
     return users
         .map(NotificationRecipient.fromUser)
         .where(
-          (r) => channel == NotificationChannel.whatsapp
+          (r) => channel == AlertChannel.phone
               ? r.phone.isNotEmpty
               : r.email.isNotEmpty,
         )
         .toList();
   }
 
-  /// The source's selected numbers / emails
-  List<String> valuesOf(
-    LeadSourceNotification source,
-    NotificationChannel channel,
-  ) {
-    return channel == NotificationChannel.whatsapp
-        ? source.phones
-        : source.emails;
-  }
-
-  bool isAllowed(LeadSourceNotification source, NotificationChannel channel) {
-    return channel == NotificationChannel.whatsapp
-        ? source.isPhoneAllowed
-        : source.isEmailAllowed;
-  }
-
-  /// Name shown on the chip: the member's name if found, otherwise the number / email
-  String labelOf(String value, NotificationChannel channel) {
-    final match = recipientsFor(channel).firstWhereOrNull(
-      (r) => channel == NotificationChannel.whatsapp
-          ? r.hasPhone(value)
-          : r.hasEmail(value),
+  /// Member's name for a saved number / email, else the value itself
+  String labelOf(String value, AlertChannel channel) {
+    final match = recipients(channel).firstWhereOrNull(
+      (r) =>
+          channel == AlertChannel.phone ? r.hasPhone(value) : r.hasEmail(value),
     );
-
     return match?.name ?? value;
   }
 
-  void setAllowed(
-    LeadSourceNotification source,
-    NotificationChannel channel,
-    bool allowed,
-  ) {
-    if (channel == NotificationChannel.whatsapp) {
-      source.isPhoneAllowed = allowed;
-    } else {
-      source.isEmailAllowed = allowed;
-    }
+  // ============================================================
+  // EDIT (draft only)
+  // ============================================================
 
-    sources.refresh();
+  void setSourceOn(String source, AlertChannel channel, bool on) {
+    final d = draft.value;
+    if (d == null) return;
+    draft.value = d.withSource(source, d.source(source).withOn(channel, on));
   }
 
-  /// The full new list from the picker
-  void setValues(
-    LeadSourceNotification source,
-    NotificationChannel channel,
-    List<String> values,
-  ) {
-    if (channel == NotificationChannel.whatsapp) {
-      source.phones = values;
-    } else {
-      source.emails = values;
-    }
-
-    sources.refresh();
+  void setSourcePeople(String source, AlertChannel channel, List<String> v) {
+    final d = draft.value;
+    if (d == null) return;
+    draft.value = d.withSource(source, d.source(source).withPeople(channel, v));
   }
 
-  void removeValue(
-    LeadSourceNotification source,
-    NotificationChannel channel,
-    String value,
-  ) {
-    setValues(
-      source,
-      channel,
-      valuesOf(source, channel).where((v) => v != value).toList(),
+  void setCallEnabled(bool on) =>
+      draft.value = draft.value?.copyWith(callEnabled: on);
+
+  void setCallTemplate(String status, String name) {
+    final d = draft.value;
+    final template = templates.firstWhereOrNull((t) => t.name == name);
+    if (d == null || template == null) return;
+    draft.value = d.withCall(
+      status,
+      d.calls[status]!.withTemplate(name, templateMetaOf(template)),
     );
   }
 
-  // ============================================================
-  // 4. SAVE
-  // POST /api/v1/setting/update-config
-  // The "Enable WhatsApp" switch is not in this API, so it is not saved.
-  // ============================================================
+  WhatsappTemplate? templateNamed(String name) =>
+      templates.firstWhereOrNull((t) => t.name == name);
 
-  /// true = Save is running ("Saving..." on the button)
-  final isSaving = false.obs;
+  void discard() => draft.value = saved.value;
 
-  /// The server's callConfig._id (comes on load, sent back on save)
-  String? _callConfigId;
+  // ============================================================
+  // SAVE
+  // ============================================================
 
   Future<void> save() async {
-    if (isSaving.value) return;
-
+    final d = draft.value;
+    if (d == null || isSaving.value) return;
     isSaving.value = true;
-
     try {
-      await NotificationSettingService.updateConfig(
-        hid: hid,
-        body: _saveBody(),
-      );
-
-      AppSnackbar.auto(
-        'Saved',
-        message: 'Notification settings have been updated.',
-      );
+      await NotificationSettingService.saveSettings(hid, d);
+      saved.value = d;
+      AppSnackbar.success('Notification settings saved');
     } catch (e) {
-      debugPrint('NOTIFICATION: save error: $e');
-
-      AppSnackbar.auto(
-        'Error',
-        message: e is ApiException
-            ? e.message
-            : e.toString().replaceFirst('Exception: ', ''),
+      AppSnackbar.error(
+        'Not saved',
+        message: NotificationSettingService.errorText(
+          e,
+          'Could not save the notification settings.',
+        ),
       );
     } finally {
       isSaving.value = false;
     }
   }
 
-  /// Body same as web: {"config": {...}, "callConfig": {...}}
-  Map<String, dynamic> _saveBody() {
-    return {
-      'config': {for (final source in sources) source.key: source.toJson()},
-      'callConfig': {
-        'configs': {
-          for (final message in callMessages)
-            message.key: message.toJson(templateMeta: _metaFor(message)),
-        },
-        'enabled': callEnabled.value,
-        if (_callConfigId != null) '_id': _callConfigId,
-      },
-    };
-  }
-
-  Map<String, dynamic>? _metaFor(CallMessage message) {
-    final template = templateFor(message);
-
-    return template == null ? null : templateMetaOf(template);
+  /// Saves at once; goes back if the server says no
+  Future<void> toggleWhatsapp(bool enable) async {
+    if (!whatsappConnected) return;
+    final before = whatsappEnabled.value;
+    whatsappEnabled.value = enable;
+    try {
+      await NotificationSettingService.setWhatsappAlerts(
+        phoneNumberId: phoneNumberId.value,
+        enable: enable,
+      );
+      AppSnackbar.success(
+        enable ? 'WhatsApp alerts turned on' : 'WhatsApp alerts turned off',
+      );
+    } catch (e) {
+      whatsappEnabled.value = before;
+      AppSnackbar.error(
+        'Not changed',
+        message: NotificationSettingService.errorText(
+          e,
+          'Could not change WhatsApp alerts.',
+        ),
+      );
+    }
   }
 }

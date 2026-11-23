@@ -14,9 +14,12 @@ class AuthUserModel {
     required this.role,
     required this.isAdmin,
     required this.assignedHids,
+    this.gatewayAccess = const {},
     this.displayName = '',
     this.email = '',
     this.phone = '',
+    this.accessScope = const {},
+    this.locationScopes = const {},
   });
 
   /// owner / admin / user ...
@@ -25,11 +28,35 @@ class AuthUserModel {
 
   /// Locations given to a team member (hotel ids)
   final List<String> assignedHids;
+
+  /// hid -> accessScope.gatewayManager (only locations that have a scope)
+  final Map<String, bool> gatewayAccess;
   final String displayName;
   final String email;
   final String phone;
 
+  /// The user's own accessScope (only these areas can be given to others)
+  final Map<String, dynamic> accessScope;
+
+  /// hid -> accessScope of that location (team members)
+  final Map<String, Map<String, dynamic>> locationScopes;
+
   bool get isOwner => role.toLowerCase() == 'owner';
+
+  /// Payment Gateway menu item (same rule as web useSidebarItems):
+  /// admin, or no scope saved for this location, or the scope allows it
+  bool canUsePaymentGateway(String hid) =>
+      isAdmin || (gatewayAccess[hid] ?? true);
+
+  /// Web useSidebarItems canSeeItem: admin, or no scope saved for this
+  /// location, or the area is on ("true" string or bool)
+  bool can(String scopeKey, String hid) {
+    if (isAdmin) return true;
+    final scope = locationScopes[hid];
+    if (scope == null) return true;
+    final v = scope[scopeKey];
+    return v == true || v == 'true';
+  }
 
   factory AuthUserModel.fromJson(Map<String, dynamic> json) {
     final assigned = json['assigned_location'];
@@ -43,9 +70,27 @@ class AuthUserModel {
             if (item is Map && '${item['hid'] ?? ''}'.trim().isNotEmpty)
               '${item['hid']}'.trim(),
       ],
+      gatewayAccess: {
+        if (assigned is List)
+          for (final item in assigned)
+            if (item is Map && item['accessScope'] is Map)
+              '${item['hid']}'.trim():
+                  item['accessScope']['gatewayManager'] == true,
+      },
       displayName: '${json['displayName'] ?? json['userName'] ?? ''}'.trim(),
       email: '${json['emailId'] ?? ''}'.trim(),
       phone: '${json['phone'] ?? ''}'.trim(),
+      accessScope: json['accessScope'] is Map
+          ? Map<String, dynamic>.from(json['accessScope'])
+          : const {},
+      locationScopes: {
+        if (assigned is List)
+          for (final item in assigned)
+            if (item is Map && item['accessScope'] is Map)
+              '${item['hid']}'.trim(): Map<String, dynamic>.from(
+                item['accessScope'],
+              ),
+      },
     );
   }
 

@@ -16,13 +16,10 @@ import 'dart:io';
 
 import 'package:archive/archive.dart';
 
+import '../models/email_address.dart';
+
 class EmailImport {
   EmailImport._();
-
-  static final RegExp emailPattern = RegExp(
-    r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-    caseSensitive: false,
-  );
 
   static const Set<String> _emailHeaders = {
     'email',
@@ -39,10 +36,11 @@ class EmailImport {
     'e-mailaddress',
   };
 
-  static bool isEmail(String value) => emailPattern.hasMatch(value.trim());
-
-  /// Read the file and return all emails (empty list = nothing found)
-  static Future<List<String>> fromFile(String path) async {
+  /// Every address in the file, cleaned like the web (accents removed,
+  /// lower case, duplicates once). `invalid` = what could not be fixed.
+  static Future<({List<String> valid, List<String> invalid})> fromFile(
+    String path,
+  ) async {
     final lower = path.toLowerCase();
     final bytes = await File(path).readAsBytes();
 
@@ -52,44 +50,58 @@ class EmailImport {
       );
     }
 
-    final rows = lower.endsWith('.xlsx')
-        ? _xlsxSheets(bytes).expand((sheet) => [sheet]).toList()
-        : [_csvRows(utf8.decode(bytes, allowMalformed: true))];
+    final sheets = lower.endsWith('.xlsx')
+        ? _xlsxSheets(bytes)
+        : [_csvRows(_decodeText(bytes))];
 
-    final found = <String>{};
-    for (final sheet in rows) {
-      found.addAll(_emailsFromRows(sheet));
+    final raw = <String>[];
+    for (final sheet in sheets) {
+      raw.addAll(_cellsFromRows(sheet));
     }
-    return found.toList();
+    return cleanEmails(raw);
+  }
+
+  /// UTF-8 first; Excel "CSV (Comma delimited)" is Windows-1252 (≈ Latin-1)
+  static String _decodeText(List<int> bytes) {
+    try {
+      final text = utf8.decode(bytes);
+      return text.isNotEmpty && text.codeUnitAt(0) == 0xFEFF
+          ? text.substring(1)
+          : text;
+    } on FormatException {
+      return latin1.decode(bytes);
+    }
   }
 
   // ============================================================
-  // ROWS -> EMAILS
+  // ROWS -> ADDRESS CELLS
   // ============================================================
 
-  static Iterable<String> _emailsFromRows(List<List<String>> rows) sync* {
+  static Iterable<String> _cellsFromRows(List<List<String>> rows) sync* {
     if (rows.isEmpty) return;
 
-    String clean(String v) => v.trim().toLowerCase();
-    String header(String v) => clean(v).replaceAll(RegExp(r'[\s_-]+'), '');
+    String header(String v) =>
+        v.trim().toLowerCase().replaceAll(RegExp(r'[s_]+'), '');
 
     final emailColumns = [
       for (var i = 0; i < rows.first.length; i++)
         if (_emailHeaders.contains(header(rows.first[i]))) i,
     ];
 
+    // an "email" column: every filled cell in it (bad ones are counted)
     if (emailColumns.isNotEmpty) {
       for (final row in rows.skip(1)) {
         for (final i in emailColumns) {
-          if (i < row.length && isEmail(row[i])) yield clean(row[i]);
+          if (i < row.length && row[i].trim().isNotEmpty) yield row[i];
         }
       }
       return;
     }
 
+    // no header: any cell that looks like an address
     for (final row in rows) {
       for (final cell in row) {
-        if (isEmail(cell)) yield clean(cell);
+        if (cell.contains('@')) yield cell;
       }
     }
   }

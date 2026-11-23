@@ -20,9 +20,13 @@ import 'package:shimmer/shimmer.dart';
 import '../../setting_screen/screen/widgets/setting_section_card.dart';
 import '../controller/whatsapp_campaign_create_controller.dart';
 import '../models/marketing_models.dart';
+import '../services/whatsapp_contact_import.dart';
 
 class WhatsappCampaignCreateScreen extends StatefulWidget {
-  const WhatsappCampaignCreateScreen({super.key});
+  const WhatsappCampaignCreateScreen({super.key, this.importedContacts});
+
+  /// Set when opened from "Import contacts" (Excel / CSV). Null = source mode.
+  final List<WaImportContact>? importedContacts;
 
   @override
   State<WhatsappCampaignCreateScreen> createState() =>
@@ -32,7 +36,9 @@ class WhatsappCampaignCreateScreen extends StatefulWidget {
 class _WhatsappCampaignCreateScreenState
     extends State<WhatsappCampaignCreateScreen> {
   // A fresh form every time (do not show the old filled one)
-  final controller = Get.put(WhatsappCampaignCreateController());
+  late final controller = Get.put(
+    WhatsappCampaignCreateController(importedContacts: widget.importedContacts),
+  );
 
   @override
   void dispose() {
@@ -553,23 +559,49 @@ class _AudienceStep extends StatelessWidget {
 
     return Obx(() {
       final c = controller;
+      // In import mode the CRM count is only loading when the user asked for it
+      final counting =
+          c.isAudienceLoading.value && (!c.isExcelMode || c.includeCrm.value);
+      final showSource = !c.isExcelMode || c.includeCrm.value;
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          DropdownButtonFormField<String>(
-            initialValue: c.source.value,
-            isExpanded: true,
-            decoration: const InputDecoration(
-              labelText: 'Contacts from',
-              prefixIcon: Icon(Icons.filter_alt_outlined, size: 20),
+          if (c.isExcelMode) ...[
+            _ImportedBanner(count: c.importedContacts.length),
+            const SizedBox(height: 12),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              value: c.includeCrm.value,
+              onChanged: c.setIncludeCrm,
+              title: Text(
+                'Also include CRM contacts',
+                style: TextStyle(
+                  color: p.text,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: Text(
+                'Add saved contacts from a source on top of the imported file.',
+                style: TextStyle(color: p.subText, fontSize: 11.5),
+              ),
             ),
-            items: [
-              for (final s in LeadSource.all)
-                DropdownMenuItem(value: s.value, child: Text(s.label)),
-            ],
-            onChanged: (v) => c.changeSource(v ?? ''),
-          ),
+          ],
+          if (showSource)
+            DropdownButtonFormField<String>(
+              initialValue: c.source.value,
+              isExpanded: true,
+              decoration: const InputDecoration(
+                labelText: 'Contacts from',
+                prefixIcon: Icon(Icons.filter_alt_outlined, size: 20),
+              ),
+              items: [
+                for (final s in LeadSource.all)
+                  DropdownMenuItem(value: s.value, child: Text(s.label)),
+              ],
+              onChanged: (v) => c.changeSource(v ?? ''),
+            ),
           const SizedBox(height: 12),
           LayoutBuilder(
             builder: (_, box) {
@@ -578,16 +610,12 @@ class _AudienceStep extends StatelessWidget {
                 _SummaryItem(
                   icon: Icons.people_alt_outlined,
                   label: 'Contacts reached',
-                  value: c.isAudienceLoading.value
-                      ? null
-                      : numbers.format(c.audience.value),
+                  value: counting ? null : numbers.format(c.recipientsCount),
                 ),
                 _SummaryItem(
                   icon: Icons.account_balance_wallet_outlined,
                   label: 'Estimated cost',
-                  value: c.isAudienceLoading.value
-                      ? null
-                      : rupees.format(c.cost),
+                  value: counting ? null : rupees.format(c.cost),
                 ),
               ];
 
@@ -641,6 +669,56 @@ class _AudienceStep extends StatelessWidget {
         ],
       );
     });
+  }
+}
+
+/// "N contacts imported from your file" banner (import mode)
+class _ImportedBanner extends StatelessWidget {
+  const _ImportedBanner({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = SettingPalette(context);
+    final numbers = NumberFormat.decimalPattern('en_IN');
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: p.primary.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: p.primary.withValues(alpha: .35)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.file_upload_outlined, size: 20, color: p.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: numbers.format(count),
+                    style: TextStyle(
+                      color: p.text,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  TextSpan(
+                    text: count == 1
+                        ? ' contact imported from your file'
+                        : ' contacts imported from your file',
+                    style: TextStyle(color: p.text, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

@@ -1,405 +1,183 @@
 // ============================================================
-// EMAIL MARKETING CONTROLLER  (like "EazoMail" in the web dashboard)
-//
-//   Recipients : email list of leads (search + paging on the server)
-//                select (one by one / whole page / all search results)
-//                -> a "recipient batch" is created -> Compose -> send
-//   Campaigns  : bheje gaye email + stats, tap = detail
-//   Templates  : saved / AI-made emails (search, preview, delete)
+// EMAIL MARKETING CONTROLLER  (web: components/Email/SentEmailsPanel.jsx,
+// CampaignsList.jsx)
+// Every campaign of the hotel in one go, so totals and filters cover all.
+// While one is still sending the list refreshes every 5 s.
 // ============================================================
 
 import 'dart:async';
 
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
-import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 
-import '../models/marketing_models.dart';
-import '../services/marketing_service.dart';
+import '../models/email_models.dart';
+import '../services/email_marketing_service.dart';
 
-enum EmailSection {
-  recipients('Recipients'),
-  campaigns('Campaigns'),
-  templates('Templates');
+/// The selected hotel, shared by every email controller
+mixin EmailHotel on GetxController {
+  DashboardController get dashboard => Get.find<DashboardController>();
+  String get hid => dashboard.selectedHotelId.value;
+  String get hotelName =>
+      dashboard.user.value?.profile.hotelName ?? 'Your hotel';
 
-  const EmailSection(this.label);
-
-  final String label;
+  /// marketing email (Settings > Profile) when set, else the hotel email
+  String get defaultFrom {
+    final p = dashboard.user.value?.profile;
+    if (p == null) return '';
+    return p.marketingEmail.isNotEmpty ? p.marketingEmail : p.hotelEmail;
+  }
 }
 
-/// People ready to send to (the server's batch)
-typedef RecipientBatch = ({String batchId, int count});
+class EmailMarketingController extends GetxController with EmailHotel {
+  // ============================================================
+  // STATE
+  // ============================================================
 
-class EmailMarketingController extends GetxController {
-  static const int recipientPageSize = 50;
+  final campaigns = <EmailCampaign>[].obs;
+  final isLoading = true.obs;
+  final isRefreshing = false.obs;
+  final error = RxnString();
 
-  final DashboardController dashboard = Get.isRegistered<DashboardController>()
-      ? Get.find<DashboardController>()
-      : Get.put(DashboardController());
+  /// 'all' or a campaign status
+  final statusFilter = 'all'.obs;
+  final search = ''.obs;
 
-  String get hid => dashboard.selectedHotelId.value;
+  /// Sent / Leads / Templates
+  final tab = 0.obs;
 
-  final section = EmailSection.recipients.obs;
+  /// "Sending from reservas@..." under the title
+  final mailbox = Rxn<SenderMailbox>();
 
-  Timer? _searchTimer;
+  /// verified Amazon SES sender: it goes first (gian sendCampaignMail)
+  final amazon = Rxn<SesSender>();
+
+  Timer? _live;
+  Worker? _hotelWorker;
+  int _loadId = 0;
 
   @override
   void onInit() {
     super.onInit();
-
-    loadRecipients(1);
-    loadCampaigns(1);
-    loadTemplates(1);
+    load();
+    loadMailbox();
+    _hotelWorker = ever(dashboard.selectedHotelId, (_) {
+      campaigns.clear();
+      statusFilter.value = 'all';
+      load();
+      loadMailbox();
+    });
   }
 
   @override
   void onClose() {
-    _searchTimer?.cancel();
-    _templateTimer?.cancel();
+    _live?.cancel();
+    _hotelWorker?.dispose();
     super.onClose();
   }
 
   // ============================================================
-  // RECIPIENTS
+  // LOAD
   // ============================================================
 
-  final recipients = <EmailRecipient>[].obs;
-  final recipientPage = const MarketingPage().obs;
-  final isRecipientsLoading = true.obs;
-  final recipientsError = RxnString();
-  final recipientSearch = ''.obs;
-
-  /// Old name (used in the screen). Search is now done by the server.
-  List<EmailRecipient> get visibleRecipients => recipients;
-
-  /// Do not search on every key; ask the server after a pause (0.4 sec)
-  void searchRecipients(String value) {
-    recipientSearch.value = value;
-    _searchTimer?.cancel();
-    _searchTimer = Timer(const Duration(milliseconds: 400), () {
-      clearSelection();
-      loadRecipients(1);
-    });
-  }
-
-  Future<void> loadRecipients(int page) async {
-    if (hid.isEmpty) return;
-
-    isRecipientsLoading.value = true;
-    recipientsError.value = null;
-
-    try {
-      final result = await MarketingService.getEmailRecipients(
-        hid: hid,
-        page: page,
-        limit: recipientPageSize,
-        search: recipientSearch.value,
-      );
-
-      recipients.assignAll(result.items);
-      recipientPage.value = result.page;
-    } catch (e) {
-      debugPrint('EMAIL MARKETING: recipients error: $e');
-      recipientsError.value = 'Unable to load recipients.';
-    } finally {
-      isRecipientsLoading.value = false;
-    }
-  }
-
-  // ============================================================
-  // SELECTION
-  // ============================================================
-
-  final selectedIds = <String>{}.obs;
-
-  /// true = ALL people in the search are selected (not just this page)
-  final allMatching = false.obs;
-
-  final isPreparing = false.obs;
-
-  int get selectedCount =>
-      allMatching.value ? recipientPage.value.total : selectedIds.length;
-
-  bool isSelected(EmailRecipient r) =>
-      allMatching.value || selectedIds.contains(r.id);
-
-  bool get isPageSelected =>
-      recipients.isNotEmpty &&
-      recipients.every((r) => allMatching.value || selectedIds.contains(r.id));
-
-  /// Show "Select all N matching"? (whole page selected, but there are more)
-  bool get canSelectAllMatching =>
-      isPageSelected &&
-      !allMatching.value &&
-      recipientPage.value.total > recipients.length;
-
-  void toggle(EmailRecipient r) {
-    if (allMatching.value || r.id.isEmpty) return;
-    selectedIds.contains(r.id)
-        ? selectedIds.remove(r.id)
-        : selectedIds.add(r.id);
-  }
-
-  void togglePage() {
-    final ids = recipients.map((r) => r.id).where((id) => id.isNotEmpty);
-
-    if (isPageSelected) {
-      allMatching.value = false;
-      selectedIds.removeAll(ids);
+  Future<void> load({bool quiet = false}) async {
+    final id = ++_loadId;
+    if (quiet) {
+      isRefreshing.value = true;
     } else {
-      selectedIds.addAll(ids);
+      isLoading.value = campaigns.isEmpty;
     }
-  }
-
-  void selectAllMatching() => allMatching.value = true;
-
-  void clearSelection() {
-    allMatching.value = false;
-    selectedIds.clear();
-  }
-
-  /// Batch of the selected people. On error, [onError].
-  Future<RecipientBatch?> prepareSelected({
-    required void Function(String) onError,
-  }) async {
-    if (selectedCount == 0) {
-      onError('Select at least one recipient first.');
-      return null;
-    }
-
-    return _prepare(
-      () => allMatching.value
-          ? MarketingService.createBatchFromSearch(
-              hid: hid,
-              search: recipientSearch.value,
-            )
-          : MarketingService.createBatchFromLeads(
-              hid: hid,
-              leadIds: selectedIds.toList(),
-            ),
-      fallbackCount: selectedCount,
-      onError: onError,
-    );
-  }
-
-  /// Batch of emails from Excel / typed by hand
-  Future<RecipientBatch?> prepareEmails(
-    List<String> emails, {
-    required void Function(String) onError,
-  }) => _prepare(
-    () => MarketingService.createBatchFromEmails(hid: hid, emails: emails),
-    fallbackCount: emails.length,
-    onError: onError,
-  );
-
-  Future<RecipientBatch?> _prepare(
-    Future<RecipientBatch> Function() call, {
-    required int fallbackCount,
-    required void Function(String) onError,
-  }) async {
-    if (isPreparing.value) return null;
-    isPreparing.value = true;
-
     try {
-      final batch = await call();
-
-      if (batch.batchId.isEmpty) {
-        onError('Could not prepare recipients for this email.');
-        return null;
-      }
-
-      return (
-        batchId: batch.batchId,
-        count: batch.count > 0 ? batch.count : fallbackCount,
+      final list = await EmailMarketingService.getCampaigns(hid);
+      if (id != _loadId) return;
+      list.sort(
+        (a, b) =>
+            (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)),
       );
+      campaigns.assignAll(list);
+      error.value = null;
     } catch (e) {
-      onError(
-        MarketingService.errorText(
+      if (id != _loadId) return;
+      if (!quiet || campaigns.isEmpty) {
+        error.value = EmailMarketingService.errorText(
           e,
-          'Could not prepare recipients for this email.',
-        ),
-      );
-      return null;
-    } finally {
-      isPreparing.value = false;
-    }
-  }
-
-  /// Email sent: clear the selection, refresh the campaign list
-  void onSent() {
-    clearSelection();
-    loadCampaigns(1);
-  }
-
-  // ============================================================
-  // CAMPAIGNS
-  // ============================================================
-
-  final campaigns = <EmailCampaign>[].obs;
-  final campaignPage = const MarketingPage().obs;
-  final isCampaignsLoading = true.obs;
-  final campaignsError = RxnString();
-
-  Future<void> loadCampaigns(int page) async {
-    if (hid.isEmpty) return;
-
-    isCampaignsLoading.value = true;
-    campaignsError.value = null;
-
-    try {
-      final result = await MarketingService.getEmailCampaigns(
-        hid: hid,
-        page: page,
-      );
-
-      campaigns.assignAll(result.items);
-      campaignPage.value = result.page;
-    } catch (e) {
-      debugPrint('EMAIL MARKETING: campaigns error: $e');
-      campaignsError.value = 'Unable to load campaigns.';
-    } finally {
-      isCampaignsLoading.value = false;
-    }
-  }
-
-  // ============================================================
-  // CAMPAIGN DETAIL (one campaign + its recipients, filtered by status)
-  // ============================================================
-
-  final detail = Rxn<EmailCampaign>();
-  final detailRecipients = <EmailCampaignRecipient>[].obs;
-  final detailPage = const MarketingPage().obs;
-  final isDetailLoading = false.obs;
-  final detailError = RxnString();
-
-  /// '' = All, otherwise pending / sent / failed / opened / clicked
-  final detailStatus = ''.obs;
-
-  String? _openCampaignId;
-
-  Future<void> openCampaign(EmailCampaign campaign) async {
-    _openCampaignId = campaign.id;
-    detail.value = campaign;
-    detailRecipients.clear();
-    detailStatus.value = '';
-
-    // The full campaign (with HTML) + the first page
-    unawaited(_loadCampaign(campaign.id));
-    await loadDetailRecipients(1);
-  }
-
-  Future<void> _loadCampaign(String id) async {
-    if (id.isEmpty) return;
-
-    try {
-      final full = await MarketingService.getEmailCampaign(hid: hid, id: id);
-      if (full != null && id == _openCampaignId) detail.value = full;
-    } catch (e) {
-      debugPrint('EMAIL MARKETING: campaign detail error: $e');
-    }
-  }
-
-  void changeDetailStatus(String status) {
-    detailStatus.value = status;
-    loadDetailRecipients(1);
-  }
-
-  Future<void> loadDetailRecipients(int page) async {
-    final id = _openCampaignId;
-    if (id == null || id.isEmpty) return;
-
-    isDetailLoading.value = true;
-    detailError.value = null;
-
-    try {
-      final result = await MarketingService.getEmailCampaignRecipients(
-        hid: hid,
-        id: id,
-        page: page,
-        status: detailStatus.value,
-      );
-
-      if (id != _openCampaignId) return;
-
-      detailRecipients.assignAll(result.items);
-      detailPage.value = result.page;
-    } catch (e) {
-      debugPrint('EMAIL MARKETING: campaign recipients error: $e');
-      if (id == _openCampaignId) {
-        detailError.value = 'Unable to load recipients.';
+          "Couldn't load the emails you sent.",
+        );
       }
     } finally {
-      if (id == _openCampaignId) isDetailLoading.value = false;
+      if (id == _loadId) {
+        isLoading.value = false;
+        isRefreshing.value = false;
+        _followLive();
+      }
     }
   }
 
-  // ============================================================
-  // TEMPLATES
-  // ============================================================
-
-  final templates = <EmailTemplate>[].obs;
-  final templatePage = const MarketingPage().obs;
-  final isTemplatesLoading = true.obs;
-  final templatesError = RxnString();
-  final templateSearch = ''.obs;
-  final deletingTemplateId = ''.obs;
-
-  Timer? _templateTimer;
-
-  void searchTemplates(String value) {
-    templateSearch.value = value;
-    _templateTimer?.cancel();
-    _templateTimer = Timer(
-      const Duration(milliseconds: 400),
-      () => loadTemplates(1),
-    );
+  Future<void> loadMailbox() async {
+    try {
+      final res = await EmailMarketingService.getMailbox(hid);
+      mailbox.value = res.mailbox;
+      amazon.value = res.ses?.verified == true ? res.ses : null;
+    } catch (_) {
+      mailbox.value = null; // older server / none: sent via Eazotel
+      amazon.value = null;
+    }
   }
 
-  Future<void> loadTemplates(int page) async {
-    if (hid.isEmpty) return;
-
-    isTemplatesLoading.value = true;
-    templatesError.value = null;
-
-    try {
-      final result = await MarketingService.getEmailTemplates(
-        hid: hid,
-        page: page,
-        search: templateSearch.value,
+  /// keep the numbers moving while something is still being sent
+  void _followLive() {
+    final live = campaigns.any((c) => c.isLive);
+    if (live && _live == null) {
+      _live = Timer.periodic(
+        const Duration(seconds: 5),
+        (_) => load(quiet: true),
       );
-
-      templates.assignAll(result.items);
-      templatePage.value = result.page;
-    } catch (e) {
-      debugPrint('EMAIL MARKETING: templates error: $e');
-      templatesError.value = 'Unable to load templates.';
-    } finally {
-      isTemplatesLoading.value = false;
+    } else if (!live) {
+      _live?.cancel();
+      _live = null;
     }
   }
 
-  Future<bool> deleteTemplate(
-    EmailTemplate template, {
-    required void Function(String) onError,
-  }) async {
-    deletingTemplateId.value = template.id;
+  bool get isLive => campaigns.any((c) => c.isLive);
 
-    try {
-      await MarketingService.deleteEmailTemplate(hid: hid, id: template.id);
-      templates.removeWhere((t) => t.id == template.id);
+  // ============================================================
+  // FILTERS + TOTALS
+  // ============================================================
 
-      // If the page became empty, go to the previous page
-      final page = templatePage.value;
-      final next = templates.isEmpty && page.page > 1
-          ? page.page - 1
-          : page.page;
-      unawaited(loadTemplates(next));
-      return true;
-    } catch (e) {
-      onError(MarketingService.errorText(e, 'Could not delete the template.'));
-      return false;
-    } finally {
-      deletingTemplateId.value = '';
+  /// one chip per status the campaigns actually have, with its count
+  List<(String, int)> get statusCounts {
+    final counts = <String, int>{};
+    for (final c in campaigns) {
+      counts[c.status] = (counts[c.status] ?? 0) + 1;
     }
+    return [
+      ('all', campaigns.length),
+      ...counts.entries.map((e) => (e.key, e.value)),
+    ];
+  }
+
+  List<EmailCampaign> get visible {
+    final term = search.value.trim().toLowerCase();
+    return campaigns.where((c) {
+      if (statusFilter.value != 'all' && c.status != statusFilter.value) {
+        return false;
+      }
+      return term.isEmpty ||
+          c.subject.toLowerCase().contains(term) ||
+          c.name.toLowerCase().contains(term);
+    }).toList();
+  }
+
+  ({int sent, int opened, int clicked}) get totals {
+    var sent = 0, opened = 0, clicked = 0;
+    for (final c in campaigns) {
+      sent += c.stats.sent;
+      opened += c.stats.opened;
+      clicked += c.stats.clicked;
+    }
+    return (sent: sent, opened: opened, clicked: clicked);
   }
 }
+
+/// share of [part] in [whole] as a whole percentage
+int percent(int part, int whole) =>
+    whole > 0 ? ((part / whole) * 100).round() : 0;

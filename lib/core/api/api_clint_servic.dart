@@ -22,8 +22,12 @@ class ApiClient {
     String? accessToken,
     bool authenticated = true,
     String? baseUrl,
+
+    /// Default 30 sec. Give more for long requests (like an export).
+    Duration? timeout,
   }) {
     return _request(
+      timeout: timeout,
       method: 'GET',
       accessToken: accessToken,
       endpoint: endpoint,
@@ -42,7 +46,7 @@ class ApiClient {
   static Future<http.Response> post(
     String endpoint, {
     String? accessToken,
-    Map<String, dynamic>? body,
+    Object? body,
     bool authenticated = true,
     String? baseUrl,
     String? fileField,
@@ -52,9 +56,13 @@ class ApiClient {
 
     /// Default 30 sec. Give more for long requests (like AI).
     Duration? timeout,
+
+    /// true = body and response are not printed (secret keys)
+    bool sensitive = false,
   }) {
     return _request(
       timeout: timeout,
+      sensitive: sensitive,
       method: 'POST',
       accessToken: accessToken,
       endpoint: endpoint,
@@ -157,8 +165,9 @@ class ApiClient {
     String? accessToken,
     required String method,
     Duration? timeout,
+    bool sensitive = false,
     required String endpoint,
-    Map<String, dynamic>? body,
+    Object? body,
     bool authenticated = true,
     bool retry = true,
     String? baseUrl,
@@ -206,7 +215,7 @@ class ApiClient {
       print('Method : $method');
       print('URL    : $url');
 
-      if (body != null) {
+      if (body != null && !sensitive) {
         print('Body   : $body');
       }
 
@@ -236,7 +245,7 @@ class ApiClient {
       // ----------------------------------------------------------
 
       print('📡 STATUS : ${response.statusCode}');
-      print('📥 RESPONSE : ${response.body}');
+      if (!sensitive) print('📥 RESPONSE : ${response.body}');
       print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       print('');
 
@@ -259,6 +268,7 @@ class ApiClient {
           return _request(
             method: method,
             timeout: timeout,
+            sensitive: sensitive,
             endpoint: endpoint,
             body: body,
             authenticated: true,
@@ -413,7 +423,7 @@ class ApiClient {
     Duration? timeout,
     required Uri url,
     required Map<String, String> headers,
-    Map<String, dynamic>? body,
+    Object? body,
     String? fileField,
     String? filePath,
     bool formData = false,
@@ -425,7 +435,7 @@ class ApiClient {
         method: method,
         url: url,
         headers: headers,
-        fields: body,
+        fields: body as Map<String, dynamic>?,
         files: files,
       );
     }
@@ -447,7 +457,7 @@ class ApiClient {
 
       request.headers.addAll(multipartHeaders);
 
-      body?.forEach((key, value) {
+      (body as Map<String, dynamic>?)?.forEach((key, value) {
         if (value != null) {
           request.fields[key] = value.toString();
         }
@@ -505,7 +515,7 @@ class ApiClient {
 
       request.headers.addAll(formHeaders);
 
-      body?.forEach((key, value) {
+      (body as Map<String, dynamic>?)?.forEach((key, value) {
         if (value != null) {
           request.fields[key] = value.toString();
         }
@@ -528,7 +538,7 @@ class ApiClient {
       case 'GET':
         return _client
             .get(url, headers: headers)
-            .timeout(const Duration(seconds: 30));
+            .timeout(timeout ?? const Duration(seconds: 30));
 
       // ----------------------------------------------------------
       // POST

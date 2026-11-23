@@ -1,188 +1,179 @@
 // ============================================================
-// TEAM MANAGEMENT CONTROLLER
-//
-//   Screen (widgets)  --->  this controller  --->  TeamManagementService  --->  API
-//
-// This file has 4 parts:
-//   1. MEMBERS   : team members of the selected hotel (from the dashboard data)
-//   2. LOCATIONS : hotels for the form's "Select Location" dropdown
-//   3. SAVE      : form check + Create / Edit API
-//   4. DELETE    : user hatana
+// TEAM MANAGEMENT CONTROLLER  (web: UserMgmt/hooks/useTeamMembers.js)
+// scope "location" = admins + people at the selected location
+// scope "all"      = everyone on the account
 // ============================================================
 
 import 'package:eazotel/common/widgets/app_snackbar.dart';
-import 'package:eazotel/core/local_storage/token_storage.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
-import 'package:eazotel/features/dashboard_screen/models/ProfileMembersModel.dart';
 import 'package:get/get.dart';
 
-import '../models/location_option.dart';
-import '../models/team_member_display.dart';
-import '../models/team_user_request.dart';
+import '../models/team_member.dart';
 import '../services/team_management_service.dart';
 
+enum TeamScope { location, all }
+
 class TeamManagementController extends GetxController {
-  /// Users, hotels and the selected hotel come from the dashboard
   final DashboardController dashboard = Get.isRegistered<DashboardController>()
       ? Get.find<DashboardController>()
       : Get.put(DashboardController());
 
-  String get selectedHotelId => dashboard.selectedHotelId.value;
+  String get hid => dashboard.selectedHotelId.value;
 
   // ============================================================
-  // 1. MEMBERS  (only of the selected hotel)
-  //
-  //   - superadmin always shows (has access to the whole account)
-  //   - other users only when one of their assigned hotels is the selected hotel
-  //
-  // Read inside Obx so the list changes by itself when the hotel changes.
+  // STATE
   // ============================================================
 
-  List<UserModel> get members {
-    final all = dashboard.userNameResponse.value?.data ?? [];
-    final hid = selectedHotelId;
-
-    return all.where((user) {
-      if (user.isSuperAdmin) return true;
-
-      return user.assignedLocation.any((location) => location.hid == hid);
-    }).toList();
-  }
-
-  // ============================================================
-  // 2. LOCATIONS  (from profile.hotels)
-  // ============================================================
-
-  List<LocationOption> get locations {
-    final hotels = dashboard.user.value?.profile.hotels ?? [];
-
-    return [
-      for (final hotel in hotels)
-        LocationOption(
-          hid: hotel.hotelId,
-          name: hotel.city.isNotEmpty ? hotel.city : hotel.local,
-        ),
-    ];
-  }
-
-  /// Hotel pre-selected in the Create form (the one selected now)
-  LocationOption? get selectedLocation =>
-      locations.firstWhereOrNull((location) => location.hid == selectedHotelId);
-
-  // ============================================================
-  // 3. SAVE  (Create / Edit)
-  // ============================================================
-
-  /// true = Save is running ("Saving..." on the button)
+  final all = <TeamMember>[].obs;
+  final isLoading = true.obs;
+  final error = RxnString();
+  final search = ''.obs;
+  final scope = TeamScope.location.obs;
   final isSaving = false.obs;
 
-  /// [existing] null = Create, otherwise Edit.
-  /// Return: null = done, text = error to show in the form.
-  Future<String?> saveUser({
-    UserModel? existing,
+  @override
+  void onInit() {
+    super.onInit();
+    load();
+  }
+
+  // ============================================================
+  // WHO IS SIGNED IN
+  // ============================================================
+
+  bool get canManage => dashboard.authUser.value?.isAdmin ?? false;
+  String get myEmail => (dashboard.authUser.value?.email ?? '').toLowerCase();
+
+  /// Only areas the signed-in user has can be given to someone else
+  Map<String, String> get grantableRoles {
+    final mine = dashboard.authUser.value?.accessScope ?? const {};
+    // no scope saved on an admin account: offer every area
+    if (mine.isEmpty && canManage) return TeamAccess.roles;
+    return {
+      for (final e in TeamAccess.roles.entries)
+        if (isGranted(mine[e.value])) e.key: e.value,
+    };
+  }
+
+  // ============================================================
+  // LIST
+  // ============================================================
+
+  List<TeamMember> get inScope {
+    if (scope.value == TeamScope.all) return all;
+    final id = hid;
+    return all.where((m) => m.isAdmin || m.worksAt(id)).toList();
+  }
+
+  /// Admins first, then by name
+  List<TeamMember> get members {
+    final list = inScope.where((m) => m.matches(search.value)).toList();
+    list.sort((a, b) {
+      if (a.isAdmin != b.isAdmin) return a.isAdmin ? -1 : 1;
+      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    });
+    return list;
+  }
+
+  ({int total, int admins, int members}) get stats {
+    final list = inScope;
+    final admins = list.where((m) => m.isAdmin).length;
+    return (total: list.length, admins: admins, members: list.length - admins);
+  }
+
+  /// hid -> city, for every location of the account
+  Map<String, String> get hotels => {
+    for (final h in dashboard.user.value?.profile.hotels ?? [])
+      h.hotelId: h.city.isNotEmpty ? h.city : h.local,
+  };
+
+  String locationName(TeamLocation l) =>
+      l.name.isNotEmpty ? l.name : (hotels[l.hid] ?? l.hid);
+
+  Future<void> load() async {
+    error.value = null;
+    isLoading.value = all.isEmpty;
+    try {
+      all.assignAll(await TeamManagementService.getMembers());
+    } catch (e) {
+      error.value = TeamManagementService.errorText(
+        e,
+        'Could not load the team members.',
+      );
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  /// Other screens (notification recipients, WhatsApp assign) read the
+  /// dashboard's copy, so refresh it too
+  Future<void> _afterChange() async {
+    await load();
+    dashboard.getUserDetails();
+  }
+
+  // ============================================================
+  // SAVE (web UserFormDialog handleSubmit)
+  // ============================================================
+
+  /// null = saved, else the error to show in the form
+  Future<String?> save({
+    required bool isEdit,
     required String name,
     required String phone,
     required String email,
     required String password,
-    required LocationOption? location,
-    required Set<String> selected,
+    required List<TeamLocation> locations,
   }) async {
     if (isSaving.value) return null;
-
-    // ---------- Form check (everything except password is required) ----------
-    final error = _validate(
-      name: name,
-      phone: phone,
-      email: email,
-      location: location,
-    );
-
-    if (error != null) return error;
-
-    // ---------- API ----------
     isSaving.value = true;
-
     try {
-      final token = await TokenStorage.getAccessToken();
-
-      if (token == null || token.isEmpty) {
-        return 'Session expired. Please login again.';
-      }
-
-      final request = TeamUserRequest(
-        existing: existing,
-        name: name.trim(),
-        phone: phone.trim(),
-        email: email.trim(),
-        password: password,
-        location: location!,
-        selected: selected,
+      final body = {
+        'emailId': email.trim(),
+        'phone': phone.trim(),
+        'displayName': name.trim(),
+        'userName': name.trim(),
+        'role': 'admin',
+        'access_id': password,
+        'isAdmin': false,
+        'assigned_location': [for (final l in locations) l.toJson()],
+      };
+      final message = isEdit
+          ? await TeamManagementService.editUser(body)
+          : await TeamManagementService.createUser(body);
+      await _afterChange();
+      AppSnackbar.success(
+        isEdit ? 'User updated' : 'User created',
+        message: message.isEmpty ? null : message,
       );
-
-      final message = request.isEdit
-          ? await TeamManagementService.editUser(
-              token: token,
-              body: request.toJson(),
-            )
-          : await TeamManagementService.createUser(
-              token: token,
-              body: request.toJson(),
-            );
-
-      await _reloadMembers();
-
-      AppSnackbar.auto('Success', message: message);
       return null;
     } catch (e) {
-      return _errorText(e);
+      return TeamManagementService.errorText(e, 'Could not save the user.');
     } finally {
       isSaving.value = false;
     }
   }
 
-  String? _validate({
-    required String name,
-    required String phone,
-    required String email,
-    required LocationOption? location,
-  }) {
-    if (name.trim().isEmpty) return 'Please enter a name';
-    if (phone.trim().isEmpty) return 'Please enter a phone number';
-    if (phone.trim().length < 10) return 'Please enter a valid phone number';
-    if (email.trim().isEmpty) return 'Please enter an email';
-    if (!GetUtils.isEmail(email.trim())) return 'Please enter a valid email';
-    if (location == null) return 'Please select a location';
-
-    return null;
-  }
-
   // ============================================================
-  // 4. DELETE
+  // REMOVE
   // ============================================================
 
-  Future<void> deleteUser(UserModel user) async {
+  Future<void> remove(TeamMember member) async {
+    final before = all.toList();
+    all.removeWhere((m) => m.email == member.email);
     try {
-      final message = await TeamManagementService.deleteUser(
-        emailId: user.emailId ?? '',
-      );
-
-      await _reloadMembers();
-
-      AppSnackbar.auto('Deleted', message: message);
+      await TeamManagementService.deleteUser(member.email);
+      AppSnackbar.success('Team member removed');
+      _afterChange();
     } catch (e) {
-      AppSnackbar.auto('Error', message: _errorText(e));
+      all.assignAll(before);
+      AppSnackbar.error(
+        'Not removed',
+        message: TeamManagementService.errorText(
+          e,
+          'Could not remove the team member.',
+        ),
+      );
     }
-  }
-
-  // ============================================================
-  // HELPERS
-  // ============================================================
-
-  /// Reload the list after Create / Edit / Delete
-  Future<void> _reloadMembers() => dashboard.getUserDetails();
-
-  /// "Exception: User already exists" -> "User already exists"
-  String _errorText(Object error) {
-    return error.toString().replaceFirst('Exception: ', '');
   }
 }

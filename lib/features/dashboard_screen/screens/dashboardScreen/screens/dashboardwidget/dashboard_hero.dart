@@ -1,12 +1,10 @@
 // ============================================================
 // DASHBOARD HERO + QUICK ACTIONS  (top part of the Home tab)
 //
-//   DashboardHero
-//     ┌───────────────────────────────────────────┐
-//     │ Good morning 👋            Tue, 14 Oct  (S)│  (S) = avatar, tap = menu
-//     │ Aroha Palms Resort                         │
-//     │ [📍 Goa ▾]          [⚡ 4 new leads today] │
-//     └───────────────────────────────────────────┘
+//   DashboardHero (flat, on the page background)
+//     (A) Aroha Palms Resort            🔍  🔔  ≡
+//         Goa ▾
+//     Good morning · Tue, 14 Oct    [⚡ 4 new leads]
 //
 //   DashboardQuickActions: shortcuts for Leads, WhatsApp, Calls, Analytics ...
 //   small round buttons (scroll sideways on phones, wrap on big screens)
@@ -14,10 +12,14 @@
 //   DashboardSectionTitle: the same heading for every section
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
+import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/features/Calls%20Management/screen/calls_management_screen.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/bottom_nav_controller.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/headerLocationController.dart';
+import 'package:eazotel/features/leads/models/leads_responce_modle.dart';
+import 'package:eazotel/features/global_search/screen/widgets/global_search_button.dart';
 import 'package:eazotel/features/google_ads/screen/google_ads_screen.dart';
 import 'package:eazotel/features/googleAnalytis/analytis_screen.dart';
 import 'package:eazotel/features/googleAnalytis/binding/analytis_binding.dart';
@@ -37,7 +39,7 @@ import 'package:intl/intl.dart';
 class DashboardHero extends StatelessWidget {
   const DashboardHero({super.key, required this.onMenu});
 
-  /// Tap the avatar: open the menu (drawer)
+  /// Tap the menu icon: open the menu (drawer)
   final VoidCallback onMenu;
 
   static String greeting(DateTime now) {
@@ -52,139 +54,89 @@ class DashboardHero extends StatelessWidget {
     final location = Get.find<LocationController>();
     final dashboard = Get.find<DashboardController>();
     final now = DateTime.now();
-    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final text = isDark ? TAppColors.darkText : TAppColors.lightText;
+    final sub = isDark
+        ? TAppColors.darkSecondaryText
+        : TAppColors.lightSecondaryText;
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, wide ? 8 : 4),
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF4338CA), TAppColors.primary, Color(0xFF7C3AED)],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: TAppColors.primary.withValues(alpha: .35),
-              blurRadius: 24,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
-        child: Stack(
-          children: [
-            // Halke gole (premium look)
-            Positioned(
-              right: -40,
-              top: -50,
-              child: _Bubble(size: 160, alpha: .10),
-            ),
-            Positioned(
-              left: -30,
-              bottom: -60,
-              child: _Bubble(size: 140, alpha: .07),
-            ),
-            Padding(
-              padding: EdgeInsets.all(wide ? 24 : 18),
-              child: Obx(() {
-                final hotel = location.selectedHotel.value;
-                final name = hotel?.local.trim() ?? '';
-                final initial = name.isEmpty ? '' : name[0].toUpperCase();
-                final today =
-                    dashboard
-                        .analyticsResponse
-                        .value
-                        ?.result
-                        ?.docs
-                        ?.todayLeads ??
-                    0;
-                final loading = dashboard.isAnalyticsLoading.value;
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+      child: Obx(() {
+        final hotel = location.selectedHotel.value;
+        final name = hotel?.local.trim() ?? '';
+        // New leads = leads created in the last 24 h, counted from the loaded
+        // leads list (a front-end filter, like before — not the backend's
+        // todayLeads field, which misses leads saved as `created_at` / uses the
+        // server's UTC "today").
+        final today = _newLeadsLast24h(dashboard.leads);
+        final loading =
+            dashboard.isLeadsLoading.value && dashboard.leads.isEmpty;
 
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: _HotelSwitcher(
+                    name: name,
+                    place: hotel == null
+                        ? 'Choose hotel'
+                        : [
+                            if (hotel.city.isNotEmpty) hotel.city,
+                            if (hotel.state.isNotEmpty) hotel.state,
+                          ].join(', ').ifEmpty('Change hotel'),
+                    text: text,
+                    sub: sub,
+                    onTap: location.openHotelSelector,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const GlobalSearchButton(),
+                // Bell: count of unread notifications
+                const NotificationBell(),
+                AppIconButton(
+                  icon: Icons.menu_rounded,
+                  tooltip: 'Menu',
+                  color: text,
+                  onPressed: onMenu,
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: SizedBox(
+                height: 38,
+                child: Row(
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                '${greeting(now)} 👋',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: .85),
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                DateFormat('EEEE, d MMMM').format(now),
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: .65),
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        // Bell: count of new WhatsApp messages
-                        const NotificationBell(),
-                        const SizedBox(width: 10),
-                        _Avatar(initial: initial, onTap: onMenu),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      name.isEmpty ? 'Select your hotel' : name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: wide ? 28 : 23,
-                        fontWeight: FontWeight.w800,
-                        height: 1.15,
-                        letterSpacing: -.3,
+                    Expanded(
+                      child: Text(
+                        '${greeting(now)} · '
+                        '${DateFormat('EEE, d MMM').format(now)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: sub, fontSize: 13),
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        _GlassChip(
-                          icon: Icons.location_on_outlined,
-                          text: hotel == null
-                              ? 'Choose hotel'
-                              : [
-                                  if (hotel.city.isNotEmpty) hotel.city,
-                                  if (hotel.state.isNotEmpty) hotel.state,
-                                ].join(', ').ifEmpty('Change hotel'),
-                          trailing: Icons.keyboard_arrow_down_rounded,
-                          onTap: location.openHotelSelector,
-                        ),
-                        if (!loading)
-                          _GlassChip(
-                            icon: Icons.bolt_rounded,
-                            text: today == 0
-                                ? 'No new leads today'
-                                : '$today new lead${today == 1 ? '' : 's'} today',
-                            highlight: today > 0,
-                            onTap: () =>
-                                Get.find<BottomNavController>().changeTab(1),
-                          ),
-                      ],
+                    const SizedBox(width: 8),
+                    FadeSwitch(
+                      child: loading
+                          ? const SizedBox.shrink(key: ValueKey('loading'))
+                          : _TodayLeads(
+                              key: ValueKey(today),
+                              count: today,
+                              muted: sub,
+                            ),
                     ),
                   ],
-                );
-              }),
+                ),
+              ),
             ),
           ],
-        ),
-      ),
+        );
+      }),
     );
   }
 }
@@ -193,78 +145,98 @@ extension on String {
   String ifEmpty(String other) => isEmpty ? other : this;
 }
 
-class _Bubble extends StatelessWidget {
-  const _Bubble({required this.size, required this.alpha});
+/// Hotel initial + name + place. Tap = change hotel.
+class _HotelSwitcher extends StatelessWidget {
+  const _HotelSwitcher({
+    required this.name,
+    required this.place,
+    required this.text,
+    required this.sub,
+    required this.onTap,
+  });
 
-  final double size;
-  final double alpha;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        // color: Colors.white.withValues(alpha: alpha),
-      ),
-    );
-  }
-}
-
-class _Avatar extends StatelessWidget {
-  const _Avatar({required this.initial, required this.onTap});
-
-  final String initial;
+  final String name;
+  final String place;
+  final Color text;
+  final Color sub;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Menu',
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return PressScale(
       child: Material(
-        color: Colors.white.withValues(alpha: .18),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: Colors.white.withValues(alpha: .35)),
-        ),
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
           onTap: onTap,
-          child: SizedBox(
-            width: 50,
-            height: 50,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                initial.isEmpty
-                    ? const Icon(Icons.person, color: Colors.white)
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: TAppColors.primary.withValues(
+                    alpha: isDark ? .22 : .10,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: name.isEmpty
+                    ? const Icon(
+                        Icons.apartment_rounded,
+                        size: 22,
+                        color: TAppColors.primary,
+                      )
                     : Text(
-                        initial,
+                        name[0].toUpperCase(),
                         style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
+                          color: TAppColors.primary,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
-                Positioned(
-                  right: 4,
-                  bottom: 4,
-                  child: Container(
-                    padding: const EdgeInsets.all(2),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name.isEmpty ? 'Select your hotel' : name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: text,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        height: 1.2,
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.menu_rounded,
-                      size: 11,
-                      color: TAppColors.primary,
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            place,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: sub, fontSize: 12),
+                          ),
+                        ),
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 16,
+                          color: sub,
+                        ),
+                      ],
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -272,60 +244,45 @@ class _Avatar extends StatelessWidget {
   }
 }
 
-class _GlassChip extends StatelessWidget {
-  const _GlassChip({
-    required this.icon,
-    required this.text,
-    this.trailing,
-    this.onTap,
-    this.highlight = false,
-  });
+/// Count of leads created in the last 24 hours, from the loaded leads list.
+/// Tries the ISO `Created_at` first, then the other date fields.
+int _newLeadsLast24h(List<LeadModel> leads) {
+  final now = DateTime.now();
+  var count = 0;
+  for (final lead in leads) {
+    final raw = [
+      lead.createdAt,
+      lead.createdAtDate,
+      lead.metaCreatedDate,
+    ].firstWhere((v) => (v ?? '').trim().isNotEmpty, orElse: () => null);
 
-  final IconData icon;
-  final String text;
-  final IconData? trailing;
-  final VoidCallback? onTap;
-  final bool highlight;
+    final date = DateTime.tryParse(raw ?? '');
+    if (date == null) continue;
+
+    final diff = now.difference(date);
+    if (!diff.isNegative && diff.inHours < 24) count++;
+  }
+  return count;
+}
+
+/// New leads today. Tap = Leads tab. Only coloured when there are some.
+class _TodayLeads extends StatelessWidget {
+  const _TodayLeads({super.key, required this.count, required this.muted});
+
+  final int count;
+  final Color muted;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: highlight ? Colors.white : Colors.white.withValues(alpha: .16),
-      borderRadius: BorderRadius.circular(30),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(30),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 16,
-                color: highlight ? TAppColors.primary : Colors.white,
-              ),
-              const SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  text,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: highlight ? TAppColors.primary : Colors.white,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              if (trailing != null) ...[
-                const SizedBox(width: 2),
-                Icon(trailing, size: 18, color: Colors.white),
-              ],
-            ],
-          ),
-        ),
-      ),
+    return AppButton(
+      label: count == 0
+          ? 'No new leads'
+          : '$count new lead${count == 1 ? '' : 's'}',
+      icon: Icons.bolt_rounded,
+      size: AppButtonSize.small,
+      variant: AppButtonVariant.tonal,
+      color: count == 0 ? muted : TAppColors.primary,
+      onPressed: () => Get.find<BottomNavController>().changeTab(1),
     );
   }
 }

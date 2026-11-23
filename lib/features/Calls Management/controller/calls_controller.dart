@@ -139,6 +139,41 @@ class CallsController extends GetxController {
   }
 
   // ============================================================
+  // ONE CALL BY SID (global search; same lookup as web CallDetails)
+  // ============================================================
+
+  /// The call from the list, else from the server (then added to the list,
+  /// because the details page reads from it). null = not found.
+  Future<CallModel?> findBySid(String sid) async {
+    // the first page must land first, it replaces the whole list
+    while (isLoading.value) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (isClosed) return null;
+    }
+
+    final loaded = calls.firstWhereOrNull((c) => c.sid == sid);
+    if (loaded != null) return loaded;
+
+    try {
+      final result = await _service.getCalls(
+        hid: _hotelId,
+        page: 1,
+        limit: 1,
+        search: sid,
+      );
+      final call = result.calls.firstWhereOrNull((c) => c.sid == sid);
+      if (call != null && !isClosed) {
+        calls.add(call);
+        _sortCallsLatestFirst();
+      }
+      return call;
+    } catch (e) {
+      debugPrint('CALL FIND ERROR: $e');
+      return null;
+    }
+  }
+
+  // ============================================================
   // LOAD NEXT PAGE
   // ============================================================
 

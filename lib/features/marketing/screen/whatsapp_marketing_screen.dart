@@ -7,17 +7,22 @@
 // Tap a campaign -> WhatsappCampaignDetailScreen
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
+import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/utils/res/t_responsive_builder.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../../setting_screen/screen/widgets/setting_section_card.dart';
 import '../controller/whatsapp_marketing_controller.dart';
 import '../models/marketing_models.dart';
+import '../services/whatsapp_contact_import.dart';
 import 'whatsapp_campaign_create_screen.dart';
 import 'whatsapp_campaign_detail_screen.dart';
 import 'widgets/marketing_common.dart';
+import 'widgets/whatsapp_import_preview.dart';
 
 class WhatsappMarketingScreen extends StatelessWidget {
   const WhatsappMarketingScreen({super.key});
@@ -35,6 +40,43 @@ class WhatsappMarketingScreen extends StatelessWidget {
     if (created == true) controller.load();
   }
 
+  /// "Import contacts": pick an Excel / CSV file -> preview -> new campaign
+  /// for the imported contacts (like the web "Import contacts" button).
+  Future<void> _importContacts(
+    BuildContext context,
+    WhatsappMarketingController controller,
+  ) async {
+    final file = await FilePicker.pickFile(
+      type: FileType.custom,
+      allowedExtensions: const ['xlsx', 'csv'],
+    );
+    final path = file?.path;
+    if (file == null || path == null) return;
+
+    WaImportResult result;
+    try {
+      result = await WhatsappContactImport.fromFile(path);
+    } on FormatException catch (e) {
+      AppSnackbar.error('Could not read file', message: e.message);
+      return;
+    } catch (_) {
+      AppSnackbar.error(
+        'Could not read file',
+        message: 'Please upload a valid .xlsx or .csv file.',
+      );
+      return;
+    }
+
+    if (!context.mounted) return;
+    final kept = await showWhatsappImportPreview(context, result);
+    if (kept == null || kept.isEmpty) return;
+
+    final created = await Get.to<bool>(
+      () => WhatsappCampaignCreateScreen(importedContacts: kept),
+    );
+    if (created == true) controller.load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = Get.put(WhatsappMarketingController());
@@ -43,11 +85,23 @@ class WhatsappMarketingScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('Campaign Management'),
         actions: [
-          IconButton(
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: AppButton(
+              label: 'Import',
+              icon: Icons.file_upload_outlined,
+              size: AppButtonSize.small,
+              variant: AppButtonVariant.tonal,
+              onPressed: () => _importContacts(context, controller),
+            ),
+          ),
+          const SizedBox(width: 6),
+          AppIconButton(
+            icon: Icons.refresh,
             tooltip: 'Refresh',
             onPressed: controller.load,
-            icon: const Icon(Icons.refresh),
           ),
+          const SizedBox(width: 4),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(

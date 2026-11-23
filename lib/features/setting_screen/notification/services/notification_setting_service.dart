@@ -1,119 +1,82 @@
 // ============================================================
-// NOTIFICATION SETTING SERVICE
-//
-// New API for the Settings > Notification tab. Only this file talks to the server.
-//
-//   getConfig    : GET  /api/v1/setting/get-config     -> lead source + call notification
-//   updateConfig : POST /api/v1/setting/update-config  -> Save button
-//
-// The rest of the data comes from existing services (not written again):
-//   WhatsappSettingService.getAccountDetails -> notification.enable ("Enable WhatsApp")
-//   WhatsappSettingService.getFlowIds        -> "Flow" dropdown
-//   WhatsappTemaplate.getWhatsappTemplates   -> "Template" dropdown + preview
-//   DashboardController.userNameResponse     -> team member names
+// NOTIFICATION SETTING SERVICE  (web: redux/api/notificationApi.js)
+//   getSettings  : GET  /api/v1/setting/get-config?hid=
+//   saveSettings : POST /api/v1/setting/update-config?hid=  {config, callConfig}
+//   setWhatsappAlerts : PUT whatsapp automessageConfig {notification: {enable}}
 // ============================================================
 
 import 'dart:convert';
 
 import 'package:eazotel/core/api/api_clint_servic.dart';
+import 'package:eazotel/core/api/apiexception/api_exception.dart';
 import 'package:eazotel/core/constants/api_base_url.dart';
 import 'package:eazotel/core/constants/api_endpoints.dart';
-import 'package:flutter/foundation.dart';
+
+import '../../whatsapp/services/whatsapp_setting_service.dart';
+import '../models/notification_settings.dart';
 
 class NotificationSettingService {
   NotificationSettingService._();
 
-  // ============================================================
-  // CONFIG
-  // GET /api/v1/setting/get-config?hid=<hid>
-  // result.docs -> config (lead source), callConfig (call notification)
-  // ============================================================
+  static Future<NotificationSettings> getSettings(String hid) async {
+    final response = await ApiClient.get(
+      '${SettingApiEndpoint.getConfig}?hid=$hid',
+      baseUrl: BaseUrl.production2,
+    );
+    final json = jsonDecode(response.body);
+    final docs = json is Map && json['result'] is Map
+        ? json['result']['docs']
+        : null;
+    return NotificationSettings.fromJson(
+      docs is Map ? Map<String, dynamic>.from(docs) : null,
+    );
+  }
 
-  static Future<Map<String, dynamic>> getConfig({required String hid}) async {
-    final endpoint = '${SettingApiEndpoint.getConfig}?hid=$hid';
-
-    try {
-      final response = await ApiClient.get(
-        endpoint,
-        authenticated: true,
-        baseUrl: BaseUrl.production2,
+  static Future<void> saveSettings(
+    String hid,
+    NotificationSettings settings,
+  ) async {
+    final response = await ApiClient.post(
+      '${SettingApiEndpoint.updateConfig}?hid=$hid',
+      baseUrl: BaseUrl.production2,
+      body: settings.toJson(),
+    );
+    final json = jsonDecode(response.body);
+    if (json is Map && json['success'] == false) {
+      throw ApiException(
+        message: '${json['responseMessage'] ?? 'Could not save.'}',
+        type: ApiExceptionType.unknown,
+        responseBody: response.body,
       );
-
-      debugPrint('');
-      debugPrint('==================================================');
-      debugPrint('🔔 NOTIFICATION SETTING: CONFIG API');
-      debugPrint('==================================================');
-      debugPrint('URL: ${BaseUrl.production2}$endpoint');
-      debugPrint('STATUS: ${response.statusCode}');
-      debugPrint('BODY: ${response.body}');
-      debugPrint('==================================================');
-
-      // JSON decode
-      final Map<String, dynamic> json =
-          jsonDecode(response.body) as Map<String, dynamic>;
-
-      // result.docs
-      final docs = json['result']?['docs'];
-
-      return docs is Map ? Map<String, dynamic>.from(docs) : {};
-    } catch (e, stackTrace) {
-      debugPrint('');
-      debugPrint('==================================================');
-      debugPrint('❌ NOTIFICATION SETTING: CONFIG API ERROR');
-      debugPrint('==================================================');
-      debugPrint('ERROR: $e');
-      debugPrint('STACK: $stackTrace');
-      debugPrint('==================================================');
-
-      rethrow;
     }
   }
 
-  // ============================================================
-  // SAVE CONFIG
-  // POST /api/v1/setting/update-config?hid=<hid>   (JSON)
-  // body: {"config": {...}, "callConfig": {...}}
-  // ============================================================
-
-  static Future<void> updateConfig({
-    required String hid,
-    required Map<String, dynamic> body,
+  /// Saved on the WhatsApp account, not in the settings above
+  static Future<void> setWhatsappAlerts({
+    required String phoneNumberId,
+    required bool enable,
   }) async {
-    final endpoint = '${SettingApiEndpoint.updateConfig}?hid=$hid';
-
-    try {
-      final response = await ApiClient.post(
-        endpoint,
-        authenticated: true,
-        baseUrl: BaseUrl.production2,
-        body: body,
+    final result = await WhatsappSettingService.updateAutoMessageConfig(
+      phoneNumberId: phoneNumberId,
+      body: {
+        'notification': {'enable': enable},
+      },
+    );
+    if (result.success == false) {
+      throw ApiException(
+        message: 'Could not change WhatsApp alerts.',
+        type: ApiExceptionType.unknown,
       );
-
-      debugPrint('');
-      debugPrint('==================================================');
-      debugPrint('💾 NOTIFICATION SETTING: UPDATE CONFIG API');
-      debugPrint('==================================================');
-      debugPrint('URL: ${BaseUrl.production2}$endpoint');
-      debugPrint('STATUS: ${response.statusCode}');
-      debugPrint('BODY: ${response.body}');
-      debugPrint('==================================================');
-
-      // The server can send "success": false even with a 200
-      final json = jsonDecode(response.body);
-
-      if (json is Map && json['success'] == false) {
-        throw Exception(json['responseMessage'] ?? 'Unable to save');
-      }
-    } catch (e, stackTrace) {
-      debugPrint('');
-      debugPrint('==================================================');
-      debugPrint('❌ NOTIFICATION SETTING: UPDATE CONFIG API ERROR');
-      debugPrint('==================================================');
-      debugPrint('ERROR: $e');
-      debugPrint('STACK: $stackTrace');
-      debugPrint('==================================================');
-
-      rethrow;
     }
+  }
+
+  static String errorText(Object e, String fallback) {
+    if (e is! ApiException) return fallback;
+    try {
+      final json = jsonDecode(e.responseBody ?? '');
+      final message = json is Map ? '${json['responseMessage'] ?? ''}' : '';
+      if (message.trim().isNotEmpty) return message.trim();
+    } catch (_) {}
+    return fallback;
   }
 }

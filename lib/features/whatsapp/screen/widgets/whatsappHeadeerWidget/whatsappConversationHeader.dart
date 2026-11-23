@@ -2,10 +2,12 @@ import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/features/Calls%20Management/screen/widgets/make_call_dialog.dart';
 import 'package:eazotel/features/leads/screen/widgets/leads_style.dart';
+import 'package:eazotel/features/whatsapp/controller/WhatsappConversationMesseg.dart';
 import 'package:eazotel/features/whatsapp/controller/whatsappController.dart'; // own path
 import 'package:eazotel/features/whatsapp/controller/whatsapp_lead_filter_controller.dart';
 import 'package:eazotel/features/whatsapp/models/whatsappMessegesLeads.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/whatsapp_lead_filter_widget.dart';
+import 'package:eazotel/features/whatsapp/screen/widgets/whatsappHeadeerWidget/whatsapp_profile_screen.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/whatsapp_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -60,14 +62,43 @@ class WhatsappConversationHeader extends StatelessWidget
     required this.whatsappController,
   });
 
+  /// This chat's message controller (created in the conversation screen).
+  WhatsappConversationDetailController? get _detail {
+    final tag = 'whatsapp_chat_${chat.id}';
+    return Get.isRegistered<WhatsappConversationDetailController>(tag: tag)
+        ? Get.find<WhatsappConversationDetailController>(tag: tag)
+        : null;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Obx(() {
       if (whatsappController.isSelectionMode) {
         return _buildSelectionBar(context);
       }
+      if (_detail?.isSearching.value == true) {
+        return _buildSearchBar(context);
+      }
       return _buildNormalBar(context);
     });
+  }
+
+  // ------------------------------------------------------------
+  // SEARCH BAR (search messages in this chat)
+  // ------------------------------------------------------------
+  Widget _buildSearchBar(BuildContext context) {
+    final detail = _detail;
+    return AppBar(
+      elevation: 0,
+      backgroundColor: _barColor(context),
+      foregroundColor: Colors.white,
+      leading: IconButton(
+        icon: const Icon(Icons.arrow_back),
+        onPressed: detail?.closeSearch,
+      ),
+      titleSpacing: 0,
+      title: detail == null ? null : _ChatSearchField(detail: detail),
+    );
   }
 
   // ------------------------------------------------------------
@@ -121,44 +152,51 @@ class WhatsappConversationHeader extends StatelessWidget
         icon: const Icon(Icons.arrow_back),
       ),
       titleSpacing: 0,
-      title: Row(
-        children: [
-          WaAvatar(
-            name: chat.name?.isNotEmpty == true ? chat.name! : chat.phone,
-            size: 38,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  chat.name?.isNotEmpty == true
-                      ? chat.name!
-                      : chat.phone ?? 'WhatsApp',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white,
-                  ),
-                ),
-                Text(
-                  chat.phone ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: Colors.white.withOpacity(0.80),
-                  ),
-                ),
-              ],
+      title: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _openProfile(context),
+        child: Row(
+          children: [
+            WaAvatar(
+              name: chat.name?.isNotEmpty == true ? chat.name! : chat.phone,
+              size: 38,
             ),
-          ),
-        ],
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    chat.name?.isNotEmpty == true ? chat.name! : chat.phone,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white,
+                    ),
+                  ),
+                  Text(
+                    chat.phone,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: Colors.white.withValues(alpha: 0.80),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
       actions: [
+        IconButton(
+          tooltip: 'Search',
+          onPressed: () => _detail?.openSearch(),
+          icon: const Icon(Icons.search),
+        ),
         IconButton(
           onPressed: () => showMakeCallDialog(context, number: chat.phone),
           icon: const Icon(Icons.call),
@@ -178,23 +216,17 @@ class WhatsappConversationHeader extends StatelessWidget
           },
           icon: const Icon(Icons.more_vert),
         ),
-        // PopupMenuButton<String>(
-        //   onSelected: (_) {},
-        //   itemBuilder: (context) => const [
-        //     PopupMenuItem(value: 'contact', child: Text('Contact info')),
-        //     PopupMenuItem(value: 'search', child: Text('Search')),
-        //     PopupMenuItem(value: 'clear', child: Text('Clear chat')),
-        //   ],
-        // ),
       ],
     );
   }
 
-  String _firstLetter(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return '?';
-    }
-    return value.trim()[0].toUpperCase();
+  void _openProfile(BuildContext context) {
+    Get.to(
+      () => WhatsappProfileScreen(
+        chat: chat,
+        whatsappController: whatsappController,
+      ),
+    );
   }
 
   @override
@@ -343,6 +375,59 @@ void showWhatsappFilterSheet({
       );
     },
   );
+}
+
+// ============================================================
+// IN-CHAT SEARCH FIELD
+// ============================================================
+
+class _ChatSearchField extends StatefulWidget {
+  final WhatsappConversationDetailController detail;
+  const _ChatSearchField({required this.detail});
+
+  @override
+  State<_ChatSearchField> createState() => _ChatSearchFieldState();
+}
+
+class _ChatSearchFieldState extends State<_ChatSearchField> {
+  late final TextEditingController _field = TextEditingController(
+    text: widget.detail.searchQuery.value,
+  );
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _field,
+      autofocus: true,
+      style: const TextStyle(color: Colors.white, fontSize: 15),
+      cursorColor: Colors.white,
+      textInputAction: TextInputAction.search,
+      onChanged: (v) =>
+          widget.detail.searchQuery.value = v.trim().toLowerCase(),
+      decoration: InputDecoration(
+        hintText: 'Search messages…',
+        hintStyle: TextStyle(color: Colors.white.withValues(alpha: .7)),
+        border: InputBorder.none,
+        suffixIcon: Obx(() {
+          final has = widget.detail.searchQuery.value.isNotEmpty;
+          if (!has) return const SizedBox.shrink();
+          return IconButton(
+            icon: const Icon(Icons.close, color: Colors.white, size: 20),
+            onPressed: () {
+              _field.clear();
+              widget.detail.searchQuery.value = '';
+            },
+          );
+        }),
+      ),
+    );
+  }
 }
 
 /// Chat header color: like WhatsApp (light: green, dark: deep slate)

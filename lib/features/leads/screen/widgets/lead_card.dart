@@ -32,9 +32,9 @@ class LeadCard extends StatelessWidget {
     final date = _value(lead.createdAtDate, lead.createdAt ?? '');
     final status = _value(lead.status, 'Unknown');
     final contact = _value(lead.contact, _value(lead.email, ''));
-    final initial = name.isNotEmpty ? name[0].toUpperCase() : '?';
+    final initial = name.isNotEmpty ? name.characters.first.toUpperCase() : '?';
     final displayName = name.isNotEmpty
-        ? '${name[0].toUpperCase()}${name.substring(1)}'
+        ? '${name.characters.first.toUpperCase()}${name.characters.skip(1)}'
         : '';
 
     final src = LeadsStyle.source(source);

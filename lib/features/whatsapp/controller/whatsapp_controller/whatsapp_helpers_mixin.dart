@@ -123,8 +123,10 @@ mixin WhatsappHelpersMixin on WhatsappStateMixin {
     String? messageId,
     String? status,
     String? updatedAt,
+    Map<String, dynamic>? raw,
   }) {
     return WhatsappMessageModel(
+      raw: raw ?? m.raw,
       id: id ?? m.id,
       conversationId: m.conversationId,
       messageId: messageId ?? m.messageId,
@@ -149,8 +151,10 @@ mixin WhatsappHelpersMixin on WhatsappStateMixin {
     String? status,
     String? updatedAt,
     int? unreadCount,
+    Map<String, dynamic>? raw,
   }) {
     return WhatsappSocketMessageModel(
+      raw: raw ?? m.raw,
       hid: m.hid,
       conversationId: m.conversationId,
       messageId: m.messageId,

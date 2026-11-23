@@ -5,12 +5,19 @@
 //              (Profile is in the bottom tab; no separate item here)
 //   INSIGHTS : Google Analytics, Google Ads Insights, Meta Insights, SEO
 //   ENGAGE   : Marketing (WhatsApp / Email), Calls Management, Social Media
+//   SETUP    : AI Assistant (Knowledge base, AI training), Credits & Wallet,
+//              Payment Gateway
+// Items follow the team member's access (core/access/app_access.dart).
 //   (Settings, theme, logout, version are now in the "Settings" bottom tab)
 //
 // The whole list scrolls (nothing gets cut off even on small phones).
 // ============================================================
 
+import 'package:eazotel/core/access/app_access.dart';
 import 'package:eazotel/features/Calls%20Management/screen/calls_management_screen.dart';
+import 'package:eazotel/features/ai_assistant/screen/ai_training_screen.dart';
+import 'package:eazotel/features/ai_assistant/screen/knowledge_base_screen.dart';
+import 'package:eazotel/features/ai_wallet/screen/ai_wallet_screen.dart';
 import 'package:eazotel/features/contacts/screen/contacts_screen.dart';
 import 'package:eazotel/features/booking_engine/screen/booking_engine_screen.dart';
 import 'package:eazotel/features/cms/screen/cms_screen.dart';
@@ -27,6 +34,8 @@ import 'package:eazotel/features/googleAnalytis/binding/analytis_binding.dart';
 import 'package:eazotel/features/marketing/screen/email_marketing_screen.dart';
 import 'package:eazotel/features/meta_insights/screen/meta_insights_screen.dart';
 import 'package:eazotel/features/marketing/screen/whatsapp_marketing_screen.dart';
+import 'package:eazotel/features/payment_gateway/screen/payment_gateway_screen.dart';
+import 'package:eazotel/features/google_reviews/screen/google_reviews_screen.dart';
 import 'package:eazotel/features/seo/screen/local_seo_screen.dart';
 import 'package:eazotel/features/seo/screen/website_seo_screen.dart';
 import 'package:eazotel/features/social_media/screen/social_media_screen.dart';
@@ -73,155 +82,228 @@ class DashboardDrawer extends StatelessWidget {
               },
               onClose: () => Navigator.pop(context),
             ),
-            // Menu (scrolls if long)
+            // Menu (scrolls if long). Team members see only what their
+            // admin turned on for this location (core/access/app_access.dart)
             Expanded(
-              child: CustomScrollView(
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                    sliver: SliverList.list(
-                      children: [
-                        const _GroupLabel('Insights'),
-                        _Item(
-                          icon: Icons.insights_rounded,
-                          color: const Color(0xFFF59E0B),
-                          title: 'Google Analytics',
-                          onTap: () => go(
-                            () => const Analytis(),
-                            binding: AnalytisBinding(),
-                          ),
-                        ),
-                        _Item(
-                          icon: Icons.ads_click_rounded,
-                          color: const Color(0xFFEF4444),
-                          title: 'Google Ads Insights',
-                          onTap: () => go(() => const GoogleAdsScreen()),
-                        ),
-                        _Item(
-                          icon: Icons.facebook,
-                          color: const Color(0xFF1877F2),
-                          title: 'Meta Insights',
-                          onTap: () => go(() => const MetaInsightsScreen()),
-                        ),
-                        _Group(
-                          icon: Icons.query_stats_rounded,
-                          color: const Color(0xFF10B981),
-                          title: 'SEO',
-                          children: [
-                            _Item(
-                              icon: Icons.map_outlined,
-                              color: const Color(0xFF10B981),
-                              title: 'Local Seo',
-                              small: true,
-                              onTap: () => go(() => const LocalSeoScreen()),
-                            ),
-                            _Item(
-                              icon: Icons.travel_explore,
-                              color: const Color(0xFF3B82F6),
-                              title: 'Website Seo',
-                              small: true,
-                              onTap: () => go(() => const WebsiteSeoScreen()),
-                            ),
-                          ],
-                        ),
-                        const _GroupLabel('Engage'),
+              child: Obx(() {
+                bool can(AppArea area) => AppAccess.can(area);
 
-                        _Group(
-                          icon: Icons.campaign_rounded,
-                          color: const Color(0xFFEC4899),
-                          title: 'Marketing',
-                          children: [
-                            _Item(
-                              icon: Icons.chat_outlined,
-                              color: const Color(0xFF25D366),
-                              title: 'WhatsApp Marketing',
-                              small: true,
-                              onTap: () =>
-                                  go(() => const WhatsappMarketingScreen()),
-                            ),
-                            _Item(
-                              icon: Icons.mail_outline,
-                              color: const Color(0xFFEA4335),
-                              title: 'Email Marketing',
-                              small: true,
-                              onTap: () =>
-                                  go(() => const EmailMarketingScreen()),
-                            ),
-                          ],
-                        ),
-                        _Group(
-                          icon: Icons.hotel_rounded,
-                          color: const Color(0xFF8B5CF6),
-                          title: 'Front Office',
-                          children: [
-                            _Item(
-                              icon: Icons.event_note_outlined,
-                              color: const Color(0xFF3B82F6),
-                              title: 'Reservation Desk',
-                              small: true,
-                              onTap: () =>
-                                  go(() => const ReservationDeskScreen()),
-                            ),
-                            _Item(
-                              icon: Icons.calendar_view_month_outlined,
-                              color: const Color(0xFF10B981),
-                              title: 'Front Desk',
-                              small: true,
-                              onTap: () => go(() => const FrontDeskScreen()),
-                            ),
-                            _Item(
-                              icon: Icons.room_service_outlined,
-                              color: const Color(0xFFF59E0B),
-                              title: 'Guest Requests',
-                              small: true,
-                              onTap: () =>
-                                  go(() => const GuestRequestsScreen()),
-                            ),
-                            _Item(
-                              icon: Icons.qr_code_2_rounded,
-                              color: const Color(0xFF64748B),
-                              title: 'Request Settings',
-                              small: true,
-                              onTap: () =>
-                                  go(() => const RequestSettingsScreen()),
-                            ),
-                          ],
+                final insights = <Widget>[
+                  if (can(AppArea.googleAnalytics))
+                    _Item(
+                      icon: Icons.insights_rounded,
+                      color: const Color(0xFFF59E0B),
+                      title: 'Google Analytics',
+                      onTap: () => go(
+                        () => const Analytis(),
+                        binding: AnalytisBinding(),
+                      ),
+                    ),
+                  if (can(AppArea.googleAds))
+                    _Item(
+                      icon: Icons.ads_click_rounded,
+                      color: const Color(0xFFEF4444),
+                      title: 'Google Ads Insights',
+                      onTap: () => go(() => const GoogleAdsScreen()),
+                    ),
+                  if (can(AppArea.metaInsights))
+                    _Item(
+                      icon: Icons.facebook,
+                      color: const Color(0xFF1877F2),
+                      title: 'Meta Insights',
+                      onTap: () => go(() => const MetaInsightsScreen()),
+                    ),
+                  if (can(AppArea.seo))
+                    _Group(
+                      icon: Icons.query_stats_rounded,
+                      color: const Color(0xFF10B981),
+                      title: 'SEO',
+                      children: [
+                        _Item(
+                          icon: Icons.map_outlined,
+                          color: const Color(0xFF10B981),
+                          title: 'Local Seo',
+                          small: true,
+                          onTap: () => go(() => const LocalSeoScreen()),
                         ),
                         _Item(
-                          icon: Icons.call_rounded,
-                          color: const Color(0xFF0EA5E9),
-                          title: 'Calls Management',
-                          onTap: () => go(() => const CallsManagementScreen()),
+                          icon: Icons.star_rounded,
+                          color: const Color(0xFFF59E0B),
+                          title: 'Google reviews',
+                          small: true,
+                          onTap: () => go(() => const GoogleReviewsScreen()),
                         ),
                         _Item(
-                          icon: Icons.contacts_rounded,
-                          color: const Color(0xFF14B8A6),
-                          title: 'Contacts',
-                          onTap: () => go(() => const ContactsScreen()),
-                        ),
-                        _Item(
-                          icon: Icons.hotel_rounded,
-                          color: const Color(0xFF8B5CF6),
-                          title: 'Booking Engine',
-                          onTap: () => go(() => const BookingEngineScreen()),
-                        ),
-                        _Item(
-                          icon: Icons.language_rounded,
-                          color: const Color(0xFF0EA5E9),
-                          title: 'Website Content',
-                          onTap: () => go(() => const CmsScreen()),
-                        ),
-                        _Item(
-                          icon: Icons.share_rounded,
-                          color: const Color(0xFF6366F1),
-                          title: 'Social Media',
-                          onTap: () => go(() => const SocialMediaScreen()),
+                          icon: Icons.travel_explore,
+                          color: const Color(0xFF3B82F6),
+                          title: 'Website Seo',
+                          small: true,
+                          onTap: () => go(() => const WebsiteSeoScreen()),
                         ),
                       ],
                     ),
+                ];
+
+                final marketing = <Widget>[
+                  if (can(AppArea.whatsapp)) ...[
+                    _Item(
+                      icon: Icons.chat_outlined,
+                      color: const Color(0xFF25D366),
+                      title: 'WhatsApp Marketing',
+                      small: true,
+                      onTap: () => go(() => const WhatsappMarketingScreen()),
+                    ),
+                    _Item(
+                      icon: Icons.mail_outline,
+                      color: const Color(0xFFEA4335),
+                      title: 'Email Marketing',
+                      small: true,
+                      onTap: () => go(() => const EmailMarketingScreen()),
+                    ),
+                  ],
+                ];
+
+                final frontOffice = <Widget>[
+                  if (can(AppArea.reservationDesk))
+                    _Item(
+                      icon: Icons.event_note_outlined,
+                      color: const Color(0xFF3B82F6),
+                      title: 'Reservation Desk',
+                      small: true,
+                      onTap: () => go(() => const ReservationDeskScreen()),
+                    ),
+                  if (can(AppArea.frontDesk))
+                    _Item(
+                      icon: Icons.calendar_view_month_outlined,
+                      color: const Color(0xFF10B981),
+                      title: 'Front Desk',
+                      small: true,
+                      onTap: () => go(() => const FrontDeskScreen()),
+                    ),
+                  if (can(AppArea.grm)) ...[
+                    _Item(
+                      icon: Icons.room_service_outlined,
+                      color: const Color(0xFFF59E0B),
+                      title: 'Guest Requests',
+                      small: true,
+                      onTap: () => go(() => const GuestRequestsScreen()),
+                    ),
+                    _Item(
+                      icon: Icons.qr_code_2_rounded,
+                      color: const Color(0xFF64748B),
+                      title: 'Request Settings',
+                      small: true,
+                      onTap: () => go(() => const RequestSettingsScreen()),
+                    ),
+                  ],
+                ];
+
+                final engage = <Widget>[
+                  if (marketing.isNotEmpty)
+                    _Group(
+                      icon: Icons.campaign_rounded,
+                      color: const Color(0xFFEC4899),
+                      title: 'Marketing',
+                      children: marketing,
+                    ),
+                  if (frontOffice.isNotEmpty)
+                    _Group(
+                      icon: Icons.hotel_rounded,
+                      color: const Color(0xFF8B5CF6),
+                      title: 'Front Office',
+                      children: frontOffice,
+                    ),
+                  if (can(AppArea.calls))
+                    _Item(
+                      icon: Icons.call_rounded,
+                      color: const Color(0xFF0EA5E9),
+                      title: 'Calls Management',
+                      onTap: () => go(() => const CallsManagementScreen()),
+                    ),
+                  _Item(
+                    icon: Icons.contacts_rounded,
+                    color: const Color(0xFF14B8A6),
+                    title: 'Contacts',
+                    onTap: () => go(() => const ContactsScreen()),
                   ),
-                ],
-              ),
+                  if (can(AppArea.bookingEngine))
+                    _Item(
+                      icon: Icons.hotel_rounded,
+                      color: const Color(0xFF8B5CF6),
+                      title: 'Booking Engine',
+                      onTap: () => go(() => const BookingEngineScreen()),
+                    ),
+                  if (can(AppArea.cms))
+                    _Item(
+                      icon: Icons.language_rounded,
+                      color: const Color(0xFF0EA5E9),
+                      title: 'Website Content',
+                      onTap: () => go(() => const CmsScreen()),
+                    ),
+                  if (can(AppArea.socialMedia))
+                    _Item(
+                      icon: Icons.share_rounded,
+                      color: const Color(0xFF6366F1),
+                      title: 'Social Media',
+                      onTap: () => go(() => const SocialMediaScreen()),
+                    ),
+                ];
+
+                return CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                      sliver: SliverList.list(
+                        children: [
+                          if (insights.isNotEmpty) ...[
+                            const _GroupLabel('Insights'),
+                            ...insights,
+                          ],
+                          const _GroupLabel('Engage'),
+                          ...engage,
+                          const _GroupLabel('Setup'),
+                          _Group(
+                            icon: Icons.auto_awesome_rounded,
+                            color: const Color(0xFFF97316),
+                            title: 'AI Assistant',
+                            children: [
+                              _Item(
+                                icon: Icons.menu_book_rounded,
+                                color: const Color(0xFF6366F1),
+                                title: 'Knowledge base',
+                                small: true,
+                                onTap: () =>
+                                    go(() => const KnowledgeBaseScreen()),
+                              ),
+                              _Item(
+                                icon: Icons.psychology_alt_outlined,
+                                color: const Color(0xFF10B981),
+                                title: 'AI training',
+                                small: true,
+                                onTap: () => go(() => const AiTrainingScreen()),
+                              ),
+                            ],
+                          ),
+                          _Item(
+                            icon: Icons.account_balance_wallet_rounded,
+                            color: const Color(0xFF2563EB),
+                            title: 'Credits & Wallet',
+                            onTap: () => go(() => const AiWalletScreen()),
+                          ),
+                          if (can(AppArea.paymentGateway))
+                            _Item(
+                              icon: Icons.credit_card_rounded,
+                              color: const Color(0xFF3395FF),
+                              title: 'Payment Gateway',
+                              onTap: () =>
+                                  go(() => const PaymentGatewayScreen()),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              }),
             ),
           ],
         ),

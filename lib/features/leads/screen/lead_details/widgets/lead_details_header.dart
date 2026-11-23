@@ -75,7 +75,7 @@ void showLeadActionsMenu(BuildContext context, LeadModel leads) {
                                 borderRadius: BorderRadius.circular(13),
                               ),
                               child: Text(
-                                name[0].toUpperCase(),
+                                name.characters.first.toUpperCase(),
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 18,

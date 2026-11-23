@@ -22,6 +22,7 @@ import 'package:eazotel/core/constants/api_endpoints.dart';
 import 'package:eazotel/features/whatsapp/services/whatsapp_Integration_api.dart';
 import 'package:flutter/foundation.dart';
 
+import '../models/exotel_overview.dart';
 import '../models/gsc_settings.dart';
 import '../models/integration_item.dart';
 
@@ -160,13 +161,34 @@ class IntegrationSettingService {
   // The server encrypts and saves the credentials.
   // ============================================================
 
+  /// fresh = ask Exotel now (the server otherwise asks once a minute).
+  static Future<ExotelOverview?> getExotelOverview({bool fresh = false}) async {
+    final response = await ApiClient.get(
+      fresh
+          ? '${CallApiEndpoint.accountOverview}?fresh=true'
+          : CallApiEndpoint.accountOverview,
+      authenticated: true,
+      baseUrl: BaseUrl.production2,
+    );
+
+    final json = jsonDecode(response.body);
+    final result = json is Map ? json['result'] : null;
+    final doc = result is Map ? result['doc'] : null;
+
+    return doc is Map
+        ? ExotelOverview.fromJson(Map<String, dynamic>.from(doc))
+        : null;
+  }
+
+  /// hid: so this hotel's Integrations page shows Exotel as connected (same as web)
   static Future<void> connectExotel({
+    required String hid,
     required Map<String, dynamic> body,
   }) async {
     final json = await _send(
       'EXOTEL CONNECT',
       () => ApiClient.post(
-        CallApiEndpoint.connectExotel,
+        '${CallApiEndpoint.connectExotel}?hid=$hid',
         authenticated: true,
         baseUrl: BaseUrl.production2,
         body: body,

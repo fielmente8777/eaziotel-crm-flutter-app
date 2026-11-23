@@ -22,6 +22,11 @@ import '../models/ai_chat_models.dart';
 import '../services/ai_chat_service.dart';
 
 class AiChatController extends GetxController {
+  AiChatController({this.restoreLastChat = true});
+
+  /// false = don't reopen the last chat (a question is asked in a new chat)
+  final bool restoreLastChat;
+
   final DashboardController dashboard = Get.find<DashboardController>();
 
   String get hid => dashboard.selectedHotelId.value;
@@ -73,7 +78,7 @@ class AiChatController extends GetxController {
       time: const Duration(milliseconds: 300),
     );
     loadHistory();
-    _restore();
+    if (restoreLastChat) _restore();
   }
 
   @override

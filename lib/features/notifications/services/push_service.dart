@@ -14,6 +14,7 @@
 //   payload - extra hidden data that travels with a notification (e.g. a url)
 // ============================================================
 
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 import 'dart:ui';
@@ -80,6 +81,17 @@ class PushService {
   /// This phone is saved on the server, so new WhatsApp messages come as
   /// system notifications. The in-app banner then stays quiet (no double).
   static bool pushReady = false;
+
+  /// Remembers across restarts that this phone was registered, so pushReady
+  /// starts true on the next launch instead of waiting for this run to
+  /// re-register (that gap used to show a message twice: push + banner).
+  static const _pushReadyKey = 'push_ready';
+
+  /// Push is set up on this build (Firebase is configured). The server push
+  /// is then the only alert; the in-app banner stays quiet, even in the
+  /// seconds before this run registers or when getToken() is briefly failing
+  /// (the phone may still be registered from before and receive the push).
+  static bool get pushConfigured => !kIsWeb && Firebase.apps.isNotEmpty;
 
   /// Channels = categories of notifications. Since Android 8 every
   /// notification must belong to one, or Android won't show it.
@@ -168,6 +180,29 @@ class PushService {
     try {
       final messaging = FirebaseMessaging.instance;
 
+      // Registered on a past run -> treat push as ready at once so the in-app
+      // banner stays quiet in the first seconds before this run re-registers.
+      // Skip in owner switch-account mode (it never registers this phone).
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final ownerMode = await TokenStorage.getOwnerAccessToken() != null;
+        if (!ownerMode && (prefs.getBool(_pushReadyKey) ?? false)) {
+          pushReady = true;
+        }
+      } catch (_) {}
+
+      // Listeners first: everything below waits on the network or the user,
+      // and a push must not be missed because of that.
+      // FCM gave this phone a new token -> tell the server again
+      // ignore: deprecated_member_use
+      messaging.onTokenRefresh.listen((_) => _saveDevice());
+      // Push came while the app is open -> show it ourselves
+      FirebaseMessaging.onMessage.listen(
+        (m) => _showForeground(m, appOpen: true),
+      );
+      // User tapped a push while the app was in the background
+      FirebaseMessaging.onMessageOpenedApp.listen((m) => _open(m.data));
+
       // "Allow notifications?" popup (Android 13+, iOS).
       // If the user says no, nothing shows on this phone.
       // alert = show it, badge = count on the app icon, sound = play sound
@@ -206,19 +241,14 @@ class PushService {
       // Join the "all users" group. A console message with
       // Target > Topic > all_users then reaches this phone and every other
       // phone that joined, no tokens needed.
-      await messaging.subscribeToTopic(broadcastTopic);
-      debugPrint('PUSH: subscribed to topic "$broadcastTopic"');
-
-      // FCM gave this phone a new token -> tell the server again
-      // ignore: deprecated_member_use
-      messaging.onTokenRefresh.listen((_) => _saveDevice());
-
-      // Push came while the app is open -> show it ourselves
-      FirebaseMessaging.onMessage.listen(
-        (m) => _showForeground(m, appOpen: true),
+      // Not awaited: with no Google connection this never finishes.
+      unawaited(
+        messaging
+            .subscribeToTopic(broadcastTopic)
+            .then((_) => debugPrint('PUSH: subscribed to "$broadcastTopic"'))
+            .catchError((Object e) => debugPrint('PUSH: topic error: $e')),
       );
-      // User tapped a push while the app was in the background
-      FirebaseMessaging.onMessageOpenedApp.listen((m) => _open(m.data));
+
       // User tapped a push while the app was closed (app opened from it)
       final initial = await messaging.getInitialMessage();
       if (initial != null) _open(initial.data);
@@ -331,6 +361,10 @@ class PushService {
         baseUrl: BaseUrl.production2,
       );
       pushReady = true;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool(_pushReadyKey, true);
+      } catch (_) {}
       debugPrint('PUSH: device saved on server');
     } catch (e) {
       // no popup: the app works without it, next start tries again
@@ -344,6 +378,10 @@ class PushService {
     _email = null;
     _ndid = null;
     pushReady = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_pushReadyKey, false);
+    } catch (_) {}
     if (kIsWeb || Firebase.apps.isEmpty) return;
     try {
       final deviceId = await _deviceId();

@@ -1,818 +1,590 @@
 // ============================================================
-// EMAIL MARKETING SCREEN  (Drawer > Marketing > Email Marketing)
-//
-// "EazoMail": Recipients / Campaigns / Templates   (same as the web dashboard)
-//   window : side menu on the left      phone : chips on top
-//
-// RECIPIENTS : search, select (one / page / all search results)
-//              [Send to selected]  ⋮ Import from Excel / CSV
-// CAMPAIGNS  : list -> tap = detail (stats + recipients + email)
-// TEMPLATES  : saved / AI templates: Use, Edit with AI, Delete
-// Compose    : button at the bottom (write an email to anyone)
+// EMAIL MARKETING  (Drawer > Marketing > Email Marketing)
+// Web: pages/EmailMarketing/EmailMarketing.jsx
+//   "Send an email to": Anyone / Your leads / A file / A template
+//   tabs: Sent emails | Leads | Templates
+//   menu: sending mailbox, email footer
 // ============================================================
 
-import 'package:eazotel/utils/res/t_responsive_builder.dart';
-import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
+import 'package:eazotel/common/widgets/app_button.dart';
+import 'package:eazotel/common/widgets/app_motion.dart';
+import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../../setting_screen/screen/widgets/setting_section_card.dart';
+import '../controller/email_compose_controller.dart';
+import '../controller/email_leads_controller.dart';
 import '../controller/email_marketing_controller.dart';
-import '../models/marketing_models.dart';
+import '../controller/email_templates_controller.dart';
+import '../models/email_models.dart';
 import '../services/email_import.dart';
-import 'email_ai_template_screen.dart';
+import '../services/email_marketing_service.dart';
 import 'email_campaign_detail_screen.dart';
 import 'email_compose_screen.dart';
-import 'email_import_screen.dart';
-import 'widgets/email_html_preview.dart';
-import 'widgets/marketing_common.dart';
+import 'email_footer_screen.dart';
+import 'email_sending_health_screen.dart';
+import 'email_template_studio_screen.dart';
+import 'sender_mailbox_screen.dart';
+import 'widgets/email_leads_tab.dart';
+import 'widgets/email_sent_tab.dart';
+import 'widgets/email_templates_tab.dart';
+import 'widgets/email_ui.dart';
 
-class EmailMarketingScreen extends StatelessWidget {
+class EmailMarketingScreen extends StatefulWidget {
   const EmailMarketingScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    final controller = Get.put(EmailMarketingController());
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('EazoMail')),
-      floatingActionButton: Obx(
-        () => controller.section.value == EmailSection.templates
-            ? FloatingActionButton.extended(
-                heroTag: 'eazomail_ai',
-                onPressed: () => EmailActions.newAiTemplate(controller),
-                icon: const Icon(Icons.auto_awesome),
-                label: const Text('New with AI'),
-              )
-            : FloatingActionButton.extended(
-                heroTag: 'eazomail_compose',
-                onPressed: () => EmailActions.compose(controller),
-                icon: const Icon(Icons.edit_outlined),
-                label: const Text('Compose'),
-              ),
-      ),
-      body: SafeArea(
-        child: TResponsiveBuilder(
-          builder: (context, r) => Obx(() {
-            final body = switch (controller.section.value) {
-              EmailSection.recipients => _RecipientsView(
-                controller: controller,
-              ),
-              EmailSection.campaigns => _CampaignsView(controller: controller),
-              EmailSection.templates => _TemplatesView(controller: controller),
-            };
-
-            if (r.isDesktop) {
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(
-                    width: 200,
-                    child: _SideMenu(controller: controller),
-                  ),
-                  const VerticalDivider(width: 1),
-                  Expanded(child: body),
-                ],
-              );
-            }
-
-            return Column(
-              children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    r.pagePadding,
-                    8,
-                    r.pagePadding,
-                    4,
-                  ),
-                  child: _ChipMenu(controller: controller),
-                ),
-                Expanded(child: body),
-              ],
-            );
-          }),
-        ),
-      ),
-    );
-  }
+  State<EmailMarketingScreen> createState() => _EmailMarketingScreenState();
 }
 
-// ============================================================
-// ACTIONS (compose, Excel import, AI template ...)
-// ============================================================
+class _EmailMarketingScreenState extends State<EmailMarketingScreen> {
+  final c = Get.put(EmailMarketingController());
+  bool _importing = false;
 
-class EmailActions {
-  EmailActions._();
-
-  static void _toast(String title, String message, {bool error = false}) {
-    Get.snackbar(
-      title,
-      message,
-      snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: error ? TAppColors.error : null,
-      colorText: error ? Colors.white : null,
-      margin: const EdgeInsets.all(12),
-    );
+  @override
+  void dispose() {
+    Get.delete<EmailMarketingController>();
+    Get.delete<EmailLeadsController>();
+    Get.delete<EmailTemplatesController>();
+    super.dispose();
   }
 
-  /// Open Compose; if sent, clear the selection + refresh campaigns
-  static Future<void> compose(
-    EmailMarketingController c, {
-    RecipientBatch? batch,
+  // ============================================================
+  // ACTIONS
+  // ============================================================
+
+  Future<void> _compose({
+    ComposeAudience? audience,
     EmailTemplate? template,
   }) async {
-    final sent = await Get.to<bool>(
-      () => EmailComposeScreen(
-        batchId: batch?.batchId,
-        recipientCount: batch?.count ?? 0,
-        template: template,
-      ),
+    final campaignId = await Get.to<String>(
+      () => EmailComposeScreen(audience: audience, template: template),
     );
-    if (sent == true) c.onSent();
+    if (campaignId == null) return;
+    c.tab.value = 0;
+    if (Get.isRegistered<EmailLeadsController>()) {
+      Get.find<EmailLeadsController>().clearSelection();
+    }
+    await c.load(quiet: true);
+    final sent = c.campaigns.firstWhereOrNull((x) => x.id == campaignId);
+    _openCampaign(sent, id: campaignId);
   }
 
-  /// Email the selected people
-  static Future<void> sendToSelected(EmailMarketingController c) async {
-    final batch = await c.prepareSelected(
-      onError: (m) => _toast('Could not continue', m, error: true),
-    );
-    if (batch != null) await compose(c, batch: batch);
+  void _openCampaign(EmailCampaign? campaign, {String? id}) {
+    final campaignId = campaign?.id ?? id;
+    if (campaignId == null) return;
+    Get.to(
+      () =>
+          EmailCampaignDetailScreen(campaignId: campaignId, initial: campaign),
+    )?.then((_) => c.load(quiet: true));
   }
 
-  /// Excel / CSV -> check the emails -> compose
-  static Future<void> importFile(EmailMarketingController c) async {
-    final file = await FilePicker.pickFile(
+  Future<void> _openStudio(EmailTemplate? t) async {
+    final result = await Get.to<StudioResult>(
+      () => EmailTemplateStudioScreen(initial: t),
+    );
+    if (result == null) return;
+    if (Get.isRegistered<EmailTemplatesController>() &&
+        result.template.id.isNotEmpty) {
+      Get.find<EmailTemplatesController>().upsert(result.template);
+    }
+    if (result.use) _compose(template: result.template);
+  }
+
+  Future<void> _importFile() async {
+    if (_importing) return;
+    final picked = await FilePicker.pickFile(
       type: FileType.custom,
-      allowedExtensions: const ['xlsx', 'csv', 'txt'],
+      allowedExtensions: ['xlsx', 'csv'],
     );
-    final path = file?.path;
-    if (file == null || path == null) return;
-
-    List<String> emails;
+    final path = picked?.path;
+    if (path == null) return;
+    setState(() => _importing = true);
+    ({List<String> valid, List<String> invalid}) found;
     try {
-      emails = await EmailImport.fromFile(path);
+      found = await EmailImport.fromFile(path);
     } on FormatException catch (e) {
-      _toast('Could not read file', e.message, error: true);
+      AppSnackbar.error('Could not read the file', message: e.message);
       return;
-    } catch (_) {
-      _toast(
-        'Could not read file',
-        'Please upload a valid .xlsx or .csv file.',
-        error: true,
+    } catch (e) {
+      AppSnackbar.error(
+        'Could not import',
+        message: EmailMarketingService.errorText(
+          e,
+          'Use an .xlsx or .csv file and try again.',
+        ),
       );
       return;
+    } finally {
+      if (mounted) setState(() => _importing = false);
     }
-
-    if (emails.isEmpty) {
-      _toast(
+    if (!mounted) return;
+    if (found.valid.isEmpty) {
+      AppSnackbar.error(
         'No emails found',
-        'No valid email addresses were found in this file.',
+        message: found.invalid.isEmpty
+            ? 'No email addresses were found in that file.'
+            : '${found.invalid.length} address(es) could not be fixed.',
       );
       return;
     }
-
-    final batch = await Get.to<RecipientBatch>(
-      () => EmailImportScreen(fileName: file.name, emails: emails),
-    );
-    if (batch != null) await compose(c, batch: batch);
-  }
-
-  static Future<void> newAiTemplate(
-    EmailMarketingController c, {
-    EmailTemplate? edit,
-  }) async {
-    final saved = await Get.to<bool>(
-      () => EmailAiTemplateScreen(initial: edit),
-    );
-    if (saved == true) {
-      c.loadTemplates(edit == null ? 1 : c.templatePage.value.page);
+    if (found.invalid.isNotEmpty) {
+      AppSnackbar.info(
+        '${fmtNum(found.valid.length)} emails imported',
+        message:
+            '${found.invalid.length} left out (could not be fixed): ${found.invalid.take(2).join(', ')}',
+      );
     }
-  }
-}
-
-// ============================================================
-// MENU
-// ============================================================
-
-String _countFor(EmailMarketingController c, EmailSection s) => switch (s) {
-  EmailSection.recipients => '${c.recipientPage.value.total}',
-  EmailSection.campaigns => '${c.campaignPage.value.total}',
-  EmailSection.templates => '${c.templatePage.value.total}',
-};
-
-class _SideMenu extends StatelessWidget {
-  const _SideMenu({required this.controller});
-
-  final EmailMarketingController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final icons = {
-      EmailSection.recipients: Icons.people_outline,
-      EmailSection.campaigns: Icons.send_outlined,
-      EmailSection.templates: Icons.dashboard_customize_outlined,
-    };
-
-    return ListView(
-      padding: const EdgeInsets.all(8),
-      children: [
-        for (final s in EmailSection.values)
-          ListTile(
-            dense: true,
-            selected: controller.section.value == s,
-            leading: Icon(icons[s], size: 18),
-            title: Text(s.label),
-            trailing: Text(_countFor(controller, s)),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-            ),
-            onTap: () => controller.section.value = s,
-          ),
-      ],
-    );
-  }
-}
-
-class _ChipMenu extends StatelessWidget {
-  const _ChipMenu({required this.controller});
-
-  final EmailMarketingController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final s in EmailSection.values)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                label: Text('${s.label} ${_countFor(controller, s)}'),
-                selected: controller.section.value == s,
-                onSelected: (_) => controller.section.value = s,
-              ),
-            ),
-        ],
+    // the list stays editable in the email (To -> recipients page)
+    _compose(
+      audience: ComposeAudience(
+        count: found.valid.length,
+        label: 'imported list',
+        emails: found.valid,
       ),
     );
   }
-}
 
-// ============================================================
-// RECIPIENTS
-// ============================================================
+  /// Email quota page (web EmailQuotaPanel): sent counts, server replies, live campaign
+  Future<void> _openQuota() async {
+    await Get.to(() => const EmailSendingHealthScreen());
+    c.load(quiet: true);
+  }
 
-class _RecipientsView extends StatelessWidget {
-  const _RecipientsView({required this.controller});
-
-  final EmailMarketingController controller;
+  // ============================================================
+  // UI
+  // ============================================================
 
   @override
   Widget build(BuildContext context) {
-    return Obx(() {
-      final p = SettingPalette(context);
-      final c = controller;
-      final list = c.recipients;
-      final selected = c.selectedCount;
+    final p = EmPalette(context);
 
-      Widget content;
-      if (c.isRecipientsLoading.value) {
-        content = const MarketingState(
-          icon: Icons.people_outline,
-          message: 'Loading recipients...',
-          loading: true,
-        );
-      } else if (c.recipientsError.value != null) {
-        content = MarketingState(
-          icon: Icons.error_outline,
-          message: c.recipientsError.value!,
-          onRetry: () => c.loadRecipients(c.recipientPage.value.page),
-        );
-      } else if (list.isEmpty) {
-        content = MarketingState(
-          icon: Icons.people_outline,
-          message: c.recipientSearch.value.isEmpty
-              ? 'No recipients yet'
-              : 'No recipients match "${c.recipientSearch.value}"',
-        );
-      } else {
-        content = Column(
-          children: [
-            for (final r in list)
-              Material(
-                color: c.isSelected(r)
-                    ? p.primary.withValues(alpha: .08)
-                    : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
-                child: CheckboxListTile(
-                  value: c.isSelected(r),
-                  onChanged: c.allMatching.value || r.id.isEmpty
-                      ? null
-                      : (_) => c.toggle(r),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  dense: true,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  title: Text(
-                    r.name.isEmpty ? '-' : r.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: p.text, fontSize: 13.5),
-                  ),
-                  subtitle: Text(
-                    r.email,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: p.subText, fontSize: 12),
-                  ),
-                ),
-              ),
-          ],
-        );
-      }
-
-      return RefreshIndicator(
-        onRefresh: () => c.loadRecipients(c.recipientPage.value.page),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
-          children: [
-            TextField(
-              onChanged: c.searchRecipients,
-              decoration: const InputDecoration(
-                isDense: true,
-                hintText: 'Search recipients by name or email',
-                prefixIcon: Icon(Icons.search, size: 18),
-              ),
-            ),
-            const SizedBox(height: 8),
-
-            // ---------- Select page + actions ----------
-            Row(
-              children: [
-                Checkbox(
-                  value: c.isPageSelected,
-                  onChanged: list.isEmpty ? null : (_) => c.togglePage(),
-                ),
-                Expanded(
-                  child: Text(
-                    selected == 0
-                        ? 'Select all on this page'
-                        : '$selected selected',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: selected == 0 ? p.subText : p.text,
-                      fontSize: 13,
-                      fontWeight: selected == 0
-                          ? FontWeight.w400
-                          : FontWeight.w700,
-                    ),
-                  ),
-                ),
-                FilledButton.icon(
-                  onPressed: selected == 0 || c.isPreparing.value
-                      ? null
-                      : () => EmailActions.sendToSelected(c),
-                  icon: Icon(
-                    c.isPreparing.value
-                        ? Icons.hourglass_top_rounded
-                        : Icons.send_rounded,
-                    size: 18,
-                  ),
-                  label: Text(selected == 0 ? 'Send' : 'Send ($selected)'),
-                ),
-                PopupMenuButton<String>(
-                  tooltip: 'More',
-                  onSelected: (v) => switch (v) {
-                    'import' => EmailActions.importFile(c),
-                    'clear' => c.clearSelection(),
-                    _ => null,
-                  },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: 'import',
-                      child: ListTile(
-                        leading: Icon(Icons.upload_file_outlined),
-                        title: Text('Import from Excel / CSV'),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    if (selected > 0)
-                      const PopupMenuItem(
-                        value: 'clear',
-                        child: ListTile(
-                          leading: Icon(Icons.clear_all),
-                          title: Text('Clear selection'),
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-
-            // ---------- "Select all N matching" ----------
-            if (c.canSelectAllMatching || c.allMatching.value)
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: p.primary.withValues(alpha: .1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        c.allMatching.value
-                            ? 'All ${c.recipientPage.value.total} matching recipients selected.'
-                            : 'All ${list.length} on this page are selected.',
-                        style: TextStyle(color: p.text, fontSize: 12.5),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: c.allMatching.value
-                          ? c.clearSelection
-                          : c.selectAllMatching,
-                      child: Text(
-                        c.allMatching.value
-                            ? 'Clear'
-                            : 'Select all ${c.recipientPage.value.total}',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-            content,
-            const Divider(),
-            PagerBar(
-              page: c.recipientPage.value,
-              shown: list.length,
-              onPage: c.loadRecipients,
-            ),
-          ],
-        ),
-      );
-    });
-  }
-}
-
-// ============================================================
-// CAMPAIGNS
-// ============================================================
-
-class _CampaignsView extends StatelessWidget {
-  const _CampaignsView({required this.controller});
-
-  final EmailMarketingController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      final p = SettingPalette(context);
-      final c = controller;
-
-      Widget content;
-      if (c.isCampaignsLoading.value) {
-        content = const MarketingState(
-          icon: Icons.send_outlined,
-          message: 'Loading campaigns...',
-          loading: true,
-        );
-      } else if (c.campaignsError.value != null) {
-        content = MarketingState(
-          icon: Icons.error_outline,
-          message: c.campaignsError.value!,
-          onRetry: () => c.loadCampaigns(c.campaignPage.value.page),
-        );
-      } else if (c.campaigns.isEmpty) {
-        content = const MarketingState(
-          icon: Icons.send_outlined,
-          message: 'No campaigns yet.\nTap Compose to send your first email.',
-        );
-      } else {
-        content = Column(
-          children: [
-            for (final campaign in c.campaigns)
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                decoration: BoxDecoration(
-                  color: p.card,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: p.border),
-                ),
-                child: ListTile(
-                  onTap: () {
-                    c.openCampaign(campaign);
-                    Get.to(() => const EmailCampaignDetailScreen());
-                  },
-                  title: Text(
-                    campaign.subject,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: p.text,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: Padding(
-                    padding: const EdgeInsets.only(top: 4),
-                    child: Text(
-                      '${campaign.recipientCount} recipients  •  '
-                      'Sent ${campaign.stat('sent')}  •  '
-                      'Opened ${campaign.stat('opened')}  •  '
-                      '${formatDateTime(campaign.createdAt)}',
-                      style: TextStyle(color: p.subText, fontSize: 11.5),
-                    ),
-                  ),
-                  trailing: StatusPill(status: campaign.status),
-                ),
-              ),
-          ],
-        );
-      }
-
-      return RefreshIndicator(
-        onRefresh: () => c.loadCampaigns(c.campaignPage.value.page),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
-          children: [
-            content,
-            const Divider(),
-            PagerBar(
-              page: c.campaignPage.value,
-              shown: c.campaigns.length,
-              onPage: c.loadCampaigns,
-            ),
-          ],
-        ),
-      );
-    });
-  }
-}
-
-// ============================================================
-// TEMPLATES
-// ============================================================
-
-class _TemplatesView extends StatelessWidget {
-  const _TemplatesView({required this.controller});
-
-  final EmailMarketingController controller;
-
-  Future<void> _delete(BuildContext context, EmailTemplate t) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete template?'),
-        content: Text(
-          '"${t.name.isEmpty ? 'Untitled template' : t.name}" will be removed.',
-        ),
+    return Scaffold(
+      backgroundColor: p.bg,
+      appBar: AppBar(
+        title: const Text('Email marketing'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+          PressIconButton(
+            tooltip: 'Email quota',
+            icon: const Icon(Icons.speed_rounded),
+            onPressed: _openQuota,
           ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.red)),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-
-    await controller.deleteTemplate(
-      t,
-      onError: (m) => Get.snackbar(
-        'Could not delete',
-        m,
-        snackPosition: SnackPosition.BOTTOM,
-        backgroundColor: TAppColors.error,
-        colorText: Colors.white,
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Obx(() {
-      final c = controller;
-
-      Widget content;
-      if (c.isTemplatesLoading.value) {
-        content = const MarketingState(
-          icon: Icons.dashboard_customize_outlined,
-          message: 'Loading templates...',
-          loading: true,
-        );
-      } else if (c.templatesError.value != null) {
-        content = MarketingState(
-          icon: Icons.error_outline,
-          message: c.templatesError.value!,
-          onRetry: () => c.loadTemplates(c.templatePage.value.page),
-        );
-      } else if (c.templates.isEmpty) {
-        content = MarketingState(
-          icon: Icons.auto_awesome,
-          message: c.templateSearch.value.isEmpty
-              ? 'No templates yet.\nTap "New with AI" to create one.'
-              : 'No templates match "${c.templateSearch.value}"',
-        );
-      } else {
-        content = LayoutBuilder(
-          builder: (_, box) {
-            final columns = box.maxWidth >= 900
-                ? 3
-                : box.maxWidth >= 560
-                ? 2
-                : 1;
-            final width = (box.maxWidth - 12 * (columns - 1)) / columns;
-
-            return Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                for (final t in c.templates)
-                  SizedBox(
-                    width: width,
-                    child: _TemplateCard(
-                      template: t,
-                      deleting: c.deletingTemplateId.value == t.id,
-                      onUse: () => EmailActions.compose(c, template: t),
-                      onEdit: () => EmailActions.newAiTemplate(c, edit: t),
-                      onDelete: () => _delete(context, t),
-                    ),
-                  ),
-              ],
-            );
-          },
-        );
-      }
-
-      return RefreshIndicator(
-        onRefresh: () => c.loadTemplates(c.templatePage.value.page),
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
-          children: [
-            TextField(
-              onChanged: c.searchTemplates,
-              decoration: const InputDecoration(
-                isDense: true,
-                hintText: 'Search templates',
-                prefixIcon: Icon(Icons.search, size: 18),
+          PopupMenuButton<String>(
+            icon: const Icon(Icons.tune_rounded),
+            tooltip: 'Email settings',
+            onSelected: (v) async {
+              if (v == 'mailbox') {
+                await Get.to(() => const SenderMailboxScreen());
+                c.loadMailbox();
+              } else if (v == 'health') {
+                await _openQuota();
+              } else {
+                Get.to(() => const EmailFooterScreen());
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'health',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.speed_rounded),
+                  title: Text('Email quota'),
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            content,
-            if (c.templates.isNotEmpty) ...[
-              const Divider(),
-              PagerBar(
-                page: c.templatePage.value,
-                shown: c.templates.length,
-                onPage: c.loadTemplates,
+              PopupMenuItem(
+                value: 'mailbox',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.alternate_email_rounded),
+                  title: Text('Sending email'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'footer',
+                child: ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.call_to_action_outlined),
+                  title: Text('Email footer'),
+                ),
               ),
             ],
-          ],
-        ),
-      );
-    });
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _compose(),
+        icon: const Icon(Icons.edit_rounded),
+        label: const Text('New email'),
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          await c.load(quiet: true);
+          c.loadMailbox();
+          if (Get.isRegistered<EmailLeadsController>()) {
+            Get.find<EmailLeadsController>().load();
+          }
+          if (Get.isRegistered<EmailTemplatesController>()) {
+            Get.find<EmailTemplatesController>().load();
+          }
+        },
+        child: Obx(() {
+          final tab = c.tab.value;
+          return CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FadeSlideIn(index: 0, child: _MailboxLine(controller: c)),
+                      const SizedBox(height: 12),
+                      FadeSlideIn(
+                        index: 1,
+                        child: _QuotaCard(onTap: _openQuota),
+                      ),
+                      const SizedBox(height: 14),
+                      FadeSlideIn(
+                        index: 2,
+                        child: _StartGrid(
+                          importing: _importing,
+                          onAnyone: () => _compose(),
+                          onLeads: () => c.tab.value = 1,
+                          onFile: _importFile,
+                          onTemplate: () => c.tab.value = 2,
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      EmFilterChips<int>(
+                        items: [
+                          (0, 'Sent emails (${c.campaigns.length})'),
+                          (1, 'Leads'),
+                          (2, 'Templates'),
+                        ],
+                        value: tab,
+                        onChanged: (v) => c.tab.value = v,
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                sliver: switch (tab) {
+                  1 => EmailLeadsTab(onCompose: (a) => _compose(audience: a)),
+                  2 => EmailTemplatesTab(
+                    onUse: (t) => _compose(template: t),
+                    onOpenStudio: _openStudio,
+                  ),
+                  _ => EmailSentTab(
+                    controller: c,
+                    onOpen: _openCampaign,
+                    onCompose: () => _compose(),
+                  ),
+                },
+              ),
+            ],
+          );
+        }),
+      ),
+    );
   }
 }
 
-class _TemplateCard extends StatelessWidget {
-  const _TemplateCard({
-    required this.template,
-    required this.deleting,
-    required this.onUse,
-    required this.onEdit,
-    required this.onDelete,
-  });
+// ============================================================
+// PIECES
+// ============================================================
 
-  final EmailTemplate template;
-  final bool deleting;
-  final VoidCallback onUse;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
+/// "Email quota" entry on the main page (was only inside the settings menu)
+class _QuotaCard extends StatelessWidget {
+  const _QuotaCard({required this.onTap});
+
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final p = SettingPalette(context);
-    final t = template;
-
-    return Container(
-      decoration: BoxDecoration(
-        color: p.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: p.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Small preview (view only, tap = Use)
-          InkWell(
-            onTap: onUse,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: IgnorePointer(
-                child: EmailHtmlPreview(html: t.html, maxHeight: 170),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 2, 4, 4),
+    final p = EmPalette(context);
+    return PressScale(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Ink(
+            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+            decoration: p.cardBox,
             child: Row(
               children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: p.primary.withValues(alpha: .12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.speed_rounded, color: p.primary, size: 22),
+                ),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        t.name.isEmpty ? 'Untitled template' : t.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                        'Email quota',
                         style: TextStyle(
                           color: p.text,
+                          fontSize: 14.5,
                           fontWeight: FontWeight.w700,
-                          fontSize: 13.5,
                         ),
                       ),
+                      const SizedBox(height: 2),
                       Text(
-                        t.subject.isEmpty ? '-' : t.subject,
-                        maxLines: 1,
+                        'Emails sent, live campaign and replies from the mail server',
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(color: p.subText, fontSize: 12),
+                        style: TextStyle(color: p.sub, fontSize: 12.5),
                       ),
-                      if (t.updatedAt != null)
-                        Text(
-                          'Updated ${formatDateTime(t.updatedAt)}',
-                          style: TextStyle(color: p.subText, fontSize: 10.5),
-                        ),
                     ],
                   ),
                 ),
-                PopupMenuButton<String>(
-                  enabled: !deleting,
-                  icon: Icon(
-                    deleting ? Icons.hourglass_top_rounded : Icons.more_vert,
-                    color: p.subText,
-                  ),
-                  onSelected: (v) => switch (v) {
-                    'use' => onUse(),
-                    'edit' => onEdit(),
-                    'delete' => onDelete(),
-                    _ => null,
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: 'use',
-                      child: ListTile(
-                        leading: Icon(Icons.send_outlined),
-                        title: Text('Use in email'),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'edit',
-                      child: ListTile(
-                        leading: Icon(Icons.auto_awesome),
-                        title: Text('Edit with AI'),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: ListTile(
-                        leading: Icon(Icons.delete_outline, color: Colors.red),
-                        title: Text(
-                          'Delete',
-                          style: TextStyle(color: Colors.red),
-                        ),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                  ],
-                ),
+                Icon(Icons.chevron_right_rounded, color: p.sub),
               ],
             ),
           ),
-        ],
+        ),
       ),
+    );
+  }
+}
+
+/// "Sending from reservas@..." or "Sent via Eazotel · Use your own email"
+class _MailboxLine extends StatelessWidget {
+  const _MailboxLine({required this.controller});
+
+  final EmailMarketingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmPalette(context);
+    return Obx(() {
+      final ses = controller.amazon.value;
+      final box = controller.mailbox.value;
+      final broken = ses == null && (box?.broken ?? false);
+      final color = ses != null
+          ? const Color(0xFF10B981)
+          : box == null
+          ? p.sub
+          : broken
+          ? const Color(0xFFEF4444)
+          : const Color(0xFF10B981);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Send offers and news to your guests, then see who opened and clicked.',
+            style: TextStyle(color: p.sub, fontSize: 13, height: 1.4),
+          ),
+          const SizedBox(height: 10),
+          InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () async {
+              await Get.to(() => const SenderMailboxScreen());
+              controller.loadMailbox();
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: .1),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    ses != null
+                        ? Icons.bolt_rounded
+                        : box == null
+                        ? Icons.alternate_email_rounded
+                        : broken
+                        ? Icons.error_outline_rounded
+                        : Icons.verified_rounded,
+                    size: 15,
+                    color: color,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      ses != null
+                          ? 'Sending from ${ses.fromEmail} · Amazon'
+                          : box == null
+                          ? 'Sent via Eazotel · Use your own email'
+                          : broken
+                          ? '${box.email} needs reconnecting'
+                          : 'Sending from ${box.email}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(Icons.chevron_right_rounded, size: 16, color: color),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    });
+  }
+}
+
+class _StartGrid extends StatelessWidget {
+  const _StartGrid({
+    required this.importing,
+    required this.onAnyone,
+    required this.onLeads,
+    required this.onFile,
+    required this.onTemplate,
+  });
+
+  final bool importing;
+  final VoidCallback onAnyone;
+  final VoidCallback onLeads;
+  final VoidCallback onFile;
+  final VoidCallback onTemplate;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = EmPalette(context);
+    final items = [
+      (Icons.edit_rounded, 'Anyone', 'Type the addresses', onAnyone, true),
+      (
+        Icons.groups_rounded,
+        'Your leads',
+        'Pick from your leads',
+        onLeads,
+        false,
+      ),
+      (
+        Icons.table_view_rounded,
+        'A file',
+        importing ? 'Reading…' : 'Excel or CSV of emails',
+        onFile,
+        false,
+      ),
+      (
+        Icons.dashboard_customize_outlined,
+        'A template',
+        'Start from a design',
+        onTemplate,
+        false,
+      ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'SEND AN EMAIL TO',
+          style: TextStyle(
+            color: p.sub,
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            letterSpacing: .6,
+          ),
+        ),
+        const SizedBox(height: 8),
+        LayoutBuilder(
+          builder: (context, box) {
+            final cols = box.maxWidth >= 640 ? 4 : 2;
+            final w = (box.maxWidth - 10 * (cols - 1)) / cols;
+            return Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final (icon, title, sub, onTap, primary) in items)
+                  SizedBox(
+                    width: w,
+                    child: PressScale(
+                      child: GestureDetector(
+                        onTap: onTap,
+                        child: Container(
+                          height: 92,
+                          padding: const EdgeInsets.all(12),
+                          decoration: primary
+                              ? BoxDecoration(
+                                  borderRadius: BorderRadius.circular(16),
+                                  gradient: const LinearGradient(
+                                    colors: [
+                                      Color(0xFF2563EB),
+                                      Color(0xFF4F46E5),
+                                    ],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                )
+                              : p.cardBox,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: primary
+                                      ? Colors.white.withValues(alpha: .16)
+                                      : p.primary.withValues(alpha: .1),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  icon,
+                                  size: 17,
+                                  color: primary ? Colors.white : p.primary,
+                                ),
+                              ),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    title,
+                                    style: TextStyle(
+                                      color: primary ? Colors.white : p.text,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    sub,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: primary ? Colors.white70 : p.sub,
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }

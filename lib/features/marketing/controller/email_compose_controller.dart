@@ -1,215 +1,384 @@
 // ============================================================
-// EMAIL COMPOSE CONTROLLER  (write and send a new email)
-//
-// Sending works like the web dashboard:
-//   1. no batch -> make a batch from the "To" emails
-//   2. create the campaign (subject, HTML, attachments)
-//   3. send the campaign
-//
-// Message: either your own text, or the HTML of a template (AI / saved).
+// EMAIL COMPOSE CONTROLLER  (web: components/Email/ComposeEmail.jsx,
+// pages/EmailMarketing/useCampaignSender.js)
+// From / To / Subject / Preview text / message or template / attachments.
+// Send = typed addresses become a batch -> campaign -> send.
 // ============================================================
 
-import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
+import 'dart:io';
+
+import 'package:eazotel/common/widgets/app_snackbar.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-import '../models/marketing_models.dart';
-import '../services/email_import.dart';
-import '../services/marketing_service.dart';
+import '../models/email_address.dart';
+import '../models/email_html.dart';
+import '../models/email_models.dart';
+import '../services/email_marketing_service.dart';
+import 'email_marketing_controller.dart';
 
-class EmailComposeController extends GetxController {
-  EmailComposeController({
-    this.batchId,
-    this.recipientCount = 0,
-    EmailTemplate? template,
-  }) {
-    if (template != null) useTemplate(template);
-  }
+/// A file attached to the email
+typedef Attachment = ({String path, String name, int size});
 
-  /// People already chosen (Recipients / from Excel). null = type them in "To".
-  final String? batchId;
-  final int recipientCount;
+/// People picked before the compose opened.
+/// Leads: a batch made on the server (batchId). A file / group: the
+/// addresses themselves, which go into the editable recipient list.
+class ComposeAudience {
+  const ComposeAudience({
+    this.batchId = '',
+    required this.count,
+    required this.label,
+    this.emails = const [],
+  });
 
-  bool get hasBatch => batchId != null && batchId!.isNotEmpty;
+  final String batchId;
+  final int count;
 
-  final DashboardController dashboard = Get.isRegistered<DashboardController>()
-      ? Get.find<DashboardController>()
-      : Get.put(DashboardController());
+  /// "selected leads", "imported list", a group name
+  final String label;
+  final List<String> emails;
+}
 
-  String get hid => dashboard.selectedHotelId.value;
+class EmailComposeController extends GetxController with EmailHotel {
+  EmailComposeController({ComposeAudience? audience, EmailTemplate? template})
+    : audience = Rxn<ComposeAudience>(audience),
+      template = Rxn<EmailTemplate>(
+        template?.html.isNotEmpty == true ? template : null,
+      );
 
-  // ============================================================
-  // FORM
-  // ============================================================
+  final Rxn<ComposeAudience> audience;
+  final Rxn<EmailTemplate> template;
 
-  final from = ''.obs;
-  final fromName = ''.obs;
-  final to = ''.obs;
-  final subject = ''.obs;
-  final message = ''.obs;
+  final from = TextEditingController();
+  final toDraft = TextEditingController();
+  final subject = TextEditingController();
+  final previewText = TextEditingController();
+  final body = TextEditingController();
+  final testTo = TextEditingController();
 
-  /// If a template is applied, its HTML is sent instead of the message box
-  final template = Rxn<EmailTemplate>();
+  /// every address typed or imported (one editable list)
+  final toChips = <String>[].obs;
 
-  /// Paths of the attachment files
-  final attachments = <String>[].obs;
+  /// where most of them came from ("imported list", a group), for the To row
+  final recipientSource = RxnString();
+  final attachments = <Attachment>[].obs;
+  final mailbox = Rxn<SenderMailbox>();
 
+  /// verified Amazon SES sender: it goes first (gian sendCampaignMail)
+  final amazon = Rxn<SesSender>();
+
+  /// null = the default footer
+  final footerName = RxnString();
   final isSending = false.obs;
+  final isTesting = false.obs;
+
+  /// rebuild hooks for fields that are TextEditingControllers
+  final subjectLength = 0.obs;
+
+  static const maxTestAddresses = 5;
 
   @override
   void onInit() {
     super.onInit();
-
-    // Pre-fill the hotel's email (you can change it)
-    final hotelEmail = dashboard.user.value?.profile.hotelEmail.trim() ?? '';
-    if (EmailImport.isEmail(hotelEmail)) from.value = hotelEmail.toLowerCase();
+    from.text = defaultFrom;
+    subject.text = template.value?.subject ?? '';
+    previewText.text = template.value?.previewText ?? '';
+    subjectLength.value = subject.text.length;
+    subject.addListener(() => subjectLength.value = subject.text.length);
+    // a file / group: its addresses join the editable list
+    final a = audience.value;
+    if (a != null && a.emails.isNotEmpty) {
+      toChips.assignAll(a.emails.toSet());
+      recipientSource.value = a.label;
+      if (a.batchId.isEmpty) audience.value = null;
+    }
+    _loadMailbox();
+    _loadFooter();
   }
 
-  void useTemplate(EmailTemplate value) {
-    template.value = value;
-    if (subject.value.trim().isEmpty && value.subject.isNotEmpty) {
-      subject.value = value.subject;
+  @override
+  void onClose() {
+    for (final c in [from, toDraft, subject, previewText, body, testTo]) {
+      c.dispose();
+    }
+    super.onClose();
+  }
+
+  Future<void> _loadMailbox() async {
+    try {
+      final res = await EmailMarketingService.getMailbox(hid);
+      final box = res.mailbox;
+      final ses = res.ses?.verified == true ? res.ses : null;
+      mailbox.value = box;
+      amazon.value = ses;
+      // the sender: Amazon first, then a connected mailbox
+      if (ses != null && ses.fromEmail.isNotEmpty) {
+        from.text = ses.fromEmail;
+      } else if (box != null && box.email.isNotEmpty) {
+        from.text = box.email;
+      }
+    } catch (_) {
+      // not connected: sent through Eazotel, replies come to "From"
+    }
+  }
+
+  Future<void> _loadFooter() async {
+    try {
+      final result = await EmailMarketingService.getFooter(hid, hotelName);
+      final saved = result['footer'];
+      footerName.value = saved is Map
+          ? ('${saved['companyName'] ?? ''}'.isNotEmpty
+                ? '${saved['companyName']}'
+                : 'Custom footer')
+          : null;
+    } catch (_) {}
+  }
+
+  void reloadMailbox() => _loadMailbox();
+  void reloadFooter() => _loadFooter();
+
+  // ============================================================
+  // TO
+  // ============================================================
+
+  /// Typed text becomes chips (normalized: "Hélène@X.com" -> "helene@x.com")
+  void commitTo([String? text]) {
+    final found = parseEmails(text ?? toDraft.text);
+    if (found.isEmpty) return;
+    for (final email in found) {
+      if (!toChips.contains(email)) toChips.add(email);
+    }
+    toDraft.clear();
+  }
+
+  void removeChip(String email) => toChips.remove(email);
+
+  /// From the recipients page: the whole edited list
+  void replaceRecipients(List<String> emails) {
+    toChips.assignAll(emails.toSet());
+    toDraft.clear();
+    if (toChips.isEmpty) recipientSource.value = null;
+  }
+
+  List<String> get typedEmails =>
+      {...toChips, ...parseEmails(toDraft.text)}.toList();
+
+  List<String> get invalidTyped =>
+      typedEmails.where((e) => !isValidEmail(e)).toList();
+
+  int get totalRecipients =>
+      (audience.value?.count ?? 0) + typedEmails.length - invalidTyped.length;
+
+  void clearAudience() => audience.value = null;
+
+  // ============================================================
+  // TEMPLATE + ATTACHMENTS
+  // ============================================================
+
+  void useTemplate(EmailTemplate picked) {
+    template.value = picked;
+    if (subject.text.trim().isEmpty && picked.subject.isNotEmpty) {
+      subject.text = picked.subject;
+    }
+    if (previewText.text.trim().isEmpty && picked.previewText.isNotEmpty) {
+      previewText.text = picked.previewText;
     }
   }
 
   void removeTemplate() => template.value = null;
 
-  /// "a@x.com, b@y.com; c@z.com" -> list
-  static List<String> parseEmails(String value) => value
-      .split(RegExp(r'[,;\s]+'))
-      .map((e) => e.trim().toLowerCase())
-      .where((e) => e.isNotEmpty)
-      .toSet()
-      .toList();
+  /// The template's words into the message box, for free editing
+  void editTemplateAsText() {
+    final t = template.value;
+    if (t == null) return;
+    body.text = htmlToText(t.html);
+    template.value = null;
+  }
+
+  Future<void> pickAttachments() async {
+    final files = await FilePicker.pickFiles();
+    for (final f in files) {
+      final path = f.path;
+      if (path == null || attachments.any((a) => a.path == path)) continue;
+      final size = await File(path).length();
+      attachments.add((path: path, name: f.name, size: size));
+    }
+  }
+
+  void removeAttachment(Attachment a) => attachments.remove(a);
 
   // ============================================================
-  // MESSAGE -> HTML
+  // CONTENT
   // ============================================================
 
-  static String _escape(String s) => s
-      .replaceAll('&', '&amp;')
-      .replaceAll('<', '&lt;')
-      .replaceAll('>', '&gt;')
-      .replaceAll('"', '&quot;');
+  String get currentHtml {
+    final t = template.value;
+    return t != null ? t.html : textToHtml(body.text);
+  }
 
-  /// Plain text -> HTML with paragraphs
-  static String textToHtml(String text) => text
-      .trim()
-      .split(RegExp(r'\n\s*\n'))
-      .map((p) => '<p>${_escape(p.trim()).replaceAll('\n', '<br>')}</p>')
-      .join();
+  bool get hasContent => template.value != null || body.text.trim().isNotEmpty;
 
-  /// HTML -> plain text (the text version of the email)
-  static String htmlToText(String html) => html
-      .replaceAll(
-        RegExp(
-          r'<(script|style)[^>]*>.*?</\1>',
-          dotAll: true,
-          caseSensitive: false,
+  bool get hasDraft =>
+      body.text.trim().isNotEmpty ||
+      attachments.isNotEmpty ||
+      (subject.text.trim().isNotEmpty &&
+          subject.text != (template.value?.subject ?? ''));
+
+  /// the email as Send would send it; null (message shown) when not ready
+  ({String html, String text})? _content() {
+    if (subject.text.trim().isEmpty) {
+      _fail('Add a subject.');
+      return null;
+    }
+    if (!hasContent) {
+      _fail('Write your message first.');
+      return null;
+    }
+    final html = currentHtml;
+    final text = template.value != null ? htmlToText(html) : body.text.trim();
+    return (html: withPreviewText(html, previewText.text), text: text);
+  }
+
+  void _fail(String message) =>
+      AppSnackbar.error('Not ready', message: message);
+
+  // ============================================================
+  // TEST
+  // ============================================================
+
+  void prepareTest() {
+    if (testTo.text.trim().isEmpty) {
+      testTo.text = amazon.value?.fromEmail.isNotEmpty == true
+          ? amazon.value!.fromEmail
+          : mailbox.value?.email.isNotEmpty == true
+          ? mailbox.value!.email
+          : from.text.trim();
+    }
+  }
+
+  /// true = sent
+  Future<bool> sendTest() async {
+    if (isTesting.value) return false;
+    final to = parseEmails(testTo.text);
+    if (to.isEmpty) {
+      _fail('Enter an address to send the test to.');
+      return false;
+    }
+    final bad = to.where((e) => !isValidEmail(e)).firstOrNull;
+    if (bad != null) {
+      _fail('"$bad" doesn\'t look like an email address.');
+      return false;
+    }
+    if (to.length > maxTestAddresses) {
+      _fail('Send a test to at most $maxTestAddresses addresses.');
+      return false;
+    }
+    final content = _content();
+    if (content == null) return false;
+    isTesting.value = true;
+    try {
+      await EmailMarketingService.sendTest(
+        hid: hid,
+        to: to,
+        subject: subject.text.trim(),
+        html: content.html,
+        text: content.text,
+        fromName: hotelName,
+        replyTo: normalizeEmail(from.text),
+      );
+      AppSnackbar.success(
+        'Test sent',
+        message: 'To ${to.join(', ')}. Check the inbox (and spam).',
+      );
+      return true;
+    } catch (e) {
+      AppSnackbar.error(
+        'Test not sent',
+        message: EmailMarketingService.errorText(
+          e,
+          'The test email could not be sent.',
         ),
-        '',
-      )
-      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
-      .replaceAll(RegExp(r'</(p|div|h\d|li|tr)>', caseSensitive: false), '\n')
-      .replaceAll(RegExp(r'<[^>]+>'), '')
-      .replaceAll('&nbsp;', ' ')
-      .replaceAll('&amp;', '&')
-      .replaceAll('&lt;', '<')
-      .replaceAll('&gt;', '>')
-      .replaceAll('&quot;', '"')
-      .replaceAll(RegExp(r'[ \t]+'), ' ')
-      .replaceAll(RegExp(r'\n\s*\n+'), '\n\n')
-      .trim();
-
-  String get html => template.value?.html ?? textToHtml(message.value);
-
-  // ============================================================
-  // CHECK
-  // ============================================================
-
-  /// First error (null = all good)
-  String? get problem {
-    final fromEmail = from.value.trim();
-    if (fromEmail.isEmpty) return 'Please enter the From email.';
-    if (!EmailImport.isEmail(fromEmail)) {
-      return 'Invalid From email: $fromEmail';
+      );
+      return false;
+    } finally {
+      isTesting.value = false;
     }
-
-    if (!hasBatch) {
-      final list = parseEmails(to.value);
-      if (list.isEmpty) return 'Please enter at least one recipient email.';
-      final bad = list.where((e) => !EmailImport.isEmail(e)).toList();
-      if (bad.isNotEmpty) return 'Invalid recipient email: ${bad.join(', ')}';
-    }
-
-    if (subject.value.trim().isEmpty) return 'Please enter a subject.';
-
-    if (template.value == null && message.value.trim().isEmpty) {
-      return 'Please write your message or pick a template.';
-    }
-
-    return null;
   }
 
   // ============================================================
   // SEND
   // ============================================================
 
-  /// true = added to the queue. On error, [onError].
-  Future<bool> send({required void Function(String) onError}) async {
-    if (isSending.value) return false;
-
-    final issue = problem;
-    if (issue != null) {
-      onError(issue);
-      return false;
+  /// Returns the new campaign id, or null (reason shown)
+  Future<String?> send() async {
+    if (isSending.value) return null;
+    final box = mailbox.value;
+    // a broken mailbox only matters when Amazon is not the sender
+    if (amazon.value == null && box != null && box.broken) {
+      _fail(
+        'Your mailbox ${box.email} needs to be reconnected before sending.',
+      );
+      return null;
     }
+    final fromEmail = normalizeEmail(from.text);
+    if (!isValidEmail(fromEmail)) {
+      _fail('Enter a valid "From" email address.');
+      return null;
+    }
+    commitTo();
+    final typed = typedEmails;
+    final batch = audience.value;
+    if (batch == null && typed.isEmpty) {
+      _fail('Add at least one recipient.');
+      return null;
+    }
+    final bad = invalidTyped;
+    if (bad.isNotEmpty) {
+      _fail(
+        'Check these addresses: ${bad.take(3).join(', ')}${bad.length > 3 ? '…' : ''}',
+      );
+      return null;
+    }
+    final content = _content();
+    if (content == null) return null;
 
     isSending.value = true;
-
     try {
-      // 1. Batch
-      var id = batchId ?? '';
-      if (id.isEmpty) {
-        final batch = await MarketingService.createBatchFromEmails(
-          hid: hid,
-          emails: parseEmails(to.value),
+      final ids = <String>[?batch?.batchId];
+      if (typed.isNotEmpty) {
+        ids.add(
+          (await EmailMarketingService.batchFromEmails(hid, typed)).batchId,
         );
-        id = batch.batchId;
       }
-      if (id.isEmpty) {
-        onError('Could not prepare recipients.');
-        return false;
-      }
-
-      // 2. Campaign
-      final body = html;
-      final campaignId = await MarketingService.createEmailCampaign(
+      final campaignId = await EmailMarketingService.createCampaign(
         hid: hid,
-        name: subject.value.trim(),
-        subject: subject.value.trim(),
-        html: body,
-        text: htmlToText(body),
-        fromEmail: from.value.trim().toLowerCase(),
-        fromName: fromName.value.trim(),
-        batchIds: [id],
-        attachmentPaths: attachments.toList(),
+        name: subject.text.trim(),
+        subject: subject.text.trim(),
+        html: content.html,
+        text: content.text,
+        fromName: hotelName,
+        fromEmail: fromEmail,
+        batchIds: ids,
+        attachmentPaths: [for (final a in attachments) a.path],
       );
-      if (campaignId.isEmpty) {
-        onError('Could not create the campaign.');
-        return false;
-      }
-
-      // 3. Send
-      await MarketingService.sendEmailCampaign(
-        hid: hid,
-        campaignId: campaignId,
+      await EmailMarketingService.sendCampaign(hid, campaignId);
+      final n = totalRecipients;
+      AppSnackbar.success(
+        'Sending',
+        message:
+            'To $n ${n == 1 ? 'person' : 'people'}${batch != null ? ' (${batch.label})' : ''}.',
       );
-      return true;
+      return campaignId;
     } catch (e) {
-      onError(
-        MarketingService.errorText(e, 'Could not send. Please try again.'),
+      AppSnackbar.error(
+        'Not sent',
+        message: EmailMarketingService.errorText(
+          e,
+          'Could not send the email. Please try again.',
+        ),
       );
-      return false;
+      return null;
     } finally {
       isSending.value = false;
     }

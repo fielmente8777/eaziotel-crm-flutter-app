@@ -57,6 +57,7 @@ mixin WhatsappChatMixin
     String? caption, // text sent with the image
     Map<String, dynamic>? media, // {'id': ..., 'mimeType': ...}
     String? conversationId,
+    Map<String, dynamic> raw = const {}, // template details, for Try again
   }) {
     final convId = (conversationId != null && conversationId.isNotEmpty)
         ? conversationId
@@ -81,6 +82,7 @@ mixin WhatsappChatMixin
         _setOpenMessages([
           ...old,
           WhatsappMessageModel(
+            raw: raw,
             id: messageId,
             conversationId: convId,
             messageId: messageId,
@@ -128,6 +130,41 @@ mixin WhatsappChatMixin
   // comes from the API, so the status (tick) goes on the right message.
   // ============================================================
 
+  // ============================================================
+  // SEND STATE OF ONE MESSAGE (sending / sent / failed, for Try again)
+  // ============================================================
+
+  void setMessageSendState(String id, String status) {
+    if (messagesResponse.value == null) return;
+
+    final messages = [..._openMessages];
+    final index = messages.indexWhere((m) => m.messageId == id || m.id == id);
+    if (index == -1) return;
+
+    // a new attempt starts without the old reason
+    final raw = {...messages[index].raw}..remove('failure');
+    messages[index] = _copyMessage(
+      messages[index],
+      status: status,
+      updatedAt: DateTime.now().toIso8601String(),
+      raw: status == 'failed' ? messages[index].raw : raw,
+    );
+    _setOpenMessages(messages);
+  }
+
+  /// Server took the retry: the message goes on with its new id. A failed
+  /// copy from the socket would come back as a second message, so it goes.
+  void finishResend({required String oldId, String? newId}) {
+    socketMessages.removeWhere((m) => m.messageId == oldId || m.id == oldId);
+    setMessageSendState(oldId, 'sent');
+    if (newId != null && newId.isNotEmpty) {
+      updateMessageId(tempId: oldId, realId: newId);
+    }
+  }
+
+  // in the socket mixin
+  void handleMessageStatus(Map<String, dynamic> data);
+
   void updateMessageId({required String tempId, required String realId}) {
     if (tempId.isEmpty || realId.isEmpty || tempId == realId) return;
 
@@ -147,6 +184,10 @@ mixin WhatsappChatMixin
         _setOpenMessages(messages);
       }
     }
+
+    // Meta's status can come before the send's answer
+    final early = _earlyStatuses.remove(realId);
+    if (early != null) handleMessageStatus(early);
 
     // 2. last_message of the conversation list
     final convIndex = _conversationIndexByLastMessageId(tempId);

@@ -41,6 +41,9 @@ class AuthApiEndpoint {
   static String profileHotel(String hotelId) =>
       '/api/v1/profile/hotels/${Uri.encodeComponent(hotelId)}';
 
+  /// PUT {marketingEmail} (gian) -> result {marketingEmail}
+  static const String marketingEmail = '/api/v1/profile/marketing-email';
+
   static const String deleteAccount = '/auth/delete-account';
 
   static const String refreshToken = '/auth/refresh-token';
@@ -64,6 +67,16 @@ class LeadsApiEndpoint {
   LeadsApiEndpoint._();
 
   static const String getLeads = '/api/v1/leads/get';
+
+  /// POST (production) - one lead by hand (web AddLeadDialog)
+  static const String addLead = '/eazotel/addcontacts';
+
+  /// POST ?hid= (production2) - body is a JSON list of leads from a CSV
+  static const String importLeads = '/api/v1/leads/import';
+
+  /// POST ?hid= / POST {ndid, otp} (production2) - code that guards the export
+  static const String sendExportOtp = '/api/v1/otp/send-otp';
+  static const String verifyExportOtp = '/api/v1/otp/verify-otp';
 
   static String updateLead(String id) {
     return '/leads/$id';
@@ -219,6 +232,12 @@ class CallApiEndpoint {
   static const getAll = '/api/v1/call/getall';
   static const makeCall = '/api/v1/call/auth/make-call';
 
+  /// GET -> result.doc {level, audience, title, message, alertKey, ...}
+  static const balanceAlert = '/api/v1/call/balance-alert';
+
+  /// GET ?fresh=true -> result.doc {connected, config, balance, balanceError, ...}
+  static const accountOverview = '/api/v1/call/account/overview';
+
   // POST: Exotel credentials save (Settings > Integration > Exotel Connect)
   static const connectExotel = '/api/v1/call/auth/connect';
 
@@ -360,6 +379,58 @@ class MarketingApiEndpoint {
   /// POST ?hid=  { prompt, tone, brandName, ... }  (AI, 20-60 sec)
   static const String emailTemplateGenerate =
       '/api/v1/email-marketing/templates/generate';
+
+  // ---------- Email: delivery, test, footer, sender mailbox ----------
+
+  /// GET ?hid= -> result {status, pauseReason, stuck, pending, failedRetryable, failedPermanent, canRetry}
+  static String emailCampaignDelivery(String id) =>
+      '/api/v1/email-marketing/campaigns/$id/delivery';
+
+  /// POST ?hid= {hid} -> result.total (failed + unsent sent again)
+  static String emailCampaignRetry(String id) =>
+      '/api/v1/email-marketing/campaigns/$id/retry';
+
+  /// POST ?hid= {hid} -> result {campaignId, status: stopping | paused}
+  /// (Start = emailCampaignSend: only pending / held recipients go out)
+  static String emailCampaignStop(String id) =>
+      '/api/v1/email-marketing/campaigns/$id/stop';
+
+  /// GET ?hid= -> result {status, sender, usage, live[], lastReply, lastProblem,
+  /// replies[50], repliesSource, repliesNextBefore, replyCounts, pausedCampaigns, note}
+  static const String emailQuota = '/api/v1/email-marketing/quota';
+
+  /// GET ?hid=&before=(iso time)&source=event|recipient -> result {items, hasMore, nextBefore}
+  static const String emailQuotaReplies =
+      '/api/v1/email-marketing/quota/replies';
+
+  /// POST ?hid= {to[], subject, html, text, fromName, replyTo}
+  static const String emailTest = '/api/v1/email-marketing/campaigns/test';
+
+  /// GET ?hid=&hotelName= | PUT ?hid= {footer} | DELETE ?hid=
+  static const String emailFooter = '/api/v1/email-marketing/footer';
+
+  /// POST ?hid= {html, previewText, hotelName, footer?} -> result.html
+  static const String emailRender = '/api/v1/email-marketing/render';
+
+  /// GET ?hid= -> result {mailbox, ses, active, presets} | PUT | DELETE
+  static const String senderMailbox = '/api/v1/email-marketing/sender-mailbox';
+
+  /// Amazon SES sender. POST {hid, kind, domain?, fromEmail, displayName?}
+  /// | PUT {fromEmail?, displayName?} | DELETE ?hid -> result {ses} / {removed}
+  static const String senderMailboxSes =
+      '/api/v1/email-marketing/sender-mailbox/ses';
+
+  /// POST ?hid {hid} -> result {ses} (asks Amazon if it is verified yet)
+  static const String senderMailboxSesCheck =
+      '/api/v1/email-marketing/sender-mailbox/ses/check';
+
+  /// GET ?hid=&email= -> result.detected
+  static const String senderMailboxDetect =
+      '/api/v1/email-marketing/sender-mailbox/detect';
+
+  /// POST ?hid= {to?} -> result.to
+  static const String senderMailboxTest =
+      '/api/v1/email-marketing/sender-mailbox/test';
 }
 
 /// Google Ads Insights (drawer). Base: BaseUrl.production2
@@ -653,6 +724,80 @@ class PushApiEndpoint {
 }
 
 // ============================================================
+// PAYMENT GATEWAY (production; the token goes in the body, no auth header)
+// ============================================================
+class PaymentGatewayEndpoint {
+  PaymentGatewayEndpoint._();
+
+  /// {token, hId, skip} -> {status, Details: {items: []}}
+  static const String payments = '/razorpay/v1/payments';
+
+  /// {token, hId, orderid} -> {status, Details}
+  static const String findOrder = '/razorpay/v1/filtered/orders';
+
+  /// {token, hId, payid} -> {status, Details}
+  static const String findPayment = '/razorpay/v1/filtered/payments';
+
+  /// {Token, hId, type, API_KEY, SECRET_KEY}
+  static const String saveKeys = '/razorpay/edit/gateway';
+}
+
+// ============================================================
+// GLOBAL SEARCH (production2, gian routes/search.routes.ts)
+// ============================================================
+class GbpApiEndpoint {
+  GbpApiEndpoint._();
+
+  static const String _base = '/api/v1/seo';
+
+  /// GET -> data: [location]
+  static const String locations = '$_base/locations';
+
+  /// POST: brings the Google accounts' listings into gian
+  static const String syncAccounts = '$_base/sync/accounts';
+
+  /// GET -> { googleAuthUrl } (no login header)
+  static String connect(String ndid) =>
+      '$_base/oauth/start?ndid=${Uri.encodeQueryComponent(ndid)}';
+
+  /// GET -> data: [review], pagination {total, totalPages}
+  static String reviews(
+    String locationId,
+    String filter,
+    int page,
+    int limit,
+  ) =>
+      '$_base/locations/${Uri.encodeComponent(locationId)}/reviews'
+      '?filter=$filter&page=$page&limit=$limit';
+
+  /// POST: newest reviews from Google
+  static String syncReviews(String locationId) =>
+      '$_base/locations/${Uri.encodeComponent(locationId)}/reviews/sync';
+
+  /// POST -> data {aiReply}
+  static String generateReply(String reviewId) =>
+      '$_base/reviews/${Uri.encodeComponent(reviewId)}/generate-reply';
+
+  /// POST {replyText}: posts on Google
+  static String postReply(String reviewId) =>
+      '$_base/reviews/${Uri.encodeComponent(reviewId)}/approve-reply';
+
+  /// GET / PATCH -> data {autoReplyEnabled, autoReplyMinStars, autoReplyTone,
+  /// autoReplySignature}
+  static String autopilot(String locationId) =>
+      '$_base/locations/${Uri.encodeComponent(locationId)}/autopilot';
+}
+
+class SearchApiEndpoint {
+  SearchApiEndpoint._();
+
+  /// GET ?q=..&limit=.. -> result.data {totalMatches, modulesMatched, results[]}
+  /// (hid in the path; as a query param the server ignores it)
+  static String search(String hid) =>
+      '/api/v1/search/${Uri.encodeComponent(hid)}';
+}
+
+// ============================================================
 // NOTIFICATION CENTRE (production2, gian routes/inAppNotification.route.ts)
 // Same API as the web navbar bell. Every call takes ?hid=
 // ============================================================
@@ -675,4 +820,75 @@ class NotificationApiEndpoint {
 
   static String unread(String id) =>
       '/api/v1/notifications/${Uri.encodeComponent(id)}/unread';
+}
+
+// ============================================================
+// AI ASSISTANT (production2): Knowledge base + AI training
+// Web: redux/api/knowledgeBaseApi.js, redux/api/aiTrainingApi.js
+// Node APIs answer errors as { error, details? }
+// ============================================================
+class AiAssistantApiEndpoint {
+  AiAssistantApiEndpoint._();
+
+  // ---------- Knowledge base ----------
+
+  /// GET ?hid&ndid -> {items[]} · GET ?url -> {knowledgeBase} (404 = none)
+  /// POST body = the KB -> {knowledgeBase}
+  static const String knowledgeBases = '/api/v1/knowledgebase';
+
+  /// GET / PUT / DELETE -> {knowledgeBase} / {success}
+  static String knowledgeBase(String id) =>
+      '/api/v1/knowledgebase/${Uri.encodeComponent(id)}';
+
+  /// POST {website_url, client_name, hid, ndid} or form-data with pdf_file +
+  /// images. Can take minutes.
+  static const String generate = '/api/v1/kb-generator/generate';
+
+  /// POST form-data "file" -> {url | location}
+  static const String upload = '/api/v1/uploads';
+
+  // ---------- AI training ----------
+
+  /// Chat (WhatsApp + website) rules: GET ?hid&ndid -> {items[]}, POST
+  static const String chatRules = '/api/v1/ai-instructions';
+
+  /// Voice (phone) rules, same shape as chat rules
+  static const String voiceRules = '/api/v1/voice-instructions';
+
+  /// GET ?hid&ndid -> {settings {voiceEnabled, whatsappIntegrationEnabled,
+  /// defaultMessage}} · PATCH ?hid
+  static const String voiceSettings = '/api/v1/voice-instructions/settings';
+
+  /// GET ?hid&ndid&status=pending -> {items[]}
+  static const String feedback = '/api/v1/ai-feedback';
+
+  static String feedbackApprove(String id) =>
+      '/api/v1/ai-feedback/${Uri.encodeComponent(id)}/approve';
+
+  static String feedbackReject(String id) =>
+      '/api/v1/ai-feedback/${Uri.encodeComponent(id)}/reject';
+}
+
+// ============================================================
+// AI CREDITS WALLET (production2, gian routes/aiCredits.route.ts)
+// Web: redux/api/aiCreditsApi.js. Every answer is in `result`.
+// ============================================================
+class AiWalletApiEndpoint {
+  AiWalletApiEndpoint._();
+
+  static const String _base = '/api/v1/ai-credits';
+
+  /// GET -> result {wallet, thresholds {low, critical}, packages[]}
+  static const String wallet = '$_base/wallet';
+
+  /// GET ?page&limit&type -> result {items[], pagination}
+  static const String transactions = '$_base/transactions';
+
+  /// POST {packageId} -> result {orderId, amount (paise), currency, keyId,
+  /// credits, packageName}
+  static const String recharge = '$_base/recharge';
+
+  /// POST {razorpay_order_id, razorpay_payment_id, razorpay_signature}
+  /// -> result {credited, pending, alreadyProcessed, credits}
+  static const String rechargeVerify = '$_base/recharge/verify';
 }

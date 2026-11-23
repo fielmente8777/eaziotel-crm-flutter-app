@@ -227,7 +227,7 @@ class LeadModel {
       checkOut: json['check_out'],
       numberOfGuest: json['number_of_guest']?.toString(),
       location: json['location'],
-      createdAt: json['Created_at'],
+      createdAt: json['Created_at'] ?? json['created_at'],
       createdFrom: json['created_from'],
       status: json['status'],
       updatedAt: json['updated_at'],

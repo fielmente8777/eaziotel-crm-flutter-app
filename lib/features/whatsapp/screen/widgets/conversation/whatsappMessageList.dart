@@ -100,13 +100,28 @@ class WhatsappMessageList extends StatelessWidget {
       }
 
       // ------------------------------------------------------------
+      // SEARCH FILTER (header "Search messages")
+      // ------------------------------------------------------------
+      final query = controller.isSearching.value
+          ? controller.searchQuery.value
+          : '';
+      final visibleMessages = query.isEmpty
+          ? messages
+          : messages.where((m) => m.matchesSearch(query)).toList();
+
+      if (query.isNotEmpty && visibleMessages.isEmpty) {
+        return const _NoSearchResults();
+      }
+
+      // ------------------------------------------------------------
       // BUILD DISPLAY LIST
       // ------------------------------------------------------------
       final unread = controller.totalUnreadCount;
-      final showDivider = !_hasShownUnreadDivider;
+      // No unread divider while searching
+      final showDivider = !_hasShownUnreadDivider && query.isEmpty;
 
       final displayItems = _buildDisplayItems(
-        messagesNewestFirst: messages,
+        messagesNewestFirst: visibleMessages,
         unreadCount: unread,
         showDivider: showDivider,
       );
@@ -116,11 +131,16 @@ class WhatsappMessageList extends StatelessWidget {
       // ------------------------------------------------------------
       // LIST
       // ------------------------------------------------------------
+      final searching = controller.isSearching.value;
+
       return PopScope(
-        // In selection mode, pressing back clears the selection first.
-        canPop: !selectionMode,
+        // Back closes search / selection first.
+        canPop: !selectionMode && !searching,
         onPopInvokedWithResult: (didPop, result) {
-          if (!didPop) {
+          if (didPop) return;
+          if (searching) {
+            controller.closeSearch();
+          } else if (selectionMode) {
             whatsappController.clearSelection();
           }
         },
@@ -193,6 +213,7 @@ class WhatsappMessageList extends StatelessWidget {
           child: WhatsappMessageBubble(
             message: message,
             ndid: controller.chat.ndid,
+            onResend: controller.resend,
           ),
         ),
       ),
@@ -400,6 +421,42 @@ class _NewMessageDivider extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ==================================================================
+// NO SEARCH RESULTS
+// ==================================================================
+
+class _NoSearchResults extends StatelessWidget {
+  const _NoSearchResults();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = WaPalette(context);
+
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.search_off_rounded, size: 40, color: p.subText),
+          const SizedBox(height: 10),
+          Text(
+            'No messages found',
+            style: TextStyle(
+              color: p.text,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Try a different word',
+            style: TextStyle(color: p.subText, fontSize: 12.5),
+          ),
+        ],
       ),
     );
   }

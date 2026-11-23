@@ -1,3 +1,4 @@
+import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/features/whatsapp/services/whatsapp_chat_opener.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
@@ -10,8 +11,51 @@ import 'call_details_screen.dart';
 import 'widgets/call_card.dart';
 import 'widgets/make_call_dialog.dart';
 
-class CallsManagementScreen extends StatelessWidget {
-  const CallsManagementScreen({super.key});
+class CallsManagementScreen extends StatefulWidget {
+  const CallsManagementScreen({super.key, this.openCallSid});
+
+  /// Set = opens this call's details over the list (from global search)
+  final String? openCallSid;
+
+  @override
+  State<CallsManagementScreen> createState() => _CallsManagementScreenState();
+}
+
+class _CallsManagementScreenState extends State<CallsManagementScreen> {
+  @override
+  void initState() {
+    super.initState();
+    final sid = widget.openCallSid ?? '';
+    if (sid.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openCall(sid));
+    }
+  }
+
+  Future<void> _openCall(String sid) async {
+    final controller = Get.find<CallsController>();
+    final call = await controller.findBySid(sid);
+    if (!mounted) return;
+    if (call == null) {
+      AppSnackbar.info('Call not found');
+      return;
+    }
+    _openDetails(context, controller, call);
+  }
+
+  void _openDetails(
+    BuildContext context,
+    CallsController controller,
+    CallModel call,
+  ) {
+    Get.to(
+      () => CallDetailsScreen(
+        callId: call.id,
+        onWhatsapp: (call) => _openWhatsapp(context, controller, call),
+        onCall: (call) =>
+            showMakeCallDialog(context, number: call.customerNumber),
+      ),
+    );
+  }
 
   // ============================================================
   // ACTIONS
@@ -159,17 +203,7 @@ class CallsManagementScreen extends StatelessWidget {
                     onToggleRecording: () => controller.toggleRecording(call),
                     onFieldChanged: (field, value) =>
                         _changeField(context, controller, call, field, value),
-                    onTap: () => Get.to(
-                      () => CallDetailsScreen(
-                        callId: call.id,
-                        onWhatsapp: (call) =>
-                            _openWhatsapp(context, controller, call),
-                        onCall: (call) => showMakeCallDialog(
-                          context,
-                          number: call.customerNumber,
-                        ),
-                      ),
-                    ),
+                    onTap: () => _openDetails(context, controller, call),
                   );
                 },
               ),

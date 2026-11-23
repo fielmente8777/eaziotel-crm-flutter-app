@@ -3,6 +3,7 @@
 //
 // API calls for the Settings > Profile tab. Only this file talks to the server.
 //   changePassword : POST /eazotel/edit/password
+//   updateMarketingEmail : PUT /api/v1/profile/marketing-email
 // ============================================================
 
 import 'dart:convert';
@@ -51,6 +52,23 @@ class ProfileSettingService {
 
       return ChangePasswordResult.failure(message ?? e.message);
     }
+  }
+
+  /// PUT /api/v1/profile/marketing-email  {"marketingEmail": ".."}
+  /// Returns the address the server saved.
+  Future<String> updateMarketingEmail(String email) async {
+    final response = await ApiClient.put(
+      AuthApiEndpoint.marketingEmail,
+      body: {'marketingEmail': email},
+      authenticated: true,
+      baseUrl: BaseUrl.production2,
+    );
+
+    final json = _decode(response.body);
+    final result = json['result'];
+    final saved = result is Map ? result['marketingEmail']?.toString() : null;
+
+    return saved == null || saved.isEmpty ? email : saved;
   }
 
   // ============================================================

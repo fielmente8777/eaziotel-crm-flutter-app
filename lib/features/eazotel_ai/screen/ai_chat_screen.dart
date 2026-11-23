@@ -61,7 +61,10 @@ class AiPalette {
 }
 
 class AiChatScreen extends StatefulWidget {
-  const AiChatScreen({super.key});
+  const AiChatScreen({super.key, this.initialQuestion});
+
+  /// Asked once in a new chat when the page opens (global search)
+  final String? initialQuestion;
 
   @override
   State<AiChatScreen> createState() => _AiChatScreenState();
@@ -78,11 +81,16 @@ class _AiChatScreenState extends State<AiChatScreen> {
   @override
   void initState() {
     super.initState();
-    c = Get.put(AiChatController());
+    final question = widget.initialQuestion?.trim() ?? '';
+    c = Get.put(AiChatController(restoreLastChat: question.isEmpty));
     _input.addListener(() => setState(() {}));
     // keep the newest message in view
     _scrollWorker = ever(c.messages, (_) => _toBottom());
     ever(c.sending, (_) => _toBottom());
+    if (question.isNotEmpty) {
+      c.newChat();
+      c.send(question);
+    }
   }
 
   @override

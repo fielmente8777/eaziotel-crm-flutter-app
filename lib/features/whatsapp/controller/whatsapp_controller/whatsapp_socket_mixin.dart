@@ -270,10 +270,12 @@ mixin WhatsappSocketMixin
   // Changes three places: the open chat, socket messages, the list's last_message
   // ============================================================
 
+  @override
   void handleMessageStatus(Map<String, dynamic> data) {
     try {
       final messageId = data['messageId']?.toString();
       final status = data['status']?.toString();
+      final failure = data['failure'];
 
       if (messageId == null ||
           messageId.isEmpty ||
@@ -287,16 +289,24 @@ mixin WhatsappSocketMixin
       bool matches(String? mId, String? id) =>
           mId == messageId || id == messageId;
 
+      // the reason goes with the message
+      Map<String, dynamic>? rawWithFailure(Map<String, dynamic> raw) =>
+          failure == null ? null : {...raw, 'failure': failure};
+
+      var found = false;
+
       // 1. Khuli chat
       if (messagesResponse.value != null) {
         final messages = [..._openMessages];
         final index = messages.indexWhere((m) => matches(m.messageId, m.id));
 
         if (index != -1) {
+          found = true;
           messages[index] = _copyMessage(
             messages[index],
             status: status,
             updatedAt: now,
+            raw: rawWithFailure(messages[index].raw),
           );
           _setOpenMessages(messages);
         }
@@ -308,10 +318,12 @@ mixin WhatsappSocketMixin
       );
 
       if (socketIndex != -1) {
+        found = true;
         final updated = _copySocketMessage(
           socketMessages[socketIndex],
           status: status,
           updatedAt: now,
+          raw: rawWithFailure(socketMessages[socketIndex].raw),
         );
 
         socketMessages[socketIndex] = updated;
@@ -327,6 +339,13 @@ mixin WhatsappSocketMixin
                 messageId) {
           latestSocketMessagesByConversation[convId] = updated;
           latestSocketMessagesByConversation.refresh();
+        }
+      }
+
+      if (!found) {
+        _earlyStatuses[messageId] = data;
+        if (_earlyStatuses.length > WhatsappStateMixin._maxEarlyStatuses) {
+          _earlyStatuses.remove(_earlyStatuses.keys.first);
         }
       }
 

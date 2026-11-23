@@ -24,6 +24,7 @@ class BillingPlan {
     this.aiCreditsMonthly,
     this.maxLeadsPerMonth,
     this.support = '',
+    this.isCustom = false,
   });
 
   final String id;
@@ -41,7 +42,14 @@ class BillingPlan {
   final num? maxLeadsPerMonth;
   final String support;
 
+  /// Made by the team for one account (plans API isCustom)
+  final bool isCustom;
+
   bool get isEnterprise => name.toUpperCase() == 'ENTERPRISE';
+
+  /// Enterprise / custom: set up by our team, never paid in the app
+  bool get needsSales => isEnterprise || isCustom;
+
   bool get isPopular => name.toUpperCase() == 'PRO';
 
   static const _moduleLabels = {
@@ -96,6 +104,7 @@ class BillingPlan {
       aiCreditsMonthly: limit('aiCreditsMonthly'),
       maxLeadsPerMonth: limit('maxLeadsPerMonth'),
       support: _s(json['support']),
+      isCustom: json['isCustom'] == true,
     );
   }
 }

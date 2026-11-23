@@ -16,6 +16,7 @@ import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/conversation/whatsappFullScreenImage.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/conversation/whatsappMessageItem.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/conversation/whatsappMessageTime.dart';
+import 'package:eazotel/features/whatsapp/screen/widgets/conversation/whatsapp_send_failure_note.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -49,8 +50,9 @@ Future<void> _open(String url) async {
     Uri.parse(url),
     mode: LaunchMode.externalApplication,
   );
-  if (!ok)
+  if (!ok) {
     AppSnackbar.error('Cannot open', message: 'No app can open this file.');
+  }
 }
 
 // ============================================================
@@ -125,6 +127,11 @@ class WaBubbleShell extends StatelessWidget {
                   ),
                 ],
               ),
+              if (message.isFailed)
+                WhatsappSendFailureNote(
+                  message: message,
+                  onResend: WaResendScope.of(context),
+                ),
             ],
           ),
         ),
@@ -219,16 +226,18 @@ class _WaBodyTextState extends State<WaBodyText> {
 
 ({IconData icon, Color color}) _docStyle(String mime, String name) {
   final t = '${mime.toLowerCase()} ${name.toLowerCase()}';
-  if (t.contains('pdf'))
+  if (t.contains('pdf')) {
     return (icon: Icons.picture_as_pdf_rounded, color: Colors.red);
+  }
   if (RegExp(r'spreadsheet|excel|sheet|\.xls|\.csv').hasMatch(t)) {
     return (icon: Icons.table_chart_rounded, color: const Color(0xFF059669));
   }
   if (RegExp(r'wordprocessingml|msword|\.doc').hasMatch(t)) {
     return (icon: Icons.description_rounded, color: const Color(0xFF2563EB));
   }
-  if (t.contains('image'))
+  if (t.contains('image')) {
     return (icon: Icons.image_rounded, color: Colors.purple);
+  }
   return (icon: Icons.insert_drive_file_rounded, color: Colors.blueGrey);
 }
 

@@ -1,11 +1,6 @@
 // ============================================================
-// TEMPLATE META
-//
-// The save API needs info about the chosen template with each call message
-// (the web sends it too):
-//   {"name", "language", "bodyText", "variables", "headerVariables",
-//    "headerType", "buttons"}
-// All of this comes from the WhatsApp template list.
+// TEMPLATE META  (web: notificationUtils.js templateMeta)
+// What the backend needs to send a template after a call.
 // ============================================================
 
 import 'package:eazotel/features/whatsapp/models/whatsappTemaplateModle.dart';
@@ -22,11 +17,18 @@ Map<String, dynamic> templateMetaOf(WhatsappTemplate template) {
   return {
     'name': template.name,
     'language': template.language,
-    'bodyText': body?.text?.replaceAll('\r\n', '\n') ?? '',
-    // The template's example values (like ["John", "91XXXXXXXX"])
+    'bodyText': body?.text ?? '',
     'variables': body?.example?.bodyText?.firstOrNull ?? <String>[],
     'headerVariables': header?.example?.headerText ?? <String>[],
     'headerType': header?.format,
-    'buttons': <dynamic>[],
+    'buttons': [
+      for (final b in part('BUTTONS')?.buttons ?? <TemplateButton>[])
+        {
+          'type': b.type,
+          'text': b.text,
+          if (b.url != null) 'url': b.url,
+          if (b.example != null) 'example': b.example,
+        },
+    ],
   };
 }

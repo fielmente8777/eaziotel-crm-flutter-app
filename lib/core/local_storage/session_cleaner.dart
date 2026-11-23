@@ -1,3 +1,4 @@
+import 'package:eazotel/features/Calls%20Management/controller/balance_alert_controller.dart';
 import 'dart:io';
 
 import 'package:eazotel/features/Calls%20Management/controller/calls_controller.dart';
@@ -75,6 +76,7 @@ class SessionCleaner {
     _delete<WhatsappMediaController>();
     WhatsappHandlingController.clearCache();
 
+    _delete<BalanceAlertController>();
     _delete<CallsController>();
     _delete<AnalytisController>();
 

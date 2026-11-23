@@ -46,6 +46,24 @@ class WhatsappMessageSand {
   }
 
   // ============================================================
+  // SEND A FAILED MESSAGE AGAIN
+  // payload from WhatsappMessageItem.resendPayload; with retryOf (the failed
+  // wamid) the server reuses that message instead of adding another.
+  // ============================================================
+
+  static Future<dynamic> resendMessage({
+    required String hid,
+    required Map<String, dynamic> payload,
+  }) {
+    return ApiClient.post(
+      '${WhatsappApiEndpoint.sandmessages}$hid',
+      authenticated: true,
+      baseUrl: BaseUrl.production2,
+      body: payload,
+    );
+  }
+
+  // ============================================================
   // SEND WHATSAPP TEMPLATE MESSAGE
   // ============================================================
 

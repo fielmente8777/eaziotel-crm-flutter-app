@@ -9,6 +9,7 @@
 // If the app was closed, waits until the dashboard has loaded.
 // ============================================================
 
+import 'package:eazotel/core/access/app_access.dart';
 import 'dart:convert';
 
 import 'package:eazotel/core/api/api_clint_servic.dart';
@@ -58,6 +59,14 @@ class PushRouter {
       final hid = '${data['hid'] ?? ''}';
       final id = '${data['entityId'] ?? ''}';
       await _useHotel(dashboard, hid);
+
+      // team member without access to this area: stay where they are
+      final area = switch (category) {
+        'lead' => AppArea.leads,
+        'whatsapp' => AppArea.whatsapp,
+        _ => AppArea.calls,
+      };
+      if (!AppAccess.can(area)) return;
 
       if (category == 'lead') {
         await _openLead(dashboard, id, hid);

@@ -1,144 +1,105 @@
 // ============================================================
 // NOTIFICATION SETTING TAB  (Settings > Notification)
-//
-// This file only decides WHAT to show:
-//   data loading       ->  shimmer
-//   error              ->  message + Retry
-//   otherwise          ->  Save button
-//                          WhatsApp Notifications card
-//                            Enable WhatsApp switch
-//                            CallNotificationBox
-//                            LeadSourceList (number)
-//                          Email Notifications card
-//                            LeadSourceList (email)
+// Web: pages/Settings/Notification/Notification.jsx
+//   channel summary -> lead alerts -> missed-call follow-up -> save bar
 // ============================================================
 
 import 'package:eazotel/common/widgets/app_button.dart';
-import 'package:eazotel/utils/res/t_responsive.dart';
+import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/utils/res/t_responsive_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:shimmer/shimmer.dart';
 
+import '../../controller/setting_controller.dart';
 import '../../screen/widgets/setting_section_card.dart';
+import '../../setting_screen.dart';
 import '../controller/notification_setting_controller.dart';
-import 'widgets/call_notification_box.dart';
-import 'widgets/lead_source_list.dart';
+import '../models/notification_settings.dart';
+import 'widgets/alert_matrix.dart';
+import 'widgets/call_follow_up_card.dart';
+import 'widgets/channel_summary.dart';
+import 'widgets/notify_ui.dart';
 
 class NotificationSettingTab extends StatelessWidget {
   const NotificationSettingTab({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final controller = Get.put(NotificationSettingController());
+    final c = Get.put(NotificationSettingController());
 
     return TResponsiveBuilder(
-      builder: (context, r) {
-        return Obx(() {
-          if (controller.isLoading.value) return _Loading(r: r);
+      builder: (context, r) => Obx(() {
+        if (c.isLoading.value) return _Loading(padding: r.pagePadding);
+        if (c.draft.value == null) {
+          return _Error(
+            message:
+                c.error.value ?? 'Could not load the notification settings.',
+            onRetry: c.load,
+          );
+        }
 
-          final error = controller.errorMessage.value;
-
-          if (error != null) {
-            return _Error(message: error, onRetry: controller.load);
-          }
-
-          return RefreshIndicator(
-            onRefresh: controller.load,
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: EdgeInsets.all(r.pagePadding),
-              child: TCenteredContent(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Obx(() {
-                        final saving = controller.isSaving.value;
-
-                        return AppElevatedButton.icon(
-                          style: settingSmallButton(),
-                          onPressed: saving ? null : controller.save,
-                          icon: const Icon(Icons.save_outlined, size: 16),
-                          label: Text(saving ? 'Saving...' : 'Save'),
-                        );
-                      }),
-                    ),
-                    const SizedBox(height: 12),
-                    _WhatsappCard(controller: controller, r: r),
-                    const SizedBox(height: 16),
-                    SettingSectionCard(
-                      icon: Icons.email_outlined,
-                      title: 'Email Notifications',
-                      child: LeadSourceList(
-                        controller: controller,
-                        channel: NotificationChannel.email,
-                        r: r,
+        final sections = <Widget>[
+          ChannelSummary(controller: c),
+          _LeadAlerts(controller: c),
+          if (c.whatsappInPlan && !c.exotelLoading.value)
+            c.exotelConnected.value
+                ? CallFollowUpCard(controller: c)
+                : NotifyCard(
+                    icon: Icons.phone_missed_outlined,
+                    title: 'Missed-call follow-up',
+                    description:
+                        'Connect Exotel to message callers on WhatsApp when you '
+                        'miss their call. These settings appear here once it is '
+                        'connected.',
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: AppButton(
+                        label: 'Connect Exotel',
+                        icon: Icons.power_outlined,
+                        size: AppButtonSize.small,
+                        variant: AppButtonVariant.secondary,
+                        onPressed: () async {
+                          await openSettings<void>(tab: SettingTab.integration);
+                          c.load();
+                        },
                       ),
                     ),
-                    const SizedBox(height: 16),
-                  ],
-                ),
-              ),
-            ),
-          );
-        });
-      },
-    );
-  }
-}
+                  ),
+        ];
 
-// ============================================================
-// WHATSAPP NOTIFICATIONS CARD
-// ============================================================
-
-class _WhatsappCard extends StatelessWidget {
-  const _WhatsappCard({required this.controller, required this.r});
-
-  final NotificationSettingController controller;
-  final TResponsive r;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = SettingPalette(context);
-
-    return SettingSectionCard(
-      icon: Icons.chat_outlined,
-      title: 'WhatsApp Notifications',
-      child: Obx(() {
-        final enabled = controller.whatsappEnabled.value;
-
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+        return Stack(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Enable WhatsApp',
-                    style: TextStyle(color: p.text, fontSize: 13),
+            RefreshIndicator(
+              onRefresh: c.load,
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  r.pagePadding,
+                  r.pagePadding,
+                  r.pagePadding,
+                  110,
+                ),
+                child: TCenteredContent(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < sections.length; i++)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: FadeSlideIn(index: i, child: sections[i]),
+                        ),
+                    ],
                   ),
                 ),
-                Switch(
-                  value: enabled,
-                  onChanged: (value) =>
-                      controller.whatsappEnabled.value = value,
-                ),
-              ],
-            ),
-
-            // If WhatsApp is off, everything below is hidden
-            if (enabled) ...[
-              const SizedBox(height: 8),
-              CallNotificationBox(controller: controller, r: r),
-              const SizedBox(height: 8),
-              LeadSourceList(
-                controller: controller,
-                channel: NotificationChannel.whatsapp,
-                r: r,
               ),
-            ],
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: _SaveBar(controller: c),
+            ),
           ],
         );
       }),
@@ -147,13 +108,130 @@ class _WhatsappCard extends StatelessWidget {
 }
 
 // ============================================================
+// LEAD ALERTS
+// ============================================================
+
+class _LeadAlerts extends StatelessWidget {
+  const _LeadAlerts({required this.controller});
+
+  final NotificationSettingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      final c = controller;
+      final waOff = !c.whatsappEnabled.value;
+      // WhatsApp is a column only when the plan has it
+      final columns = [
+        if (c.whatsappInPlan) AlertColumn(AlertChannel.phone, disabled: waOff),
+        const AlertColumn(AlertChannel.email),
+      ];
+
+      return NotifyCard(
+        icon: Icons.notifications_active_outlined,
+        title: 'Lead alerts',
+        description:
+            'Choose which new leads alert your team, on which channel, and '
+            'who receives each alert.',
+        padBody: false,
+        footer: c.whatsappInPlan && waOff && c.whatsappConnected
+            ? 'WhatsApp alerts are off. Turn them on above to choose who gets them.'
+            : 'Only team members with a phone number or email address can be chosen.',
+        child: AlertMatrix(controller: c, columns: columns),
+      );
+    });
+  }
+}
+
+// ============================================================
+// SAVE BAR (slides up when there are unsaved changes)
+// ============================================================
+
+class _SaveBar extends StatelessWidget {
+  const _SaveBar({required this.controller});
+
+  final NotificationSettingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = SettingPalette(context);
+
+    return Obx(() {
+      final show = controller.isDirty;
+      final saving = controller.isSaving.value;
+
+      return IgnorePointer(
+        ignoring: !show,
+        child: AnimatedSlide(
+          offset: show ? Offset.zero : const Offset(0, 1.2),
+          duration: const Duration(milliseconds: 250),
+          curve: kEaseOut,
+          child: AnimatedOpacity(
+            opacity: show ? 1 : 0,
+            duration: const Duration(milliseconds: 200),
+            child: SafeArea(
+              top: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Container(
+                    margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+                    decoration: p.softCard.copyWith(
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: .18),
+                          blurRadius: 20,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Unsaved changes',
+                            style: TextStyle(
+                              color: p.text,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        AppButton(
+                          label: 'Discard',
+                          size: AppButtonSize.small,
+                          variant: AppButtonVariant.text,
+                          onPressed: saving ? null : controller.discard,
+                        ),
+                        const SizedBox(width: 6),
+                        AppButton(
+                          label: 'Save changes',
+                          size: AppButtonSize.small,
+                          loading: saving,
+                          onPressed: controller.save,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+}
+
+// ============================================================
 // LOADING + ERROR
 // ============================================================
 
 class _Loading extends StatelessWidget {
-  const _Loading({required this.r});
+  const _Loading({required this.padding});
 
-  final TResponsive r;
+  final double padding;
 
   @override
   Widget build(BuildContext context) {
@@ -170,15 +248,11 @@ class _Loading extends StatelessWidget {
 
     return Shimmer.fromColors(
       baseColor: p.border,
-      highlightColor: Color.lerp(
-        p.border,
-        Colors.white,
-        p.isDark ? 0.12 : 0.7,
-      )!,
+      highlightColor: Color.lerp(p.border, Colors.white, p.isDark ? .12 : .7)!,
       child: ListView(
         physics: const NeverScrollableScrollPhysics(),
-        padding: EdgeInsets.all(r.pagePadding),
-        children: [block(40), block(360), block(260)],
+        padding: EdgeInsets.all(padding),
+        children: [block(120), block(120), block(380)],
       ),
     );
   }
@@ -208,11 +282,12 @@ class _Error extends StatelessWidget {
               style: TextStyle(color: p.text, fontSize: 15),
             ),
             const SizedBox(height: 14),
-            AppOutlinedButton.icon(
+            AppButton(
+              label: 'Try again',
+              icon: Icons.refresh_rounded,
+              size: AppButtonSize.small,
+              variant: AppButtonVariant.secondary,
               onPressed: onRetry,
-              style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
-              icon: const Icon(Icons.refresh, size: 18),
-              label: const Text('Retry'),
             ),
           ],
         ),

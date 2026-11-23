@@ -12,21 +12,28 @@ import 'package:get/get.dart';
 
 import '../../../screen/widgets/setting_section_card.dart';
 import '../../controller/integration_setting_controller.dart';
+import '../../models/exotel_overview.dart';
 
 Future<void> showExotelConnectDialog(
   BuildContext context,
-  IntegrationSettingController controller,
-) {
+  IntegrationSettingController controller, {
+  ExotelOverview? current,
+}) {
   return showDialog<void>(
     context: context,
-    builder: (_) => _ExotelConnectDialog(controller: controller),
+    builder: (_) =>
+        _ExotelConnectDialog(controller: controller, current: current),
   );
 }
 
 class _ExotelConnectDialog extends StatefulWidget {
-  const _ExotelConnectDialog({required this.controller});
+  const _ExotelConnectDialog({required this.controller, this.current});
 
   final IntegrationSettingController controller;
+
+  /// Set = updating the keys of a connected account (saved values are
+  /// filled in; the API key and token are never sent back, so they are retyped)
+  final ExotelOverview? current;
 
   @override
   State<_ExotelConnectDialog> createState() => _ExotelConnectDialogState();
@@ -35,9 +42,13 @@ class _ExotelConnectDialog extends StatefulWidget {
 class _ExotelConnectDialogState extends State<_ExotelConnectDialog> {
   final apiKey = TextEditingController();
   final authToken = TextEditingController();
-  final subDomain = TextEditingController();
-  final accountSid = TextEditingController();
-  final virtualNumber = TextEditingController();
+  late final subDomain = TextEditingController(text: widget.current?.subDomain);
+  late final accountSid = TextEditingController(
+    text: widget.current?.accountSid,
+  );
+  late final virtualNumber = TextEditingController(
+    text: widget.current?.virtualNumber,
+  );
 
   bool showSecrets = false;
   String? error;
@@ -57,6 +68,7 @@ class _ExotelConnectDialogState extends State<_ExotelConnectDialog> {
       subDomain: subDomain.text,
       accountSid: accountSid.text,
       virtualNumber: virtualNumber.text,
+      updating: widget.current != null,
     );
 
     if (!mounted) return;
@@ -132,7 +144,9 @@ class _ExotelConnectDialogState extends State<_ExotelConnectDialog> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Connect Exotel',
+                      widget.current != null
+                          ? 'Update Exotel keys'
+                          : 'Connect Exotel',
                       style: TextStyle(
                         color: p.text,
                         fontSize: 16,
@@ -180,7 +194,13 @@ class _ExotelConnectDialogState extends State<_ExotelConnectDialog> {
                     style: settingSmallButton(),
                     onPressed: busy ? null : _connect,
                     icon: const Icon(Icons.link, size: 18),
-                    label: Text(busy ? 'Connecting...' : 'Connect'),
+                    label: Text(
+                      busy
+                          ? (widget.current != null
+                                ? 'Saving...'
+                                : 'Connecting...')
+                          : (widget.current != null ? 'Save keys' : 'Connect'),
+                    ),
                   );
                 }),
               ),

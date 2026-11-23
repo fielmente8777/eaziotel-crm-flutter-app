@@ -66,7 +66,12 @@ class SubscriptionPlansScreen extends StatelessWidget {
             final columns = box.maxWidth >= 600 ? 2 : 1;
 
             final content = _Content(controller: c, columns: columns);
-            final summary = _BillingSummary(controller: c);
+            // custom plan: no add-ons / billing, only Contact our team
+            final summary = Obx(
+              () => c.isSalesPlan
+                  ? const SizedBox.shrink()
+                  : _BillingSummary(controller: c),
+            );
 
             if (wide) {
               return Center(
@@ -81,12 +86,21 @@ class SubscriptionPlansScreen extends StatelessWidget {
                           child: content,
                         ),
                       ),
-                      SizedBox(
-                        width: 360,
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(12, 20, 24, 32),
-                          child: summary,
-                        ),
+                      Obx(
+                        () => c.isSalesPlan
+                            ? const SizedBox(width: 24)
+                            : SizedBox(
+                                width: 360,
+                                child: SingleChildScrollView(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    20,
+                                    24,
+                                    32,
+                                  ),
+                                  child: summary,
+                                ),
+                              ),
                       ),
                     ],
                   ),
@@ -206,56 +220,109 @@ class _Content extends StatelessWidget {
             hint: 'Required',
           ),
           plansSection,
-          const SizedBox(height: 28),
-          const _SectionTitle(
-            icon: Icons.extension_outlined,
-            title: 'Add apps to your plan',
-            hint: 'Optional',
-          ),
-          if (c.appsLocked && !c.isLoading.value)
-            Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: p.inner,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: p.border),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.lock_outline, size: 16, color: p.subText),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Select a base plan above to enable add-on apps',
-                      style: TextStyle(color: p.subText, fontSize: 13),
-                    ),
-                  ),
-                ],
-              ),
+          if (c.isSalesPlan) ...[
+            const SizedBox(height: 24),
+            const _CustomPlanNote(),
+          ] else ...[
+            const SizedBox(height: 28),
+            const _SectionTitle(
+              icon: Icons.extension_outlined,
+              title: 'Add apps to your plan',
+              hint: 'Optional',
             ),
-          grid([
-            for (final app in c.apps)
-              _AppCard(
-                app: app,
-                selected: c.selectedAppIds.contains(app.id),
-                // Renew: purchased ones can also be added / removed
-                purchased: c.isPurchasedApp(app.id) && !c.isRenewal,
-                purchasedEarlier: c.isPurchasedApp(app.id) && c.isRenewal,
-                locked: c.appsLocked,
-                onToggle: () => c.toggleApp(app),
+            if (c.appsLocked && !c.isLoading.value)
+              Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: p.inner,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: p.border),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.lock_outline, size: 16, color: p.subText),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Select a base plan above to enable add-on apps',
+                        style: TextStyle(color: p.subText, fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-          ], gap: 10),
-          const SizedBox(height: 28),
-          const _SectionTitle(
-            icon: Icons.group_outlined,
-            title: 'Team members',
-            hint: 'Optional',
-          ),
-          _TeamCard(controller: c),
+            grid([
+              for (final app in c.apps)
+                _AppCard(
+                  app: app,
+                  selected: c.selectedAppIds.contains(app.id),
+                  // Renew: purchased ones can also be added / removed
+                  purchased: c.isPurchasedApp(app.id) && !c.isRenewal,
+                  purchasedEarlier: c.isPurchasedApp(app.id) && c.isRenewal,
+                  locked: c.appsLocked,
+                  onToggle: () => c.toggleApp(app),
+                ),
+            ], gap: 10),
+            const SizedBox(height: 28),
+            const _SectionTitle(
+              icon: Icons.group_outlined,
+              title: 'Team members',
+              hint: 'Optional',
+            ),
+            _TeamCard(controller: c),
+          ],
         ],
       );
     });
+  }
+}
+
+/// Custom / enterprise plan: no add-ons, team seats or payment in the app
+class _CustomPlanNote extends StatelessWidget {
+  const _CustomPlanNote();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = SettingPalette(context);
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: _accent.withValues(alpha: .06),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _accent.withValues(alpha: .3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.support_agent_rounded, color: _accent),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'You are on a custom plan',
+                  style: TextStyle(
+                    color: p.text,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Apps, team seats and pricing for this plan are set up by our '
+            'team. To renew or change anything, contact us.',
+            style: TextStyle(color: p.subText, fontSize: 13, height: 1.4),
+          ),
+          const SizedBox(height: 14),
+          const _ContactTeam(),
+        ],
+      ),
+    );
   }
 }
 
@@ -436,7 +503,7 @@ class _PlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = SettingPalette(context);
-    final canSelect = !purchased && !plan.isEnterprise;
+    final canSelect = !purchased && !plan.needsSales;
     final ribbon = purchased
         ? ('Current plan', TAppColors.success)
         : plan.isPopular
@@ -450,14 +517,11 @@ class _PlanCard extends StatelessWidget {
         : p.border;
 
     Widget action;
-    if (plan.isEnterprise) {
+    if (plan.needsSales) {
       action = AppOutlinedButton.icon(
-        onPressed: () => launchUrl(
-          Uri.parse(PlanBuilderController.salesWhatsappUrl),
-          mode: LaunchMode.externalApplication,
-        ),
+        onPressed: _contactTeam,
         icon: const Icon(Icons.chat_outlined, size: 16),
-        label: const Text('Talk to sales'),
+        label: const Text('Contact our team'),
       );
     } else if (purchased) {
       action = Container(
@@ -545,16 +609,14 @@ class _PlanCard extends StatelessWidget {
                     TextSpan(
                       children: [
                         TextSpan(
-                          text: plan.isEnterprise
-                              ? 'Custom'
-                              : _price(plan.price),
+                          text: plan.needsSales ? 'Custom' : _price(plan.price),
                           style: TextStyle(
                             color: p.text,
                             fontSize: 28,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
-                        if (!plan.isEnterprise)
+                        if (!plan.needsSales)
                           TextSpan(
                             text: ' /mo',
                             style: TextStyle(color: p.subText, fontSize: 13),
@@ -1197,27 +1259,33 @@ class _BillingSummaryState extends State<_BillingSummary> {
             ],
 
             const SizedBox(height: 16),
-            AppFilledButton.icon(
-              onPressed: c.canPay ? c.pay : null,
-              style: FilledButton.styleFrom(
-                backgroundColor: _accent,
-                disabledBackgroundColor: _accent.withValues(alpha: .35),
-                disabledForegroundColor: Colors.white70,
-                minimumSize: const Size.fromHeight(48),
+            if (c.isSalesPlan)
+              const _ContactTeam()
+            else
+              AppFilledButton.icon(
+                onPressed: c.canPay ? c.pay : null,
+                style: FilledButton.styleFrom(
+                  backgroundColor: _accent,
+                  disabledBackgroundColor: _accent.withValues(alpha: .35),
+                  disabledForegroundColor: Colors.white70,
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                icon: Icon(
+                  busy ? Icons.hourglass_top_rounded : Icons.lock_outline,
+                  size: 18,
+                ),
+                label: Text(
+                  busy
+                      ? 'Processing…'
+                      : c.canPay
+                      ? 'Pay ${_price(c.total)}'
+                      : 'Continue to payment',
+                ),
               ),
-              icon: Icon(
-                busy ? Icons.hourglass_top_rounded : Icons.lock_outline,
-                size: 18,
-              ),
-              label: Text(
-                busy
-                    ? 'Processing…'
-                    : c.canPay
-                    ? 'Pay ${_price(c.total)}'
-                    : 'Continue to payment',
-              ),
-            ),
-            if (plan != null && newApps.isEmpty && !c.isRenewal) ...[
+            if (plan != null &&
+                !c.isSalesPlan &&
+                newApps.isEmpty &&
+                !c.isRenewal) ...[
               const SizedBox(height: 6),
               Text(
                 'Add at least one new app to continue.',
@@ -1233,7 +1301,9 @@ class _BillingSummaryState extends State<_BillingSummary> {
                 const SizedBox(width: 4),
                 Flexible(
                   child: Text(
-                    'Secure payment via Razorpay · No contracts',
+                    c.isSalesPlan
+                        ? 'Custom plans are set up by our team. No online payment.'
+                        : 'Secure payment via Razorpay · No contracts',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: p.subText, fontSize: 11.5),
                   ),
@@ -1262,7 +1332,10 @@ class _PayBar extends StatelessWidget {
     final c = controller;
 
     return Obx(() {
-      if (c.selectedPlan.value == null) return const SizedBox.shrink();
+      // custom plan: the Contact our team card replaces the bar
+      if (c.selectedPlan.value == null || c.isSalesPlan) {
+        return const SizedBox.shrink();
+      }
       c.teamCount.value;
       c.cycle.value;
 
@@ -1282,7 +1355,11 @@ class _PayBar extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      c.subtotal > 0 ? _price(c.total) : '₹0',
+                      c.isSalesPlan
+                          ? 'Custom plan'
+                          : c.subtotal > 0
+                          ? _price(c.total)
+                          : '₹0',
                       style: TextStyle(
                         color: p.text,
                         fontSize: 18,
@@ -1290,33 +1367,66 @@ class _PayBar extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${c.cycle.value.label} · incl. GST',
+                      c.isSalesPlan
+                          ? 'Pricing from our team'
+                          : '${c.cycle.value.label} · incl. GST',
                       style: TextStyle(color: p.subText, fontSize: 11.5),
                     ),
                   ],
                 ),
               ),
-              AppFilledButton.icon(
-                onPressed: c.canPay ? c.pay : null,
-                style: FilledButton.styleFrom(
-                  backgroundColor: _accent,
-                  disabledBackgroundColor: _accent.withValues(alpha: .35),
-                  disabledForegroundColor: Colors.white70,
-                  minimumSize: const Size(0, 46),
+              if (c.isSalesPlan)
+                const _ContactTeam(compact: true)
+              else
+                AppFilledButton.icon(
+                  onPressed: c.canPay ? c.pay : null,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _accent,
+                    disabledBackgroundColor: _accent.withValues(alpha: .35),
+                    disabledForegroundColor: Colors.white70,
+                    minimumSize: const Size(0, 46),
+                  ),
+                  icon: Icon(
+                    c.isProcessing.value
+                        ? Icons.hourglass_top_rounded
+                        : Icons.lock_outline,
+                    size: 18,
+                  ),
+                  label: Text(c.isProcessing.value ? 'Processing…' : 'Pay now'),
                 ),
-                icon: Icon(
-                  c.isProcessing.value
-                      ? Icons.hourglass_top_rounded
-                      : Icons.lock_outline,
-                  size: 18,
-                ),
-                label: Text(c.isProcessing.value ? 'Processing…' : 'Pay now'),
-              ),
             ],
           ),
         ),
       );
     });
+  }
+}
+
+// ============================================================
+// CONTACT OUR TEAM (enterprise / custom plan: no payment in the app)
+// ============================================================
+
+void _contactTeam() => launchUrl(
+  Uri.parse(PlanBuilderController.salesWhatsappUrl),
+  mode: LaunchMode.externalApplication,
+);
+
+class _ContactTeam extends StatelessWidget {
+  const _ContactTeam({this.compact = false});
+
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    return AppFilledButton.icon(
+      onPressed: _contactTeam,
+      style: FilledButton.styleFrom(
+        backgroundColor: _accent,
+        minimumSize: compact ? const Size(0, 46) : const Size.fromHeight(48),
+      ),
+      icon: const Icon(Icons.chat_outlined, size: 18),
+      label: const Text('Contact our team'),
+    );
   }
 }
 

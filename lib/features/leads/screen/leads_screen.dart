@@ -1,7 +1,8 @@
 // ============================================================
 // LEADS SCREEN  (bottom tab: Leads)
 //
-//   header  : ← Leads (total leads)      } hides when scrolling down,
+//   header  : ← Leads (total)  [+ Add lead] [⋮ Export, Import CSV]
+//                                        } hides when scrolling down,
 //   search  : name, phone, source  [⚙ 3] } comes back when scrolling up
 //             (filter button with count is inside the search bar)
 //   tabs    : All Leads | Contact | Converted | Hot  (stay pinned on top)
@@ -16,9 +17,13 @@
 // Logic is the same as before: LeadsController / DashboardController do all the work.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/bottom_nav_controller.dart';
 import 'package:eazotel/features/leads/controller/leads_controller.dart';
+import 'package:eazotel/features/leads/screen/widgets/add_lead_sheet.dart';
+import 'package:eazotel/features/leads/screen/widgets/export_leads_sheet.dart';
+import 'package:eazotel/features/leads/screen/widgets/import_leads_sheet.dart';
 import 'package:eazotel/features/leads/screen/widgets/lead_card.dart';
 import 'package:eazotel/features/leads/screen/widgets/leads_empty_state.dart';
 import 'package:eazotel/features/leads/screen/widgets/leads_filter_screen.dart';
@@ -236,6 +241,8 @@ class _Header extends StatelessWidget {
                     child: Text(
                       text,
                       key: ValueKey(text),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: p.subText, fontSize: 12.5),
                     ),
                   );
@@ -243,7 +250,64 @@ class _Header extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(width: 8),
+          AppButton(
+            label: 'Add lead',
+            icon: Icons.add_rounded,
+            size: AppButtonSize.small,
+            onPressed: () => showAddLeadSheet(context),
+          ),
+          AppIconButton(
+            icon: Icons.more_vert_rounded,
+            tooltip: 'Export or import leads',
+            color: p.text,
+            onPressed: () => _openMore(context),
+          ),
         ],
+      ),
+    );
+  }
+
+  void _openMore(BuildContext context) {
+    final hasLeads = leadsController.allLeads.isNotEmpty;
+
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      builder: (sheet) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppButton(
+              label: 'Export leads',
+              icon: Icons.download_rounded,
+              variant: AppButtonVariant.secondary,
+              expand: true,
+              onPressed: hasLeads
+                  ? () {
+                      Navigator.pop(sheet);
+                      showExportLeadsSheet(
+                        context,
+                        sources: leadsController.selectedSources.toList(),
+                        stages: leadsController.selectedStages.toList(),
+                      );
+                    }
+                  : null,
+            ),
+            const SizedBox(height: 10),
+            AppButton(
+              label: 'Import CSV',
+              icon: Icons.upload_rounded,
+              variant: AppButtonVariant.secondary,
+              expand: true,
+              onPressed: () {
+                Navigator.pop(sheet);
+                showImportLeadsSheet(context);
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

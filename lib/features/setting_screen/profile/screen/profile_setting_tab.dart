@@ -1,11 +1,13 @@
 // ============================================================
 // PROFILE SETTING TAB  (Settings > Profile)
 //
-// Four cards stacked (all in the widgets/ folder):
-//   1. profile_card           : user / organization / contact
-//   2. profile_hotels_card    : list of hotels
-//   3. profile_urls_card      : landing pages + websites
-//   4. profile_password_card  : password badalna
+// Cards stacked (all in the widgets/ folder):
+//   1. profile_card                 : user / organization / contact
+//   2. profile_hotels_card          : list of hotels
+//   3. profile_marketing_email_card : sender of email campaigns
+//   4. profile_urls_card            : landing pages + websites
+//   5. profile_lead_webhooks_card   : URLs + keys for forms and ads
+//   6. profile_password_card        : password badalna
 // Theme (Appearance) and Log out moved to the Settings menu
 // (SettingTab.appearance, SettingLogoutRow in screen/widgets/setting_menu.dart).
 // ============================================================
@@ -16,6 +18,8 @@ import 'package:get/get.dart';
 
 import '../controller/profile_setting_controller.dart';
 import 'widgets/profile_hotels_card.dart';
+import 'widgets/profile_lead_webhooks_card.dart';
+import 'widgets/profile_marketing_email_card.dart';
 import 'widgets/profile_password_card.dart';
 import 'widgets/profile_card.dart';
 import 'widgets/profile_urls_card.dart';
@@ -42,7 +46,11 @@ class ProfileSettingTab extends StatelessWidget {
                 SizedBox(height: gap),
                 SettingHotelsCard(controller: controller, r: r),
                 SizedBox(height: gap),
+                SettingMarketingEmailCard(controller: controller),
+                SizedBox(height: gap),
                 SettingUrlsCard(controller: controller, r: r),
+                SizedBox(height: gap),
+                SettingLeadWebhooksCard(controller: controller),
                 SizedBox(height: gap),
                 SettingPasswordCard(controller: controller),
                 SizedBox(height: gap + 8),

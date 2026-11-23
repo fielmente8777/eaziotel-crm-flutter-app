@@ -1,5 +1,6 @@
 import 'package:eazotel/features/whatsapp/models/WhatsappMessagesResponseModel.dart';
 import 'package:eazotel/features/whatsapp/models/WhatsappSocketMessageModel.dart';
+import 'package:eazotel/features/whatsapp/models/whatsapp_send_failure.dart';
 
 // ============================================================
 // WHATSAPP MESSAGE ITEM
@@ -160,6 +161,69 @@ class WhatsappMessageItem {
   }
 
   // ============================================================
+  // SEND FAILED (web: sendFailure.js, chatUtils buildResendPayload)
+  // ============================================================
+
+  bool get isFailed => !isIncoming && status?.toLowerCase() == 'failed';
+
+  WhatsappSendFailure get sendFailure =>
+      WhatsappSendFailure.fromJson(raw['failure']);
+
+  /// What to send again, null if it can't be resent. Media needs the server's
+  /// id: a message only on the phone has a temp one until the chat reloads.
+  Map<String, dynamic>? resendPayload(String phone) {
+    switch (type) {
+      case 'text':
+        return {'phone': phone, 'text': body};
+      case 'image':
+      case 'video':
+      case 'document':
+      case 'audio':
+        final file = media is Map ? media as Map : const {};
+        final mediaId = file['id']?.toString() ?? '';
+        if (mediaId.isEmpty || mediaId.startsWith('temp')) return null;
+        return {
+          'phone': phone,
+          'file': {'mediaId': mediaId, 'mimetype': file['mimeType']},
+        };
+      case 'template':
+        final outer = raw['template'];
+        final template = outer is Map ? outer['template'] : null;
+        if (template is! Map) return null;
+
+        List<dynamic> parameters(String kind) {
+          final components = template['components'];
+          if (components is! List) return const [];
+          for (final c in components.whereType<Map>()) {
+            if (c['type']?.toString().toLowerCase() == kind &&
+                c['parameters'] is List) {
+              return c['parameters'] as List;
+            }
+          }
+          return const [];
+        }
+
+        final language = template['language'];
+        final header = parameters('header');
+        return {
+          'phone': phone,
+          'templateName': template['name'],
+          'templateLanguage': language is Map ? language['code'] : language,
+          'templateParams': parameters(
+            'body',
+          ).map((p) => p is Map ? p['text'] : p).toList(),
+          'templateParamsHeader': header.isEmpty ? null : header.first,
+        };
+      case 'interactive':
+        final interactive = raw['interactive'];
+        if (interactive == null) return null;
+        return {'phone': phone, 'interactive': interactive};
+      default:
+        return null;
+    }
+  }
+
+  // ============================================================
   // INCOMING
   // ============================================================
 
@@ -282,6 +346,20 @@ class WhatsappMessageItem {
   }
 
   String get templateName => _template?['name']?.toString() ?? '';
+
+  /// All the text of this message in one string, for in-chat search.
+  String get searchText => [
+    body ?? '',
+    caption,
+    fileName,
+    templateName,
+    quotedText,
+    (raw['button'] is Map) ? buttonText : '',
+  ].where((s) => s.trim().isNotEmpty).join(' ').toLowerCase();
+
+  /// true if this message's text contains [query] (already lower-cased)
+  bool matchesSearch(String query) =>
+      query.isEmpty ? false : searchText.contains(query);
 
   /// The first HEADER parameter of the template:
   /// (type: image | video | document | text, url / text, filename)

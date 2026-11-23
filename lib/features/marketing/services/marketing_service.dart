@@ -179,12 +179,20 @@ class MarketingService {
 
   /// [template] = templateId, templateName, templateCategory,
   /// templateLanguage, templateParams, templateParamsHeader
+  ///
+  /// [recipients] (import mode, like the web "Import contacts"): a list of
+  /// `{name, phone}` from an Excel / CSV file. When set, [includeCrm] says
+  /// whether the chosen [source]'s CRM contacts are added on top.
   static Future<void> createWhatsappCampaign({
     required String hid,
     required String name,
     required Map<String, dynamic> template,
     String source = '',
+    List<Map<String, String>>? recipients,
+    bool includeCrm = false,
   }) async {
+    final importMode = recipients != null && recipients.isNotEmpty;
+
     await _send(
       'CREATE WHATSAPP CAMPAIGN',
       'POST',
@@ -192,7 +200,12 @@ class MarketingService {
       {
         'campaignName': name,
         'template': template,
-        if (source.isNotEmpty) 'source': source,
+        if (importMode) ...{
+          'recipients': recipients,
+          'includeCrm': includeCrm,
+          if (includeCrm && source.isNotEmpty) 'source': source,
+        } else if (source.isNotEmpty)
+          'source': source,
       },
     );
   }

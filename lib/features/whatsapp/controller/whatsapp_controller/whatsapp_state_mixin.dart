@@ -94,6 +94,11 @@ mixin WhatsappStateMixin on GetxController {
 
   final RxString currentConversationId = ''.obs;
 
+  // A status that came before the send's answer gave the message its id;
+  // updateMessageId picks it up.
+  static const _maxEarlyStatuses = 50;
+  final Map<String, Map<String, dynamic>> _earlyStatuses = {};
+
   /// A new incoming message arrived (and that chat is not open).
   /// The app's notifications (bell + banner) listen to this.
   void Function(

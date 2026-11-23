@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:eazotel/core/constants/api_base_url.dart';
 import 'package:eazotel/core/constants/api_endpoints.dart';
 
+import '../models/balance_alert_model.dart';
 import '../models/call_model.dart';
 
 class CallService {
@@ -18,9 +19,14 @@ class CallService {
     required String hid,
     required int page,
     int limit = 20,
+    String? search,
   }) async {
+    final query = search == null || search.isEmpty
+        ? ''
+        : '&search=${Uri.encodeQueryComponent(search)}';
+
     final response = await ApiClient.get(
-      '${CallApiEndpoint.getAll}?hid=$hid&page=$page&limit=$limit',
+      '${CallApiEndpoint.getAll}?hid=$hid&page=$page&limit=$limit$query',
       authenticated: true,
       baseUrl: BaseUrl.production2,
     );
@@ -133,6 +139,24 @@ class CallService {
       }
     } catch (_) {}
     return null;
+  }
+
+  /// GET /api/v1/call/balance-alert
+  /// The server decides what this user should be told (level + audience).
+  Future<BalanceAlert> getBalanceAlert() async {
+    final response = await ApiClient.get(
+      CallApiEndpoint.balanceAlert,
+      authenticated: true,
+      baseUrl: BaseUrl.production2,
+    );
+
+    final json = jsonDecode(response.body);
+    final result = json is Map ? json['result'] : null;
+    final doc = result is Map ? result['doc'] : null;
+
+    return doc is Map
+        ? BalanceAlert.fromJson(Map<String, dynamic>.from(doc))
+        : const BalanceAlert(level: 'none');
   }
 
   // ============================================================
