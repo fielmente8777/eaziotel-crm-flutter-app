@@ -14,6 +14,7 @@
 // press scale 0.97, selection haptic.
 // ============================================================
 
+import 'package:eazotel/common/utils/follow_up_stage.dart';
 import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/features/dashboard_screen/models/ProfileMembersModel.dart';
 import 'package:eazotel/features/leads/screen/widgets/leads_style.dart';
@@ -50,9 +51,11 @@ class WhatsappLeadFilterWidget extends StatelessWidget {
         // ---------- STAGE ----------
         _title(p, 'STAGE', Icons.flag_outlined),
         Obx(() {
-          final current = controller.selectedStage.value.trim().isNotEmpty
-              ? controller.selectedStage.value.trim()
-              : (status?.trim() ?? '');
+          final current = stageValue(
+            controller.selectedStage.value.trim().isNotEmpty
+                ? controller.selectedStage.value
+                : (status ?? ''),
+          );
 
           return Wrap(
             spacing: 8,
@@ -60,11 +63,18 @@ class WhatsappLeadFilterWidget extends StatelessWidget {
             children: [
               for (final stage in controller.stageList)
                 _Pill(
-                  label: stage,
-                  color: LeadsStyle.stage(stage),
-                  selected: stage == current,
+                  label: stage.label,
+                  color: LeadsStyle.stage(stage.label),
+                  selected: stage.value == current,
                   dot: true,
-                  onTap: () => controller.onStageChanged(stage),
+                  // a follow-up round needs a date: the picker opens and
+                  // saves round + date together (cancel = nothing changes)
+                  onTap: () => isFollowUpStage(stage.value)
+                      ? controller.selectFollowUpDateTime(
+                          context,
+                          stage: stage.value,
+                        )
+                      : controller.onStageChanged(stage.value),
                 ),
             ],
           );

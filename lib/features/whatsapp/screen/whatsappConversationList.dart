@@ -1,3 +1,4 @@
+import 'package:eazotel/common/utils/follow_up_stage.dart';
 import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
@@ -450,24 +451,27 @@ class ConversationList extends StatelessWidget {
       // FILTERED + SOCKET SORTED CHATS
       // ----------------------------------------------------------
       final chats = controller.filteredChats.toList();
+      final bool windowTab = controller.selectedTab.value == kWhatsappWindowTab;
 
-      chats.sort((a, b) {
-        final socketA = controller.latestSocketMessagesByConversation[a.id];
-        final socketB = controller.latestSocketMessagesByConversation[b.id];
+      // 24h open tab keeps its closing-soonest order
+      if (!windowTab)
+        chats.sort((a, b) {
+          final socketA = controller.latestSocketMessagesByConversation[a.id];
+          final socketB = controller.latestSocketMessagesByConversation[b.id];
 
-        if (socketA == null && socketB == null) return 0;
-        if (socketA == null) return 1;
-        if (socketB == null) return -1;
+          if (socketA == null && socketB == null) return 0;
+          if (socketA == null) return 1;
+          if (socketB == null) return -1;
 
-        final dateA =
-            DateTime.tryParse(socketA.createdAt ?? '') ??
-            DateTime.fromMillisecondsSinceEpoch(0);
-        final dateB =
-            DateTime.tryParse(socketB.createdAt ?? '') ??
-            DateTime.fromMillisecondsSinceEpoch(0);
+          final dateA =
+              DateTime.tryParse(socketA.createdAt ?? '') ??
+              DateTime.fromMillisecondsSinceEpoch(0);
+          final dateB =
+              DateTime.tryParse(socketB.createdAt ?? '') ??
+              DateTime.fromMillisecondsSinceEpoch(0);
 
-        return dateB.compareTo(dateA);
-      });
+          return dateB.compareTo(dateA);
+        });
 
       // ----------------------------------------------------------
       // EMPTY
@@ -480,7 +484,9 @@ class ConversationList extends StatelessWidget {
           _StateMessage(
             icon: Icons.forum_outlined,
             color: WaPalette.green,
-            title: tab == 0
+            title: tab == kWhatsappWindowTab
+                ? 'No open 24h windows'
+                : tab == 0
                 ? 'No active conversations'
                 : tab == 1
                 ? 'No inactive conversations'
@@ -566,9 +572,12 @@ class ConversationList extends StatelessWidget {
                 phone: chat.phone,
                 message: message,
                 time: time,
-                status: chat.status,
+                // shown name of the stage ("Follow Up 2" -> "Follow up 2")
+                status: stageLabel(chat.status),
                 unreadCount: unreadCount,
                 isLive: socketMessage != null,
+                // "Closes in 3h 12m" on the 24h open tab
+                windowLeft: windowTab ? controller.windowLeft(chat) : null,
                 isSelected: isSelected,
                 onLongPress: () =>
                     controller.toggleConversationSelection(chat.id),
@@ -626,40 +635,72 @@ class ActionTab extends StatelessWidget {
       child: Obx(() {
         final int selectedTab = controller.selectedTab.value;
 
-        return Row(
-          children: [
-            Expanded(
-              child: _TabButton(
-                title: 'Active',
-                count: controller.activeCount,
-                selected: selectedTab == 0,
-                theme: theme,
-                onTap: () => controller.changeTab(0),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _TabButton(
-                title: 'Inactive',
-                count: controller.inactiveCount,
-                selected: selectedTab == 1,
-                theme: theme,
-                onTap: () => controller.changeTab(1),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _TabButton(
-                title: 'Converted',
-                count: controller.convertedCount,
-                selected: selectedTab == 2,
-                theme: theme,
-                onTap: () => controller.changeTab(2),
-              ),
-            ),
-          ],
+        final tabs = [
+          (kWhatsappWindowTab, '24h open', controller.windowOpenCount),
+          (0, 'Active', controller.activeCount),
+          (1, 'Inactive', controller.inactiveCount),
+          (2, 'Converted', controller.convertedCount),
+        ];
+
+        // 4 tabs don't fit a phone width: they scroll sideways
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final (i, t) in tabs.indexed) ...[
+                if (i > 0) const SizedBox(width: 10),
+                _TabButton(
+                  title: t.$2,
+                  count: t.$3,
+                  selected: selectedTab == t.$1,
+                  theme: theme,
+                  onTap: () => controller.changeTab(t.$1),
+                ),
+              ],
+            ],
+          ),
         );
       }),
+    );
+  }
+}
+
+// ================================================================
+// REPLY WINDOW LEFT ("Closes in 3h 12m")
+// ================================================================
+
+class _WindowLeft extends StatelessWidget {
+  const _WindowLeft({required this.left});
+
+  final Duration left;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = WaPalette(context);
+    final minutes = left.inMinutes;
+    final text = minutes < 1
+        ? 'Closes in under a minute'
+        : minutes < 60
+        ? 'Closes in ${minutes}m'
+        : 'Closes in ${minutes ~/ 60}h ${minutes % 60}m';
+    final color = left <= const Duration(hours: 2)
+        ? const Color(0xFFF59E0B)
+        : WaPalette.green;
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.timer_outlined, size: 14, color: p.onTint(color)),
+        const SizedBox(width: 4),
+        Text(
+          text,
+          style: TextStyle(
+            color: p.onTint(color),
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -696,7 +737,7 @@ class _TabButton extends StatelessWidget {
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             curve: kEaseOut,
-            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
             decoration: BoxDecoration(
               color: selected ? WaPalette.green : p.card,
               borderRadius: BorderRadius.circular(12),
@@ -711,19 +752,17 @@ class _TabButton extends StatelessWidget {
                     ]
                   : null,
             ),
+            // natural width: the tabs sit in a sideways scroll
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Flexible(
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: selected ? Colors.white : p.text,
-                      fontSize: 13,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    ),
+                Text(
+                  title,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: selected ? Colors.white : p.text,
+                    fontSize: 13,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -817,6 +856,7 @@ class _ChatTile extends StatelessWidget {
     required this.isSelected,
     required this.onTap,
     required this.onLongPress,
+    this.windowLeft,
   });
 
   final String name;
@@ -829,6 +869,9 @@ class _ChatTile extends StatelessWidget {
   final bool isSelected;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
+
+  /// time left in the 24 h reply window (only on the 24h open tab)
+  final Duration? windowLeft;
 
   @override
   Widget build(BuildContext context) {
@@ -984,6 +1027,12 @@ class _ChatTile extends StatelessWidget {
                             ],
                           ],
                         ),
+
+                        // REPLY WINDOW (amber when 2 h or less, like web)
+                        if (windowLeft != null) ...[
+                          const SizedBox(height: 8),
+                          _WindowLeft(left: windowLeft!),
+                        ],
 
                         // STATUS
                         if (status.trim().isNotEmpty) ...[

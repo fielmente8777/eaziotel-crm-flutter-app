@@ -1,3 +1,5 @@
+import 'package:eazotel/common/utils/follow_up_stage.dart';
+import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:eazotel/core/api/apiexception/api_exception.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/headerLocationController.dart';
@@ -225,6 +227,16 @@ class CallsController extends GetxController {
     DateTime? followUpDate,
   }) async {
     if (call.valueOf(field) == value && followUpDate == null) return;
+    // a Follow Up without a date can't be followed up
+    if (field == CallField.stage &&
+        isFollowUpStage(value) &&
+        followUpDate == null) {
+      AppSnackbar.info(
+        'Pick a follow-up date',
+        message: 'Follow Up needs a date.',
+      );
+      return;
+    }
 
     final index = calls.indexWhere((c) => c.id == call.id);
 

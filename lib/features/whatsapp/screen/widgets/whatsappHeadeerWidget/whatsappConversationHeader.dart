@@ -212,6 +212,8 @@ class WhatsappConversationHeader extends StatelessWidget
               name: chat.name, // the name field in the model
               status: chat.status,
               assignedTo: chat.assignedTo,
+              turnAwayCode: chat.turnAwayCode,
+              followUpDate: chat.followUpDate,
             );
           },
           icon: const Icon(Icons.more_vert),
@@ -242,15 +244,21 @@ void showWhatsappFilterSheet({
   String? name,
   String? status,
   String? assignedTo,
+  String? turnAwayCode,
+  String? followUpDate,
 }) {
+  final latest = WhatsappLeadFilterController.latest(conversationId);
   final controller = WhatsappLeadFilterController(
     conversationId: conversationId,
     hid: hid,
     ndid: ndid,
     contact: contact,
     name: name,
-    status: status,
-    assignee: assignedTo,
+    // values saved in this sheet earlier win over the chat's old ones
+    status: latest.status ?? status,
+    assignee: latest.assignee ?? assignedTo,
+    turnAwayCode: latest.turnAwayCode ?? turnAwayCode,
+    followUpDate: latest.followUpDate ?? followUpDate,
   );
 
   final title = name?.trim().isNotEmpty == true ? name!.trim() : contact;
@@ -365,7 +373,7 @@ void showWhatsappFilterSheet({
                   child: WhatsappLeadFilterWidget(
                     controller: controller,
                     status: status,
-                    assignedTo: assignedTo,
+                    assignedTo: latest.assignee ?? assignedTo,
                   ),
                 ),
               ),

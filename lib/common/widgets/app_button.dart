@@ -49,6 +49,9 @@ class AppButton extends StatelessWidget {
   final String label;
   final IconData? icon;
 
+  /// A widget in place of [icon] (e.g. a coloured logo); side-by-side layout only
+  final Widget? leading;
+
   /// null = disabled
   final VoidCallback? onPressed;
 
@@ -72,6 +75,7 @@ class AppButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.leading,
     this.variant = AppButtonVariant.primary,
     this.size = AppButtonSize.medium,
     this.loading = false,
@@ -220,7 +224,10 @@ class AppButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          if (icon != null) ...[
+          if (leading != null) ...[
+            leading!,
+            const SizedBox(width: 8),
+          ] else if (icon != null) ...[
             Icon(icon, size: _fontSize + 4, color: foreground),
             const SizedBox(width: 8),
           ],

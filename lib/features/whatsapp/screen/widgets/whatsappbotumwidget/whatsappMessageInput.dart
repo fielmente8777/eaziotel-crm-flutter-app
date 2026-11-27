@@ -1,10 +1,11 @@
-import 'package:eazotel/common/widgets/spacing.dart';
+import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/features/whatsapp/controller/WhatsappConversationMesseg.dart';
 import 'package:eazotel/features/whatsapp/controller/whatsappController.dart';
 import 'package:eazotel/features/whatsapp/models/whatsappMessegesLeads.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/whatsappbotumwidget/whatsappLocationPicker.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/whatsappbotumwidget/whatsappTemplate.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/whatsappbotumwidget/whatsappTemplateParams.dart';
+import 'package:eazotel/features/whatsapp/screen/widgets/whatsappbotumwidget/whatsapp_quick_reply_sheet.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/whatsapp_ui.dart';
 import 'package:flutter/material.dart';
@@ -197,7 +198,7 @@ class WhatsappMessageInput extends StatelessWidget {
                         width: 1,
                       ),
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: DropdownButtonHideUnderline(
                       child: DropdownButton<String>(
                         value: validValue,
@@ -216,13 +217,14 @@ class WhatsappMessageInput extends StatelessWidget {
                           color: isDark
                               ? TAppColors.darkText
                               : TAppColors.lightText,
-                          fontSize: 16,
+                          fontSize: 14,
                         ),
                         items: [
                           DropdownMenuItem<String>(
                             value: '',
                             child: Text(
-                              flows.isEmpty ? 'No forms found' : 'Select Form',
+                              flows.isEmpty ? 'No forms' : 'Form',
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           for (final item in flows)
@@ -250,55 +252,101 @@ class WhatsappMessageInput extends StatelessWidget {
                 }),
               ),
 
-            const SizedBox(width: 12),
+            if (isWithin24Hours) const SizedBox(width: 8),
 
             Expanded(
-              child: InkWell(
-                onTap: () {
-                  _showWhatsappTemplatePopup(context);
-                },
-                child: Container(
-                  alignment: Alignment.center,
-                  height: 44,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: isDark ? TAppColors.darkCard : Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: isDark
-                          ? TAppColors.darkBorder
-                          : TAppColors.lightBorder,
-                      width: 1,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.message_outlined,
-                        color: isDark
-                            ? TAppColors.darkText
-                            : TAppColors.lightText,
-                      ),
-                      HSpace(width: 12),
-                      Text(
-                        'Template',
-                        style: TextStyle(
-                          color: isDark
-                              ? TAppColors.darkText
-                              : TAppColors.lightText,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ],
+              child: _footerButton(
+                context,
+                icon: Icons.message_outlined,
+                label: 'Template',
+                onTap: () => _showWhatsappTemplatePopup(context),
+              ),
+            ),
+
+            // saved replies can only go out inside the 24 hour window (web)
+            if (isWithin24Hours) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: Obx(
+                  () => _footerButton(
+                    context,
+                    icon: Icons.quickreply_outlined,
+                    label: 'Quick reply',
+                    loading: controller.isQuickReplySending.value,
+                    onTap: () => _openQuickReplies(context),
                   ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  Widget _footerButton(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool loading = false,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final color = isDark ? TAppColors.darkText : TAppColors.lightText;
+    return PressScale(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        onTap: loading ? null : onTap,
+        child: Container(
+          alignment: Alignment.center,
+          height: 44,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          decoration: BoxDecoration(
+            color: isDark ? TAppColors.darkCard : Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isDark ? TAppColors.darkBorder : TAppColors.lightBorder,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              loading
+                  ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: WaPalette.green,
+                      ),
+                    )
+                  : Icon(icon, color: color, size: 19),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: color, fontSize: 14),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // QUICK REPLIES (web Composer "Send a quick reply")
+  // ============================================================
+
+  Future<void> _openQuickReplies(BuildContext context) async {
+    final reply = await showWhatsappQuickReplySheet(
+      context,
+      hid: whatsappController.hid,
+    );
+    if (reply != null) await controller.sendQuickReply(reply);
   }
 
   // ============================================================

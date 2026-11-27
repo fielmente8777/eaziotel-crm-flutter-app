@@ -2,9 +2,10 @@
 // RICH PUSH NOTIFICATION (Android)
 // The server sends data-only pushes, so the app draws them itself
 // (also when the app is closed, from firebaseBackgroundHandler):
-//   whatsapp - chat style, new messages of one chat stack in one
-//              notification, Reply (typed in the notification) /
-//              Mark as read, both without opening the app
+//   whatsapp - compact like other apps: bold name + the message; more
+//              unread = "Name (3)" with one line per message (inbox style),
+//              Reply (typed in the notification) / Mark as read, both
+//              without opening the app
 //   lead     - name, phone, source, campaign, Call / View lead
 //   call     - missed call, Call back / View calls
 //   followup - reminder, Call / Open
@@ -17,6 +18,7 @@ import 'dart:ui' as ui;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class PushNotificationUi {
@@ -92,7 +94,11 @@ class PushNotificationUi {
     final phone = (data['phone'] ?? '').trim();
     final entity = data['entityId'] ?? data['notificationId'] ?? title;
     final payload = Uri(queryParameters: data).query;
-    final avatar = await _avatar(name.isNotEmpty ? name : title);
+    final avatar = category == 'whatsapp'
+        ? null
+        : await _avatar(name.isNotEmpty ? name : title);
+    var shownTitle = title;
+    var shownBody = body;
 
     final hasPhone = phone.isNotEmpty;
     StyleInformation style;
@@ -103,44 +109,37 @@ class PushNotificationUi {
 
     if (category == 'whatsapp') {
       id = stableId('wa:$entity');
-      final sender = Person(
-        name: name.isNotEmpty ? name : (hasPhone ? '+$phone' : 'Guest'),
-        key: phone.isNotEmpty ? phone : entity,
-        important: true,
-        icon: avatar == null ? null : ByteArrayAndroidIcon(avatar),
-      );
-      // keep the earlier messages of this chat that are still showing
-      final android = local
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >();
-      // unread = guest messages since the hotel's last reply (server);
-      // 1 = a reply was sent, so start a fresh stack
-      final old = data['unread'] == '1'
-          ? null
-          : await android
-                ?.getActiveNotificationMessagingStyle(id: id)
-                .catchError((_) => null);
+      final who = name.isNotEmpty ? name : (hasPhone ? '+$phone' : 'Guest');
       final text = (data['preview'] ?? '').isNotEmpty
           ? data['preview']!
           : body.replaceFirst(RegExp(r'^[^:]+:\s*'), '');
-      final messages = [
-        ...?old?.messages,
-        Message(text, DateTime.now(), sender),
-      ];
+      // unread = guest messages since the hotel's last reply (server);
+      // 1 = a reply was sent, so start fresh
+      final lines = await _chatLines(id, text, fresh: data['unread'] == '1');
       // exact unread count of the chat from the server
-      // (conversation.unread_count); without it, what is stacked here
-      unreadCount = int.tryParse(data['unread'] ?? '') ?? messages.length;
+      // (conversation.unread_count); without it, what is kept here
+      unreadCount = int.tryParse(data['unread'] ?? '') ?? lines.length;
       if (unreadCount < 1) unreadCount = 1;
-      // show only the unread ones (chat read on the web -> older ones go),
-      // at most the last 7
+      // only the unread ones (chat read on the web -> older ones go), max 7
       final keep = unreadCount < 7 ? unreadCount : 7;
-      style = MessagingStyleInformation(
-        const Person(name: 'You'),
-        messages: messages.length > keep
-            ? messages.sublist(messages.length - keep)
-            : messages,
-      );
+      final shown = lines.length > keep
+          ? lines.sublist(lines.length - keep)
+          : lines;
+      shownTitle = unreadCount > 1 ? '$who ($unreadCount)' : who;
+      shownBody = text;
+      style = shown.length > 1
+          ? InboxStyleInformation(
+              [for (final l in shown) _esc(l)],
+              htmlFormatLines: true,
+              contentTitle: '<b>${_esc(shownTitle)}</b>',
+              htmlFormatContentTitle: true,
+            )
+          : BigTextStyleInformation(
+              _esc(text),
+              htmlFormatBigText: true,
+              contentTitle: '<b>${_esc(who)}</b>',
+              htmlFormatContentTitle: true,
+            );
       // like WhatsApp: both work without opening the app
       // (PushService.handleAction)
       actions = [
@@ -202,6 +201,17 @@ class PushNotificationUi {
             showsUserInterface: true,
           ),
       ];
+      // owner's notification with a picture (gian fcm.broadcast.service.ts)
+      final picture = await _picture(data['image'] ?? '');
+      if (picture != null) {
+        style = BigPictureStyleInformation(
+          ByteArrayAndroidBitmap(picture),
+          contentTitle: '<b>${_esc(title)}</b>',
+          htmlFormatContentTitle: true,
+          summaryText: _esc(body),
+          htmlFormatSummaryText: true,
+        );
+      }
       androidCategory = followUp
           ? AndroidNotificationCategory.reminder
           : category == 'call'
@@ -211,8 +221,8 @@ class PushNotificationUi {
 
     await local.show(
       id: id,
-      title: title,
-      body: body,
+      title: shownTitle,
+      body: shownBody,
       payload: payload,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
@@ -233,11 +243,47 @@ class PushNotificationUi {
           category: androidCategory,
           groupKey: channel.id,
           when: DateTime.now().millisecondsSinceEpoch,
-          subText: unreadCount > 1 ? '$unreadCount new messages' : null,
+          subText: null,
           number: unreadCount > 1 ? unreadCount : null,
         ),
       ),
     );
+  }
+
+  /// The picture of a push (https only), or null (no picture / slow / broken)
+  static Future<Uint8List?> _picture(String url) async {
+    if (!url.startsWith('https://')) return null;
+    try {
+      final r = await http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 8));
+      return r.statusCode == 200 && r.bodyBytes.isNotEmpty ? r.bodyBytes : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The last messages of one chat kept on the phone (prefs, shared with the
+  /// background isolate), newest last, at most 7. [fresh] starts over.
+  static Future<List<String>> _chatLines(
+    int id,
+    String text, {
+    bool fresh = false,
+  }) async {
+    final key = 'wa_lines:$id';
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.reload();
+      final lines = fresh
+          ? <String>[]
+          : (prefs.getStringList(key) ?? <String>[]);
+      lines.add(text);
+      final kept = lines.length > 7 ? lines.sublist(lines.length - 7) : lines;
+      await prefs.setStringList(key, kept);
+      return kept;
+    } catch (_) {
+      return [text];
+    }
   }
 
   static String _esc(String s) => s

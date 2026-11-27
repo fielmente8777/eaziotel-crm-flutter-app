@@ -117,6 +117,15 @@ class WhatsappConversationModel {
 
   final String? assignedTo;
 
+  /// lead fields saved on the chat (web ProfilePanel)
+  final String? turnAwayCode;
+  final String? followUpDate;
+
+  /// guest's last message (gian `lastInboundAt`) / chat opened by the guest:
+  /// the 24 h reply window runs from the newer one
+  final String? lastInboundAt;
+  final String? openedAt;
+
   WhatsappConversationModel({
     this.lastMessage,
     this.handling,
@@ -134,6 +143,10 @@ class WhatsappConversationModel {
     required this.updatedAt,
     required this.version,
     this.assignedTo,
+    this.turnAwayCode,
+    this.followUpDate,
+    this.lastInboundAt,
+    this.openedAt,
   });
 
   factory WhatsappConversationModel.fromJson(Map<String, dynamic> json) {
@@ -173,8 +186,28 @@ class WhatsappConversationModel {
           ? json['__v']
           : int.tryParse(json['__v']?.toString() ?? '0') ?? 0,
 
-      assignedTo: json['assignedTo']?.toString() ?? 'select',
+      // same order as web getConversationAssignee: the dashboard saves
+      // `assignee`, old server code wrote `assigneTo` (sic)
+      assignedTo:
+          _firstText([
+            json['assignee'],
+            json['assigneTo'],
+            json['assignedTo'],
+          ]) ??
+          'select',
+      turnAwayCode: _firstText([json['turnAwayCode']]),
+      followUpDate: _firstText([json['followUpDate']]),
+      lastInboundAt: _firstText([json['lastInboundAt']]),
+      openedAt: _firstText([json['openedAt']]),
     );
+  }
+
+  static String? _firstText(List<dynamic> values) {
+    for (final v in values) {
+      final s = v?.toString().trim() ?? '';
+      if (s.isNotEmpty && s != 'null') return s;
+    }
+    return null;
   }
 
   Map<String, dynamic> toJson() {
@@ -195,6 +228,10 @@ class WhatsappConversationModel {
       'updatedAt': updatedAt,
       '__v': version,
       'assignedTo': assignedTo,
+      'turnAwayCode': turnAwayCode,
+      'followUpDate': followUpDate,
+      'lastInboundAt': lastInboundAt,
+      'openedAt': openedAt,
     };
   }
 }

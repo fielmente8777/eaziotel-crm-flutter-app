@@ -27,7 +27,11 @@ class DashboardScreen extends StatelessWidget {
     DashboardController(),
   );
   // final analysicController = Get.put(AnalytisController());
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  // static: the bottom nav makes a new DashboardScreen on every rebuild (the
+  // keyboard opening is one). A new GlobalKey each time rebuilt the whole page
+  // from scratch, so the hotel search field lost focus and its text.
+  static final GlobalKey<ScaffoldState> _scaffoldKey =
+      GlobalKey<ScaffoldState>();
 
   final LocationController locationController = Get.put(LocationController());
 

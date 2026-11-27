@@ -84,8 +84,14 @@ class WhatsappMediaController extends GetxController {
     return id != null && id.isNotEmpty && ndid != null && ndid!.isNotEmpty;
   }
 
+  /// a ready link (e.g. a quick reply's photo shown before the server answers)
+  String? get _readyUrl {
+    final url = _read('url') ?? _read('link');
+    return url != null && url.startsWith('http') ? url : null;
+  }
+
   String? get mediaUrl =>
-      _canBuildUrl ? '$_baseUrl/$mediaId/?ndid=$ndid' : null;
+      _canBuildUrl ? '$_baseUrl/$mediaId/?ndid=$ndid' : _readyUrl;
 
   bool get _supportsThumbnail =>
       type == WhatsappMediaType.image ||
@@ -94,6 +100,8 @@ class WhatsappMediaController extends GetxController {
 
   String? get thumbnailUrl => (_canBuildUrl && _supportsThumbnail)
       ? '$_baseUrl/$mediaId/thumbnail/?ndid=$ndid'
+      : (type == WhatsappMediaType.image || type == WhatsappMediaType.sticker)
+      ? _readyUrl
       : null;
 
   /// The document's original name (if the API gives it), otherwise a default.

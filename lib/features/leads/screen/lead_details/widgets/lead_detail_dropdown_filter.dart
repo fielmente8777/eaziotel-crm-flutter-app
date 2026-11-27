@@ -14,6 +14,7 @@
 // press scale 0.97, selection haptic.
 // ============================================================
 
+import 'package:eazotel/common/utils/follow_up_stage.dart';
 import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/features/dashboard_screen/models/ProfileMembersModel.dart';
 import 'package:eazotel/features/leads/controller/lead_details_filter_controller.dart';
@@ -62,7 +63,11 @@ class LeadDetailsFilterWidget extends StatelessWidget {
                   color: LeadsStyle.stage(stage),
                   selected: stage == current,
                   dot: true,
-                  onTap: () => controller.onStageChanged(stage),
+                  // Follow Up needs a date: the picker opens and saves
+                  // stage + date together (cancel = nothing changes)
+                  onTap: () => isFollowUpStage(stage)
+                      ? controller.selectFollowUpDateTime(context)
+                      : controller.onStageChanged(stage),
                 ),
             ],
           );

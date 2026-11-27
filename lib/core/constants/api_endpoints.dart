@@ -721,6 +721,23 @@ class PushApiEndpoint {
 
   /// POST {title?, body?, kind?} -> push to all phones of the logged-in user
   static const String test = '/api/v1/fcm/test';
+
+  // Owner only (gian PUSH_ADMIN_EMAILS): "Send notification" page.
+  // Answers {success, result} / {success: false, code, message}.
+
+  /// GET -> {allowed}
+  static const String broadcastAccess = '/api/v1/fcm/broadcast/access';
+
+  /// GET -> {users: [{email, name, ndid, hotelName, devices, platforms,
+  /// appVersion, lastSeenAt}], devices}
+  static const String broadcastAudience = '/api/v1/fcm/broadcast/audience';
+
+  /// POST {title, body, imageUrl?, url?, audience: all|users, emails?}
+  /// -> {broadcast}
+  static const String broadcastSend = '/api/v1/fcm/broadcast/send';
+
+  /// GET ?limit -> {items}
+  static const String broadcastHistory = '/api/v1/fcm/broadcast/history';
 }
 
 // ============================================================
@@ -891,4 +908,36 @@ class AiWalletApiEndpoint {
   /// POST {razorpay_order_id, razorpay_payment_id, razorpay_signature}
   /// -> result {credited, pending, alreadyProcessed, credits}
   static const String rechargeVerify = '$_base/recharge/verify';
+}
+
+/// Instagram DMs live chat (production2, gian `/api/v1/instagram`).
+/// Answers in `result`; web reference: redux/api/instagramApi.js
+class InstagramApiEndpoint {
+  InstagramApiEndpoint._();
+
+  static const String _base = '/api/v1/instagram';
+
+  /// GET ?hid -> result.accounts
+  static String accounts(String hid) => '$_base/accounts?hid=$hid';
+
+  /// GET ?hid -> result.conversations
+  static String conversations(String hid) => '$_base/conversations?hid=$hid';
+
+  /// GET -> result.messages | POST text / file / mediaUrl / sticker
+  static String messages(String conversationId) =>
+      '$_base/conversations/$conversationId/messages';
+
+  /// PATCH (unread_count = 0, "Seen" on Instagram)
+  static String read(String conversationId) =>
+      '$_base/conversations/$conversationId/read';
+
+  /// PATCH {mode: AI | HUMAN} -> result.handling
+  static String handling(String conversationId) =>
+      '$_base/conversations/$conversationId/handling';
+
+  /// POST {react: true | false} -> result.myReaction
+  static String react(String messageId) => '$_base/messages/$messageId/react';
+
+  /// GET ?hid -> result.config.enabled (Instagram AI agent on / off)
+  static String aiAgent(String hid) => '/api/v1/ai-agents/instagram?hid=$hid';
 }

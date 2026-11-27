@@ -77,6 +77,15 @@ class QuickReply {
   List<QuickReplyMedia> get videos => mediaOf('video');
   List<QuickReplyMedia> get documents => mediaOf('document');
 
+  /// items in the order they are sent (web sorts by `order`)
+  List<QuickReplyItem> get sortedItems {
+    final list = [...items];
+    if (list.any((i) => i.order >= 0)) {
+      list.sort((a, b) => a.order.compareTo(b.order));
+    }
+    return list;
+  }
+
   bool matches(String query) {
     final q = query.trim().toLowerCase();
     return q.isEmpty ||
@@ -117,10 +126,14 @@ class QuickReplyItem {
   final String text;
   final List<QuickReplyMedia> media;
 
+  /// send order (web sorts by it); -1 = not given
+  final int order;
+
   const QuickReplyItem({
     required this.type,
     this.text = '',
     this.media = const [],
+    this.order = -1,
   });
 
   static QuickReplyItem empty() => const QuickReplyItem(type: '');
@@ -131,6 +144,7 @@ class QuickReplyItem {
     return QuickReplyItem(
       type: (json['type'] ?? '').toString(),
       text: (json['text'] ?? '').toString(),
+      order: num.tryParse('${json['order'] ?? ''}')?.toInt() ?? -1,
       media: media is List
           ? media
                 .whereType<Map>()

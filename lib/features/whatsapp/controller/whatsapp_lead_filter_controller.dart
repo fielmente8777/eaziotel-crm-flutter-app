@@ -1,11 +1,22 @@
+import 'package:eazotel/common/utils/follow_up_stage.dart';
 import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/core/api/api_clint_servic.dart';
 import 'package:eazotel/core/constants/api_base_url.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/dashboard_screen/models/ProfileMembersModel.dart';
+import 'package:eazotel/features/whatsapp/controller/whatsappController.dart';
+import 'package:eazotel/features/whatsapp/models/whatsappMessegesLeads.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+
+/// Lead values of a chat that the "Update lead" sheet starts from
+typedef ChatLeadValues = ({
+  String? status,
+  String? assignee,
+  String? turnAwayCode,
+  String? followUpDate,
+});
 
 class WhatsappLeadFilterController extends GetxController {
   final DashboardController dashboardController =
@@ -26,9 +37,46 @@ class WhatsappLeadFilterController extends GetxController {
     this.name,
     String? status,
     String? assignee,
+    String? turnAwayCode,
+    String? followUpDate,
   }) {
-    selectedStage.value = status?.trim() ?? '';
+    // old chats may hold a label ("Open Queries"): keep the saved value
+    selectedStage.value = stageValue(status ?? '');
     selectedAttemptedBy.value = assignee?.trim() ?? '';
+    selectedTurnAwayCode.value = turnAwayCode?.trim() ?? '';
+    selectedFollowUpDate.value = DateTime.tryParse(
+      followUpDate ?? '',
+    )?.toLocal();
+  }
+
+  /// Fields saved from this sheet per chat, so it shows them when it opens
+  /// again (the chat object of the chat screen is not changed by a save).
+  /// A key with null = cleared on purpose.
+  static final Map<String, Map<String, String?>> _saved = {};
+
+  /// Newest known values: the chat list (updated on every save and reload),
+  /// else this session's saves. null = use what the chat screen passed.
+  static ChatLeadValues latest(String id) {
+    final list = Get.isRegistered<WhatsappController>()
+        ? Get.find<WhatsappController>().conversations
+        : const <WhatsappConversationModel>[];
+    final chat = list.firstWhereOrNull((c) => c.id == id);
+    if (chat != null) {
+      final who = chat.assignedTo?.trim() ?? '';
+      return (
+        status: chat.status.trim().isEmpty ? null : chat.status,
+        assignee: who.isEmpty || who == 'select' ? null : who,
+        turnAwayCode: chat.turnAwayCode,
+        followUpDate: chat.followUpDate,
+      );
+    }
+    final s = _saved[id] ?? const {};
+    return (
+      status: s['status'],
+      assignee: s['assignedTo'],
+      turnAwayCode: s['turnAwayCode'],
+      followUpDate: s['followUpDate'],
+    );
   }
 
   final selectedAttemptedBy = ''.obs;
@@ -36,24 +84,23 @@ class WhatsappLeadFilterController extends GetxController {
   final selectedTurnAwayCode = ''.obs;
   final Rxn<DateTime> selectedFollowUpDate = Rxn<DateTime>();
 
-  final List<String> stageList = [
-    'Open Queries',
-    'Contacted',
-    'Converted',
-    'Out Of Budget',
-    'Potential For Later',
-    'Quotation Provided',
-    'Dead Lead',
-    'Date Sold Out',
-    'Duplicate',
-    'Follow Up',
-    'Not Respond',
-    'Qualified',
-    'Not Qualified',
-    'Turn Away',
-    'Closure',
-    'Hot',
-  ];
+  /// Keep what was saved for this chat and update it in the chat list
+  /// (tabs like Converted read the status from there).
+  /// Keys: status, assignedTo, turnAwayCode, followUpDate.
+  void _remember(Map<String, String?> fields) {
+    _saved[conversationId] = {...?_saved[conversationId], ...fields};
+
+    if (!Get.isRegistered<WhatsappController>()) return;
+    final list = Get.find<WhatsappController>().conversations;
+    final i = list.indexWhere((c) => c.id == conversationId);
+    if (i < 0) return;
+    final json = list[i].toJson()..addAll(fields);
+    list[i] = WhatsappConversationModel.fromJson(json);
+  }
+
+  /// Same stages, labels and values as the web dashboard
+  /// (Follow up 1 / 2 / 3 are the follow-up rounds)
+  final List<LeadStage> stageList = leadStages;
 
   final List<String> turnAwayCodeList = [
     'GD',
@@ -129,6 +176,7 @@ class WhatsappLeadFilterController extends GetxController {
     });
 
     if (ok) {
+      _remember({'assignedTo': name});
       AppSnackbar.success('Assigned', message: 'Attempted by $name');
     } else {
       // put the old value back on screen
@@ -138,44 +186,77 @@ class WhatsappLeadFilterController extends GetxController {
   }
 
   // ============================================================
-  // STAGE
+  // STAGE (web ProfilePanel changeStage)
+  // A follow-up round needs a date first (date picker); any other stage
+  // clears the follow-up date.
   // ============================================================
   Future<void> onStageChanged(String stage) async {
     if (stage.trim().isEmpty) return;
+    if (isFollowUpStage(stage)) {
+      AppSnackbar.info(
+        'Pick a follow-up date',
+        message: 'A follow up needs a date and time.',
+      );
+      return;
+    }
+    final value = stageValue(stage);
     final previous = selectedStage.value;
-    selectedStage.value = stage;
+    final previousDate = selectedFollowUpDate.value;
+    selectedStage.value = value;
+    selectedFollowUpDate.value = null;
 
-    final ok = await updateLead({'status': stage});
+    final ok = await updateLead({'status': value, 'followUpDate': null});
     if (ok) {
-      AppSnackbar.success('Stage updated', message: stage);
+      _remember({'status': value, 'followUpDate': null});
+      AppSnackbar.success('Stage updated', message: stageLabel(value));
     } else {
       selectedStage.value = previous;
+      selectedFollowUpDate.value = previousDate;
       _failed('Could not change the stage');
     }
   }
 
   // ============================================================
-  // TURN AWAY CODE
+  // TURN AWAY CODE (web: stage Turn Away, follow-up cleared)
   // ============================================================
   Future<void> onTurnAwayCodeChanged(String code) async {
     if (code.trim().isEmpty) return;
     final previous = selectedTurnAwayCode.value;
+    final previousStage = selectedStage.value;
+    final previousDate = selectedFollowUpDate.value;
     selectedTurnAwayCode.value = code;
+    selectedStage.value = 'Turn Away';
+    selectedFollowUpDate.value = null;
 
-    final ok = await updateLead({'status': 'Turn Away', 'turnAwayCode': code});
+    final ok = await updateLead({
+      'status': 'Turn Away',
+      'followUpDate': null,
+      'turnAwayCode': code,
+    });
     if (ok) {
-      selectedStage.value = 'Turn Away';
-      AppSnackbar.success('Turned away', message: 'Code $code');
+      _remember({
+        'status': 'Turn Away',
+        'followUpDate': null,
+        'turnAwayCode': code,
+      });
+      AppSnackbar.success('Turn away code saved', message: 'Code $code');
     } else {
       selectedTurnAwayCode.value = previous;
+      selectedStage.value = previousStage;
+      selectedFollowUpDate.value = previousDate;
       _failed('Could not save the turn away code');
     }
   }
 
   // ============================================================
   // FOLLOW UP
+  // `stage` = the round picked in the stage list. From the follow-up tile
+  // (no round given) the chat keeps its own round, else round 1.
   // ============================================================
-  Future<void> selectFollowUpDateTime(BuildContext context) async {
+  Future<void> selectFollowUpDateTime(
+    BuildContext context, {
+    String? stage,
+  }) async {
     final now = DateTime.now();
     var initial = selectedFollowUpDate.value ?? now;
     if (initial.isBefore(now)) initial = now;
@@ -185,6 +266,7 @@ class WhatsappLeadFilterController extends GetxController {
       initialDate: initial,
       firstDate: DateTime(now.year, now.month, now.day),
       lastDate: DateTime(now.year + 5, 12, 31),
+      helpText: stage == null ? null : 'Date for ${stageLabel(stage)}',
     );
     if (pickedDate == null || !context.mounted) return;
 
@@ -201,17 +283,19 @@ class WhatsappLeadFilterController extends GetxController {
       pickedTime.hour,
       pickedTime.minute,
     );
+    final round = stage != null
+        ? stageValue(stage)
+        : followUpStageFor(selectedStage.value);
+    final iso = selected.toUtc().toIso8601String();
 
-    final ok = await updateLead({
-      'status': 'Follow Up',
-      'followUpDate': selected.toUtc().toIso8601String(),
-    });
+    final ok = await updateLead({'status': round, 'followUpDate': iso});
 
     if (ok) {
       selectedFollowUpDate.value = selected;
-      selectedStage.value = 'Follow Up';
+      selectedStage.value = round;
+      _remember({'status': round, 'followUpDate': iso});
       AppSnackbar.success(
-        'Follow up saved',
+        '${stageLabel(round)} saved',
         message: DateFormat('dd MMM yyyy, hh:mm a').format(selected),
       );
     } else {

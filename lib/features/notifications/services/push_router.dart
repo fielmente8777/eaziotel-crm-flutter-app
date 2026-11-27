@@ -4,6 +4,7 @@
 // entityId (lead id / conversation id), hid, phone, name, url.
 //   lead     -> Lead details (GET /api/v1/leads/get/{id}?hid=)
 //   whatsapp -> that chat
+//   instagram -> that Instagram DM chat (entityId = conversation id)
 //   call     -> Calls Management (missed call, call follow-up)
 // Follow-up reminders come as category lead / call too.
 // If the app was closed, waits until the dashboard has loaded.
@@ -20,6 +21,8 @@ import 'package:eazotel/features/Calls%20Management/screen/calls_management_scre
 import 'package:eazotel/features/dashboard_screen/controllers/bottom_nav_controller.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/headerLocationController.dart';
+import 'package:eazotel/features/instagram/controller/instagram_controller.dart';
+import 'package:eazotel/features/instagram/screen/instagram_chat_screen.dart';
 import 'package:eazotel/features/leads/models/leads_responce_modle.dart';
 import 'package:eazotel/features/leads/screen/lead_details/lead_details_screen.dart';
 import 'package:eazotel/features/whatsapp/controller/whatsappController.dart';
@@ -34,6 +37,7 @@ class PushRouter {
   /// Bottom nav tabs (dashbord_botum_nav.dart)
   static const _leadsTab = 1;
   static const _whatsappTab = 2;
+  static const _instagramTab = 4;
 
   static bool _busy = false;
 
@@ -41,7 +45,7 @@ class PushRouter {
     final category = '${data['category'] ?? data['type'] ?? ''}';
     final url = '${data['url'] ?? ''}';
 
-    const screens = ['lead', 'whatsapp', 'call'];
+    const screens = ['lead', 'whatsapp', 'instagram', 'call'];
 
     // offer / custom console message with a link
     if (!screens.contains(category) && url.startsWith('http')) {
@@ -59,6 +63,12 @@ class PushRouter {
       final hid = '${data['hid'] ?? ''}';
       final id = '${data['entityId'] ?? ''}';
       await _useHotel(dashboard, hid);
+
+      // Instagram has no access key (same as web): everyone can open it
+      if (category == 'instagram') {
+        await _openInstagram(id);
+        return;
+      }
 
       // team member without access to this area: stay where they are
       final area = switch (category) {
@@ -141,6 +151,33 @@ class PushRouter {
     final found = lead;
     d.selectedLead.value = found;
     Get.to(() => LeadsDetails(leads: found));
+  }
+
+  // ---------- instagram ----------
+
+  static Future<void> _openInstagram(String conversationId) async {
+    // the tab makes the controller too; put it first so we can wait on it
+    final ig = Get.isRegistered<InstagramController>()
+        ? Get.find<InstagramController>()
+        : Get.put(InstagramController());
+    _tab(_instagramTab);
+    if (conversationId.isEmpty) return;
+    if (ig.openId.value == conversationId) return; // already on screen
+
+    // first load (app was closed) or a hotel switch may still be running
+    for (var i = 0; i < 40 && ig.isLoading.value; i++) {
+      await Future.delayed(const Duration(milliseconds: 250));
+    }
+    var chat = ig.byId(conversationId);
+    if (chat == null) {
+      // new chat that came after the list was loaded
+      await ig.load(quiet: true);
+      chat = ig.byId(conversationId);
+    }
+    if (chat == null) return; // stays on the Instagram tab
+
+    final open = chat;
+    Get.to(() => InstagramChatScreen(conversation: open));
   }
 
   // ---------- whatsapp ----------

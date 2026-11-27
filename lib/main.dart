@@ -2,6 +2,7 @@ import 'package:device_preview/device_preview.dart';
 import 'package:eazotel/core/api/apiexception/api_error_handler.dart';
 import 'package:eazotel/core/local_storage/token_storage.dart';
 import 'package:eazotel/core/startup/app_start.dart';
+import 'package:eazotel/core/update/app_update_checker.dart';
 import 'package:eazotel/features/notifications/services/push_service.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:eazotel/routs/app_routs.dart';
@@ -40,6 +41,9 @@ Future<void> main() async {
 
   // push notifications: permission, token in logs, "all_users" topic
   PushService.start();
+
+  // "Update available" popup when Firebase Remote Config version_number is newer
+  AppUpdateChecker.start();
 }
 
 /// Only in debug + --dart-define=DEVICE_PREVIEW=true

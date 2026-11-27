@@ -6,7 +6,7 @@
 //   INSIGHTS : Google Analytics, Google Ads Insights, Meta Insights, SEO
 //   ENGAGE   : Marketing (WhatsApp / Email), Calls Management, Social Media
 //   SETUP    : AI Assistant (Knowledge base, AI training), Credits & Wallet,
-//              Payment Gateway
+//              Payment Gateway, Send notification (Eazotel owner only)
 // Items follow the team member's access (core/access/app_access.dart).
 //   (Settings, theme, logout, version are now in the "Settings" bottom tab)
 //
@@ -35,6 +35,8 @@ import 'package:eazotel/features/marketing/screen/email_marketing_screen.dart';
 import 'package:eazotel/features/meta_insights/screen/meta_insights_screen.dart';
 import 'package:eazotel/features/marketing/screen/whatsapp_marketing_screen.dart';
 import 'package:eazotel/features/payment_gateway/screen/payment_gateway_screen.dart';
+import 'package:eazotel/features/push_broadcast/controller/push_broadcast_access.dart';
+import 'package:eazotel/features/push_broadcast/screen/push_broadcast_screen.dart';
 import 'package:eazotel/features/google_reviews/screen/google_reviews_screen.dart';
 import 'package:eazotel/features/seo/screen/local_seo_screen.dart';
 import 'package:eazotel/features/seo/screen/website_seo_screen.dart';
@@ -56,6 +58,8 @@ class DashboardDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    // owner only item: the server says who (asked once per login)
+    PushBroadcastAccess.ensureChecked();
 
     /// Close the menu and open the screen
     void go(Widget Function() page, {Bindings? binding}) {
@@ -297,6 +301,14 @@ class DashboardDrawer extends StatelessWidget {
                               title: 'Payment Gateway',
                               onTap: () =>
                                   go(() => const PaymentGatewayScreen()),
+                            ),
+                          if (PushBroadcastAccess.allowed.value)
+                            _Item(
+                              icon: Icons.campaign_rounded,
+                              color: const Color(0xFF5146E5),
+                              title: 'Send notification',
+                              onTap: () =>
+                                  go(() => const PushBroadcastScreen()),
                             ),
                         ],
                       ),

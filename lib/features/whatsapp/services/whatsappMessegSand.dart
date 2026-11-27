@@ -46,6 +46,29 @@ class WhatsappMessageSand {
   }
 
   // ============================================================
+  // SEND A FILE THAT IS ALREADY UPLOADED (quick reply photo / video / doc)
+  // web useSendMessage.sendQuickReply: {phone, file: {mediaUrl, mimeType, filename}}
+  // ============================================================
+
+  static Future<dynamic> sendWhatsappMediaUrl({
+    required String hid,
+    required String phone,
+    required String url,
+    String mimeType = '',
+    String filename = '',
+  }) {
+    return ApiClient.post(
+      '${WhatsappApiEndpoint.sandmessages}$hid',
+      authenticated: true,
+      baseUrl: BaseUrl.production2,
+      body: {
+        'phone': phone,
+        'file': {'mediaUrl': url, 'mimeType': mimeType, 'filename': filename},
+      },
+    );
+  }
+
+  // ============================================================
   // SEND A FAILED MESSAGE AGAIN
   // payload from WhatsappMessageItem.resendPayload; with retryOf (the failed
   // wamid) the server reuses that message instead of adding another.

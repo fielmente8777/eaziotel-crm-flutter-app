@@ -6,6 +6,7 @@
 // "Update lead". (Web: ConversationalTool/WhatsApp/components/ProfilePanel.jsx)
 // ============================================================
 
+import 'package:eazotel/common/utils/follow_up_stage.dart';
 import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/features/Calls%20Management/screen/widgets/make_call_dialog.dart';
@@ -72,7 +73,7 @@ class WhatsappProfileScreen extends StatelessWidget {
                 ),
                 if (chat.status.trim().isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  _StatusChip(status: chat.status),
+                  _StatusChip(status: stageLabel(chat.status)),
                 ],
               ],
             ),
@@ -134,7 +135,9 @@ class WhatsappProfileScreen extends StatelessWidget {
                 _InfoRow(
                   icon: Icons.flag_outlined,
                   label: 'Status',
-                  value: chat.status.trim().isEmpty ? '—' : chat.status,
+                  value: chat.status.trim().isEmpty
+                      ? '—'
+                      : stageLabel(chat.status),
                 ),
                 _InfoRow(
                   icon: Icons.schedule_rounded,
@@ -164,6 +167,8 @@ class WhatsappProfileScreen extends StatelessWidget {
                 name: chat.name,
                 status: chat.status,
                 assignedTo: chat.assignedTo,
+                turnAwayCode: chat.turnAwayCode,
+                followUpDate: chat.followUpDate,
               ),
             ),
           ),

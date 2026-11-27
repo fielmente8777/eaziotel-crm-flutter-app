@@ -1,3 +1,4 @@
+import 'package:eazotel/common/utils/follow_up_stage.dart';
 import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/core/api/api_clint_servic.dart';
 import 'package:eazotel/core/constants/api_base_url.dart';
@@ -199,6 +200,15 @@ class LeadFilterController extends GetxController {
       return;
     }
 
+    // a Follow Up without a date can't be followed up: use the date picker
+    if (isFollowUpStage(stage)) {
+      AppSnackbar.info(
+        'Pick a follow-up date',
+        message: 'Follow Up needs a date and time.',
+      );
+      return;
+    }
+
     final previous = selectedStage.value;
 
     selectedStage.value = stage;
@@ -286,7 +296,7 @@ class LeadFilterController extends GetxController {
       lastDate: DateTime(now.year + 5, 12, 31),
     );
 
-    if (pickedDate == null) {
+    if (pickedDate == null || !context.mounted) {
       return;
     }
 

@@ -25,6 +25,8 @@ import 'package:eazotel/features/whatsapp/controller/whatsapp_lead_filter_contro
 import 'package:eazotel/features/whatsapp/controller/whatsapp_handling_controller.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
+import 'package:eazotel/features/push_broadcast/controller/push_broadcast_access.dart';
+import 'package:eazotel/features/instagram/controller/instagram_controller.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -34,7 +36,10 @@ class SessionCleaner {
   SessionCleaner._();
 
   /// These keys stay after logout (they are phone settings, not user data)
-  static const Set<String> _keepKeys = {'selected_theme'};
+  static const Set<String> _keepKeys = {
+    'selected_theme',
+    'update_popup_last_shown',
+  };
 
   static Future<void> clearAll() async {
     deleteControllers();
@@ -51,7 +56,10 @@ class SessionCleaner {
   /// on screen and recreates empty controllers without a token.
   /// Removing them gives the new user fresh controllers.
   static void deleteControllers() {
+    // owner-only menu item: asked again for the next account
+    PushBroadcastAccess.reset();
     // These keep references and settings belonging to the previous account.
+    _delete<InstagramController>();
     _delete<ProfileSettingController>();
     _delete<TeamManagementController>();
     _delete<WhatsappSettingController>();

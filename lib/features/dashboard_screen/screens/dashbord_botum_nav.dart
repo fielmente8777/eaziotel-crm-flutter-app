@@ -1,7 +1,7 @@
 // ============================================================
 // DASHBOARD BOTTOM NAV
 //
-//   Home | Leads | WhatsApp | Settings
+//   Home | Leads | WhatsApp | Instagram | Settings
 //
 // Selected tab: filled icon inside a colored "pill".
 // The Settings tab has everything: profile, locations (change hotel), theme,
@@ -13,6 +13,7 @@ import 'package:eazotel/features/Calls%20Management/controller/balance_alert_con
 import 'package:eazotel/features/dashboard_screen/controllers/bottom_nav_controller.dart';
 import 'package:eazotel/features/dashboard_screen/screens/dashboardScreen/dashboard_screen.dart';
 import 'package:eazotel/features/leads/screen/leads_screen.dart';
+import 'package:eazotel/features/instagram/screen/instagram_screen.dart';
 import 'package:eazotel/features/setting_screen/setting_screen.dart';
 import 'package:eazotel/features/setting_screen/subscription/screen/subscription_plans_screen.dart';
 import 'package:eazotel/features/auth/controllers/login_controller.dart';
@@ -62,16 +63,20 @@ class DashboardBottomNav extends StatelessWidget {
 class _DashboardContent extends StatelessWidget {
   const _DashboardContent();
 
-  /// Tab indexes the user may open: Home 0, Leads 1, WhatsApp 2, Settings 3
+  /// Tab indexes the user may open: Home 0, Leads 1, WhatsApp 2, Settings 3,
+  /// Instagram 4 (shown before Settings; Settings keeps 3 for old links)
   static List<int> _visibleTabs() => [
     0,
     if (AppAccess.can(AppArea.leads)) 1,
     if (AppAccess.can(AppArea.whatsapp)) 2,
+    4,
     3,
   ];
 
   static const String _whatsappIcon =
       'assets/bottomNavigationIcon/whatsapp.svg';
+  static const String _instagramIcon =
+      'assets/bottomNavigationIcon/instagram.svg';
 
   Widget _svg(String asset, Color color) => SvgPicture.asset(
     asset,
@@ -133,6 +138,8 @@ class _DashboardContent extends StatelessWidget {
                     return whatsapp(controller: controller);
                   case 3:
                     return const SettingScreen();
+                  case 4:
+                    return const InstagramScreen();
                   default:
                     return DashboardScreen(controller: controller);
                 }
@@ -173,6 +180,11 @@ class _DashboardContent extends StatelessWidget {
                     icon: Icon(Icons.settings_outlined),
                     selectedIcon: Icon(Icons.settings_rounded),
                     label: 'Settings',
+                  ),
+                  NavigationDestination(
+                    icon: _svg(_instagramIcon, idle),
+                    selectedIcon: _svg(_instagramIcon, activeIcon),
+                    label: 'Instagram',
                   ),
                 ];
                 return NavigationBarTheme(

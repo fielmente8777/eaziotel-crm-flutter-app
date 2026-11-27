@@ -8,8 +8,8 @@ class BaseUrl {
   // static const String production =
   //     'https://nexon-0l4r.onrender.com';
 
-  static const String production2 = 'https://gian-1eve.onrender.com';
-  // static const String production2 = 'http://localhost:8000';
+  // static const String production2 = 'https://gian-1eve.onrender.com';
+  static const String production2 = 'http://localhost:8001';
 
   static const String socketUrl = 'wss://gian-1eve.onrender.com';
   // static const String socketUrl = 'ws://localhost:8000';

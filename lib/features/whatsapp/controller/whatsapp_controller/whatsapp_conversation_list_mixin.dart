@@ -7,6 +7,10 @@ part of '../whatsappController.dart';
 // select + delete, read mark.
 // ============================================================
 
+/// Tab index of "24h open" (shown first; 0-2 kept for Active / Inactive /
+/// Converted so old links still work)
+const int kWhatsappWindowTab = 3;
+
 mixin WhatsappConversationListMixin
     on WhatsappStateMixin, WhatsappHelpersMixin {
   // ============================================================
@@ -222,12 +226,15 @@ mixin WhatsappConversationListMixin
 
   int get convertedCount => conversations.where(_isConverted).length;
 
+  int get windowOpenCount => conversations.where(isWindowOpen).length;
+
   int get totalUnreadCount =>
       conversations.fold(0, (total, c) => total + c.unreadCount);
 
   // ============================================================
   // FILTERED CHATS  (tab -> search -> newest first)
-  //   tab 0 = Active, 1 = Inactive, 2 = Converted
+  //   tab 0 = Active, 1 = Inactive, 2 = Converted,
+  //   3 = 24h open (reply window open, shown first, closing soonest first)
   // ============================================================
 
   List<WhatsappConversationModel> get filteredChats {
@@ -236,6 +243,7 @@ mixin WhatsappConversationListMixin
     var list = conversations.where((c) {
       if (tab == 0) return !is24HoursCompleted(c);
       if (tab == 1) return is24HoursCompleted(c);
+      if (tab == kWhatsappWindowTab) return isWindowOpen(c);
       return _isConverted(c);
     }).toList();
 
@@ -249,6 +257,12 @@ mixin WhatsappConversationListMixin
       }).toList();
     }
 
+    if (tab == kWhatsappWindowTab) {
+      // the chat that closes first is on top
+      list.sort((a, b) => windowLeft(a)!.compareTo(windowLeft(b)!));
+      return list;
+    }
+
     list.sort((a, b) {
       final dateA = DateTime.tryParse(a.lastMessage?.createdAt ?? a.createdAt);
       final dateB = DateTime.tryParse(b.lastMessage?.createdAt ?? b.createdAt);
@@ -260,6 +274,48 @@ mixin WhatsappConversationListMixin
     });
 
     return list;
+  }
+
+  // ============================================================
+  // 24 H REPLY WINDOW (web chatUtils getWindowStart / getWindowLeft)
+  // WhatsApp allows free text for 24 h after the GUEST's last message;
+  // our replies don't extend it. After that only a template can be sent.
+  // ============================================================
+
+  /// When the window opened: newest of lastInboundAt, openedAt, the last
+  /// message when the guest sent it, and a live guest message (socket).
+  DateTime? windowStart(WhatsappConversationModel c) {
+    DateTime? newest;
+    void add(String? value) {
+      final d = DateTime.tryParse(value ?? '');
+      if (d != null && (newest == null || d.isAfter(newest!))) newest = d;
+    }
+
+    add(c.lastInboundAt);
+    add(c.openedAt);
+    if (c.lastMessage?.sender?.toLowerCase() == 'contact') {
+      add(c.lastMessage?.createdAt);
+    }
+    final live = latestSocketMessagesByConversation[c.id];
+    if (live != null &&
+        (live.direction == 'inbound' ||
+            live.sender?.toLowerCase() == 'contact')) {
+      add(live.createdAt);
+    }
+    return newest?.toLocal();
+  }
+
+  /// Time until the window closes (negative once closed), null = the guest
+  /// never wrote
+  Duration? windowLeft(WhatsappConversationModel c) {
+    final start = windowStart(c);
+    if (start == null) return null;
+    return start.add(const Duration(hours: 24)).difference(DateTime.now());
+  }
+
+  bool isWindowOpen(WhatsappConversationModel c) {
+    final left = windowLeft(c);
+    return left != null && left > Duration.zero;
   }
 
   /// Active = last message within 24 hours, otherwise Inactive

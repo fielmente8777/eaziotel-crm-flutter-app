@@ -1,3 +1,4 @@
+import 'package:eazotel/features/setting_screen/whatsapp/quick_replies/models/quick_reply_response.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -827,11 +828,12 @@ class WhatsappConversationDetailController extends GetxController {
   // SEND NORMAL TEXT MESSAGE
   // ============================================================
 
-  Future<void> _sendText(String text) async {
+  /// true = the server took it
+  Future<bool> _sendText(String text) async {
     final phone = chat.phone?.toString() ?? '';
 
     if (phone.isEmpty) {
-      return;
+      return false;
     }
 
     final tempMessageId = 'temp_${DateTime.now().microsecondsSinceEpoch}';
@@ -876,10 +878,104 @@ class WhatsappConversationDetailController extends GetxController {
       } catch (e) {
         debugPrint('MESSAGE ID PARSE ERROR: $e');
       }
+      return true;
     } catch (e) {
       debugPrint('SEND MESSAGE ERROR: $e');
 
       _markSendFailed(tempMessageId, e);
+      return false;
+    }
+  }
+
+  // ============================================================
+  // QUICK REPLY (web useSendMessage.sendQuickReply)
+  // A saved reply: its texts and files, one message each, in order. Stops
+  // at the first failure (the rest would arrive out of context).
+  // ============================================================
+
+  final isQuickReplySending = false.obs;
+
+  Future<void> sendQuickReply(QuickReply reply) async {
+    if (isQuickReplySending.value) return;
+    final phone = chat.phone?.toString().trim() ?? '';
+    if (phone.isEmpty) {
+      _showMessage('Error', 'Customer phone number not found');
+      return;
+    }
+
+    isQuickReplySending.value = true;
+    try {
+      for (final item in reply.sortedItems) {
+        if (item.type == 'text') {
+          if (item.text.trim().isEmpty) continue;
+          if (!await _sendText(item.text)) return;
+          continue;
+        }
+        for (final media in item.media) {
+          if (!await _sendMediaUrl(phone, item.type, media)) return;
+        }
+      }
+    } finally {
+      isQuickReplySending.value = false;
+    }
+  }
+
+  Future<bool> _sendMediaUrl(
+    String phone,
+    String type,
+    QuickReplyMedia media,
+  ) async {
+    final tempMessageId = 'temp_qr_${DateTime.now().microsecondsSinceEpoch}';
+    final label = switch (type) {
+      'image' => '📷 Photo',
+      'video' => '🎥 Video',
+      _ => media.fileName.isNotEmpty ? '📄 ${media.fileName}' : '📄 File',
+    };
+    final mediaMap = {
+      'url': media.url,
+      'mimeType': media.mimeType,
+      'filename': media.fileName,
+    };
+
+    whatsappController.addSentMessageToCurrentConversation(
+      phone: phone,
+      text: label,
+      messageId: tempMessageId,
+      messageType: type,
+      media: mediaMap,
+      raw: {'media': mediaMap},
+    );
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!isClosed) scrollToBottom();
+    });
+
+    try {
+      final response = await WhatsappMessageSand.sendWhatsappMediaUrl(
+        hid: whatsappController.hid,
+        phone: phone,
+        url: media.url,
+        mimeType: media.mimeType,
+        filename: media.fileName,
+      );
+      try {
+        final realMessageId = jsonDecode(
+          response.body,
+        )['result']?['docs']?['messageId']?.toString();
+        if (realMessageId != null && realMessageId.isNotEmpty) {
+          whatsappController.updateMessageId(
+            tempId: tempMessageId,
+            realId: realMessageId,
+          );
+        }
+      } catch (e) {
+        debugPrint('QUICK REPLY MEDIA ID PARSE ERROR: $e');
+      }
+      return true;
+    } catch (e) {
+      debugPrint('QUICK REPLY MEDIA SEND ERROR: $e');
+      _markSendFailed(tempMessageId, e);
+      return false;
     }
   }
 
