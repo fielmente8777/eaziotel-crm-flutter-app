@@ -30,7 +30,7 @@ mixin WhatsappConversationListMixin
         whatsappIntegration.value = Map<String, dynamic>.from(decoded);
       }
     } catch (e) {
-      integrationErrorMessage.value = e.toString();
+      integrationErrorMessage.value = errorText(e);
       debugPrint('WHATSAPP INTEGRATION ERROR: $e');
     } finally {
       isIntegrationLoading.value = false;
@@ -50,30 +50,46 @@ mixin WhatsappConversationListMixin
   // ============================================================
 
   Future<void> getConversations() async {
+    final forHid = hid;
     try {
       isLoading.value = true;
       errorMessage.value = '';
 
-      final response = await WhatsappService.getConversations(hid: hid);
+      final response = await WhatsappService.getConversations(hid: forHid);
+      // hotel changed while loading -> this answer is for the old one
+      if (forHid != hid) return;
+
       final result = response['result'];
-      final list = result == null ? null : result['conversations'];
+      final list = result is Map ? result['conversations'] : null;
 
       if (list is! List) {
         conversations.clear();
         return;
       }
 
-      conversations.assignAll(
-        list.map(
-          (item) => WhatsappConversationModel.fromJson(
-            Map<String, dynamic>.from(item),
-          ),
-        ),
-      );
+      // one broken chat must not hide all the others
+      final parsed = <WhatsappConversationModel>[];
+      for (final item in list) {
+        try {
+          parsed.add(
+            WhatsappConversationModel.fromJson(Map<String, dynamic>.from(item)),
+          );
+        } catch (e) {
+          debugPrint('WHATSAPP: skipped a chat that could not be read: $e');
+        }
+      }
+      conversations.assignAll(parsed);
 
       _restoreSocketConversationOrder();
     } catch (e) {
-      errorMessage.value = e.toString();
+      if (forHid != hid) return;
+      if (conversations.isEmpty) {
+        // nothing to show: the list shows the error + Retry
+        errorMessage.value = errorText(e);
+      } else {
+        // keep the chats on screen, just say the refresh failed
+        AppSnackbar.error("Couldn't refresh chats", message: errorText(e));
+      }
     } finally {
       isLoading.value = false;
     }

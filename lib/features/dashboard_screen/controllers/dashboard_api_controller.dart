@@ -1,5 +1,4 @@
 import 'package:eazotel/core/api/apiexception/api_error_handler.dart';
-import 'package:eazotel/core/api/apiexception/api_exception.dart';
 import 'package:eazotel/core/local_storage/token_storage.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_call_analytics_mixin.dart';
 import 'package:eazotel/features/leads/controller/leads_list_mixin.dart';
@@ -27,6 +26,17 @@ class DashboardController extends GetxController
 
   final isLoading = false.obs;
   final isAnalyticsLoading = true.obs;
+
+  // ============================================================
+  // ERRORS (one per section: a failed API shows its error + Retry only
+  // in its own part of the screen, never over the whole app)
+  // ============================================================
+
+  /// Profile / hotels could not be loaded (Home shows a full Try again)
+  final userError = Rxn<Object>();
+
+  /// Home analytics cards could not be loaded
+  final analyticsError = Rxn<Object>();
 
   // ============================================================
   // USER
@@ -81,6 +91,7 @@ class DashboardController extends GetxController
 
     try {
       isLoading.value = true;
+      userError.value = null;
 
       final token = await TokenStorage.getAccessToken();
 
@@ -129,17 +140,15 @@ class DashboardController extends GetxController
 
       selectedHotelId.value = hotelId;
 
-      // Call analytics starts automatically, in parallel with leads
-      // (not awaited, so a slow leads API does not delay it)
+      // Leads, analytics and call analytics load side by side; each one
+      // keeps its own loading / error state
       getCallAnalytics(hotelId);
-
-      await getLeads(hotelId, reset: true);
-
       getAnalytics(hotelId);
-    } on ApiException catch (e) {
-      ApiErrorHandler.handle(e);
+      await getLeads(hotelId, reset: true);
     } catch (e) {
       ApiErrorHandler.handle(e);
+      // only the profile itself failing blocks Home (no hotel id without it)
+      if (user.value == null) userError.value = e;
     } finally {
       isLoading.value = false;
     }
@@ -220,10 +229,9 @@ class DashboardController extends GetxController
       //   // Users from the API
       //   ...result.data,
       // ],   / for call testing
-    } on ApiException catch (e) {
-      ApiErrorHandler.handle(e);
     } catch (e) {
-      // Handle unexpected error
+      // only the team list (Attempted by) is missing; nothing else stops
+      ApiErrorHandler.handle(e);
     }
   }
 
@@ -235,15 +243,16 @@ class DashboardController extends GetxController
     if (hotelId.isEmpty) return;
 
     try {
-      // isAnalyticsLoading.value = true;
+      analyticsError.value = null;
 
       final result = await apiService.getAnalytics(hotelId);
 
+      // hotel changed while this was loading -> ignore
+      if (hotelId != selectedHotelId.value) return;
       analyticsResponse.value = result;
-    } on ApiException catch (e) {
-      ApiErrorHandler.handle(e);
     } catch (e) {
-      print('getAnalytics error: $e');
+      ApiErrorHandler.handle(e);
+      if (hotelId == selectedHotelId.value) analyticsError.value = e;
     } finally {
       isAnalyticsLoading.value = false;
     }
@@ -260,6 +269,7 @@ class DashboardController extends GetxController
 
     // clear the old analytics
     analyticsResponse.value = null;
+    analyticsError.value = null;
 
     // clear the old call analytics too
     callAnalytics.value = null;

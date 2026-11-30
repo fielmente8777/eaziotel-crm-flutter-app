@@ -18,6 +18,7 @@
 // ============================================================
 
 import 'package:eazotel/common/widgets/app_button.dart';
+import 'package:eazotel/common/widgets/app_error_view.dart';
 import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/bottom_nav_controller.dart';
 import 'package:eazotel/features/leads/controller/leads_controller.dart';
@@ -141,6 +142,19 @@ class LeadsScreen extends StatelessWidget {
         );
       }
 
+      // ---------- Failed (only this list; the rest of the app works) ----------
+      final error = leadsController.dashboardController.leadsError.value;
+      if (error != null && leads.isEmpty) {
+        return SliverFadeIn(
+          key: const ValueKey('error'),
+          sliver: AppErrorView.sliver(
+            error: error,
+            title: "Couldn't load leads",
+            onRetry: leadsController.refreshLeads,
+          ),
+        );
+      }
+
       // ---------- Empty ----------
       if (leads.isEmpty) {
         return SliverFadeIn(
@@ -164,16 +178,32 @@ class LeadsScreen extends StatelessWidget {
 
       // ---------- List (fades in again when the tab changes) ----------
       final loadingMore = leadsController.isLoadingMore;
+      final moreError =
+          leadsController.dashboardController.leadsMoreError.value;
+      final extra = (loadingMore || moreError != null) ? 1 : 0;
 
       return SliverFadeIn(
         key: ValueKey('list-${leadsController.selectedLeadTab.value}'),
         sliver: SliverPadding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
           sliver: SliverList.builder(
-            itemCount: leads.length + (loadingMore ? 1 : 0),
+            itemCount: leads.length + extra,
             itemBuilder: (_, index) {
-              // More leads are loading
               if (index >= leads.length) {
+                // the next page failed: Retry here, list stays as it is
+                if (moreError != null && !loadingMore) {
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: AppErrorView(
+                      error: moreError,
+                      title: "Couldn't load more leads",
+                      compact: true,
+                      onRetry:
+                          leadsController.dashboardController.retryMoreLeads,
+                    ),
+                  );
+                }
+                // More leads are loading
                 return const LeadsShimmer(count: 1, padding: EdgeInsets.zero);
               }
 

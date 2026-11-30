@@ -1,3 +1,4 @@
+import 'package:eazotel/common/widgets/app_error_view.dart';
 import 'package:eazotel/common/widgets/spacing.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/bottom_nav_controller.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
@@ -437,6 +438,33 @@ class DashboardScreen extends StatelessWidget {
             SliverFillRemaining(
               hasScrollBody: false,
               child: const Center(child: CircularProgressIndicator()),
+            ),
+          ],
+        );
+      }
+
+      // ============================================================
+      // FAILED (only this section; analytics etc. keep working)
+      // ============================================================
+
+      final leadsError = leadsController.leadsError.value;
+      if (leadsError != null && leadsController.leads.isEmpty) {
+        return CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: BouncingScrollPhysics(),
+          ),
+          slivers: [
+            SliverToBoxAdapter(child: header()),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                child: AppErrorView(
+                  error: leadsError,
+                  title: "Couldn't load leads",
+                  compact: true,
+                  onRetry: leadsController.refreshLeads,
+                ),
+              ),
             ),
           ],
         );

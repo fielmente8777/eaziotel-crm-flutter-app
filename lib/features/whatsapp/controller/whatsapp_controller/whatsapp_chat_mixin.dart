@@ -26,11 +26,16 @@ mixin WhatsappChatMixin
 
       setCurrentConversation(conversationId);
 
-      messagesResponse.value = await WhatsappService.getConversationMessages(
+      final response = await WhatsappService.getConversationMessages(
         conversationId: conversationId,
       );
+      // another chat was opened meanwhile -> don't show these messages there
+      if (currentConversationId.value != conversationId) return;
+      messagesResponse.value = response;
     } catch (e) {
-      messagesErrorMessage.value = e.toString();
+      if (currentConversationId.value == conversationId) {
+        messagesErrorMessage.value = errorText(e);
+      }
     } finally {
       isMessagesLoading.value = false;
     }

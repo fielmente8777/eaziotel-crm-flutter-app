@@ -10,6 +10,7 @@
 
 import 'dart:math' as math;
 
+import 'package:eazotel/common/widgets/app_error_view.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/dashboard_screen/models/callAnalytisResponceModel.dart';
 import 'package:eazotel/features/googleAnalytis/screen/widgets/analytics_palette.dart';
@@ -155,8 +156,16 @@ class CallAnalyticsSection extends StatelessWidget {
           const gap = 14.0;
 
           Widget body;
+          final error = controller.callAnalyticsError.value;
           if (loading && doc == null) {
             body = const _LoadingBlock();
+          } else if (error != null && doc == null) {
+            body = AppErrorView(
+              error: error,
+              title: "Couldn't load call analytics",
+              compact: true,
+              onRetry: controller.getCallAnalytics,
+            );
           } else if (doc == null) {
             body = const _EmptyBlock();
           } else {

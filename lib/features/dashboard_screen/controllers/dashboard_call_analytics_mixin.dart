@@ -1,5 +1,4 @@
 import 'package:eazotel/core/api/apiexception/api_error_handler.dart';
-import 'package:eazotel/core/api/apiexception/api_exception.dart';
 import 'package:eazotel/features/dashboard_screen/models/callAnalytisResponceModel.dart';
 import 'package:eazotel/features/dashboard_screen/services/dashboard_api_service.dart';
 import 'package:get/get.dart';
@@ -12,6 +11,9 @@ mixin DashboardCallAnalyticsMixin on GetxController {
 
   final callAnalytics = Rxn<CallAnalyticsResponse>();
   final isCallAnalyticsLoading = false.obs;
+
+  /// Call analytics could not be loaded (its card shows Retry)
+  final callAnalyticsError = Rxn<Object>();
   final callRangeDays = 30.obs; // 1 / 7 / 30 / 90
 
   Future<void> getCallAnalytics([String? hotelId]) async {
@@ -28,6 +30,7 @@ mixin DashboardCallAnalyticsMixin on GetxController {
 
     try {
       isCallAnalyticsLoading.value = true;
+      callAnalyticsError.value = null;
 
       final result = await apiService.getCallAnalytics(
         hotelId: hid,
@@ -39,10 +42,9 @@ mixin DashboardCallAnalyticsMixin on GetxController {
       if (hid != selectedHotelId.value) return;
 
       callAnalytics.value = result;
-    } on ApiException catch (e) {
-      ApiErrorHandler.handle(e);
     } catch (e) {
-      print('getCallAnalytics error: $e');
+      ApiErrorHandler.handle(e);
+      if (hid == selectedHotelId.value) callAnalyticsError.value = e;
     } finally {
       isCallAnalyticsLoading.value = false;
     }

@@ -1,5 +1,17 @@
-import 'package:eazotel/core/api/apiexception/api_error_screen.dart';
+import 'package:eazotel/common/widgets/app_snackbar.dart';
+import 'package:eazotel/core/api/apiexception/api_exception.dart';
+import 'package:eazotel/core/local_storage/token_storage.dart';
+import 'package:eazotel/features/auth/controllers/login_controller.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+// ============================================================
+// API ERROR HANDLER
+// A failed API never takes the whole app down. The page / section that
+// called it shows its own error + "Try again" (AppErrorView).
+// Only one thing is app-wide: the login session ended (refresh failed)
+// -> back to the login screen, once.
+// ============================================================
 
 class ApiErrorHandler {
   ApiErrorHandler._();
@@ -7,10 +19,8 @@ class ApiErrorHandler {
   static final GlobalKey<NavigatorState> navigatorKey =
       GlobalKey<NavigatorState>();
 
-  static bool _isShowing = false;
-
   /// true while nobody is logged in (login screen, during logout).
-  /// Late API errors from the old session must not cover the login screen.
+  /// Late API errors from the old session are ignored.
   static bool _sessionEnded = false;
 
   /// Logout started / app opened without a token
@@ -19,38 +29,45 @@ class ApiErrorHandler {
   /// Login succeeded
   static void sessionStarted() => _sessionEnded = false;
 
-  // Show exception screen
+  /// For callers that used to open the error screen. Now it only logs, and
+  /// handles an ended session; the caller must show the error in its own
+  /// section (see AppErrorView).
   static void handle(dynamic exception) {
     if (_sessionEnded) {
       debugPrint('ℹ️ Logged out -> API error ignored: $exception');
       return;
     }
+    debugPrint('⚠️ API error: $exception');
+    if (exception is ApiException &&
+        exception.type == ApiExceptionType.unauthorized &&
+        exception.message.startsWith('Session expired')) {
+      sessionExpired();
+    }
+  }
 
-    if (_isShowing) {
+  /// The token could not be refreshed: sign out and open the login screen.
+  /// Many calls can fail together; only the first one does this.
+  static Future<void> sessionExpired() async {
+    if (_sessionEnded) return;
+    _sessionEnded = true;
+    debugPrint('🔒 Session expired -> login screen');
+
+    final context = navigatorKey.currentContext;
+    if (context == null || !context.mounted) {
+      await TokenStorage.clearTokens();
       return;
     }
 
-    final navigator = navigatorKey.currentState;
-
-    if (navigator == null) {
-      debugPrint('❌ Navigator is NULL');
-      return;
-    }
-
-    _isShowing = true;
-
-    debugPrint('🚨 Opening API Error Screen');
-
-    navigator.pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (_) => ExceptionScreen(message: exception.toString()),
-      ),
-      (route) => false,
+    final login = Get.isRegistered<LoginController>()
+        ? Get.find<LoginController>()
+        : Get.put(LoginController());
+    await login.logoutUser(context);
+    AppSnackbar.info(
+      'Session expired',
+      message: 'Please sign in again to continue.',
     );
   }
 
-  // Reset error screen state
-  static void reset() {
-    _isShowing = false;
-  }
+  /// Kept for old callers (nothing to reset now)
+  static void reset() {}
 }

@@ -24,7 +24,7 @@ mixin WhatsappFlowMixin
       // The chosen flow is no longer in the list -> clear the choice
       if (selectedFlow == null) selectedFlowId.value = '';
     } catch (e) {
-      flowErrorMessage.value = e.toString();
+      flowErrorMessage.value = errorText(e);
       debugPrint('GET FLOW ERROR: $e');
     } finally {
       isFlowLoading.value = false;

@@ -1,3 +1,4 @@
+import 'package:eazotel/common/widgets/app_error_view.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/dashboard_screen/screens/dashboardScreen/screens/dashboardwidget/DashboardStatCard.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
@@ -33,6 +34,22 @@ Widget dashboardBody() {
 
   return Obx(() {
     final docs = dashboardController.analyticsResponse.value?.result?.docs;
+
+    // analytics failed: say so here (not 0s that look real); rest of Home works
+    final error = dashboardController.analyticsError.value;
+    if (error != null && docs == null) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: AppErrorView(
+          error: error,
+          title: "Couldn't load your numbers",
+          compact: true,
+          onRetry: () => dashboardController.getAnalytics(
+            dashboardController.selectedHotelId.value,
+          ),
+        ),
+      );
+    }
 
     final totalLeads = docs?.totalLeads?.isNotEmpty == true
         ? (docs!.totalLeads!.first.count ?? 0)

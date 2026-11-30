@@ -11,6 +11,7 @@
 //   5. INSTALL CODE   : the script to put on the website
 // ============================================================
 
+import 'package:eazotel/core/api/apiexception/api_error_text.dart';
 import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:flutter/material.dart';
@@ -205,7 +206,7 @@ class EazbotSettingController extends GetxController {
       step.value = EazbotStep.install;
       _message('Published', message);
     } catch (e) {
-      _message('Error', e.toString().replaceFirst('Exception: ', ''));
+      _message('Error', errorText(e));
     } finally {
       isPublishing.value = false;
     }

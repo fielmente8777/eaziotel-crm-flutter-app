@@ -1,80 +1,45 @@
 import 'dart:convert';
 
+import 'package:eazotel/core/api/api_clint_servic.dart';
+import 'package:eazotel/core/api/apiexception/api_exception.dart';
 import 'package:eazotel/core/constants/api_base_url.dart';
 import 'package:eazotel/core/constants/api_endpoints.dart';
-import 'package:eazotel/core/local_storage/token_storage.dart';
 import 'package:eazotel/features/whatsapp/models/WhatsappMessagesResponseModel.dart';
-import 'package:http/http.dart' as http;
 
+/// Chat list + messages. Goes through ApiClient (token refresh, timeout,
+/// readable ApiException) like every other API.
 class WhatsappService {
   WhatsappService._();
 
   static Future<Map<String, dynamic>> getConversations({
     required String hid,
   }) async {
-    final token = await TokenStorage.getAccessToken();
-
-    if (token == null || token.isEmpty) {
-      throw Exception('Access token not found');
-    }
-
-    final uri = Uri.parse(
-      '${BaseUrl.production2}'
-      '${WhatsappApiEndpoint.getConversations}'
-      '?hid=$hid',
+    final response = await ApiClient.get(
+      '${WhatsappApiEndpoint.getConversations}?hid=$hid',
+      baseUrl: BaseUrl.production2,
     );
-
-    final response = await http.get(
-      uri,
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-    );
-
-    final Map<String, dynamic> data = jsonDecode(response.body);
-
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return data;
-    }
-
-    throw Exception(
-      data['responseMessage']?.toString() ??
-          'Failed to fetch WhatsApp conversations',
-    );
+    return _json(response.body);
   }
 
   static Future<WhatsappMessagesResponseModel> getConversationMessages({
     required String conversationId,
   }) async {
-    final token = await TokenStorage.getAccessToken();
-
-    if (token == null || token.isEmpty) {
-      throw Exception('Access token not found');
-    }
-
-    final uri = Uri.parse(
-      '${BaseUrl.production2}'
-      '${WhatsappApiEndpoint.getMessages(conversationId)}',
+    final response = await ApiClient.get(
+      WhatsappApiEndpoint.getMessages(conversationId),
+      baseUrl: BaseUrl.production2,
     );
+    return WhatsappMessagesResponseModel.fromJson(_json(response.body));
+  }
 
-    final response = await http.get(
-      uri,
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-    );
-
-    final Map<String, dynamic> data = jsonDecode(response.body);
-
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      return WhatsappMessagesResponseModel.fromJson(data);
-    }
-
-    throw Exception(
-      data['responseMessage']?.toString() ??
-          'Failed to fetch WhatsApp messages',
+  /// A 200 with a body that is not JSON (a proxy page) is an error too
+  static Map<String, dynamic> _json(String body) {
+    try {
+      final data = jsonDecode(body);
+      if (data is Map<String, dynamic>) return data;
+    } catch (_) {}
+    throw ApiException(
+      message: 'The server sent an unexpected answer. Please try again.',
+      type: ApiExceptionType.unknown,
     );
   }
 }

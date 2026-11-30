@@ -11,6 +11,7 @@
 // does not create a second website.
 // ============================================================
 
+import 'package:eazotel/core/api/apiexception/api_error_text.dart';
 import 'dart:convert';
 
 import 'package:eazotel/core/local_storage/token_storage.dart';
@@ -80,8 +81,9 @@ class OnboardingController extends GetxController {
   // VALUES
   // ============================================================
 
-  String get countryValue =>
-      countries.value?.isEmpty == true ? countryText.text.trim() : country.value;
+  String get countryValue => countries.value?.isEmpty == true
+      ? countryText.text.trim()
+      : country.value;
   String get stateValue =>
       states.value?.isEmpty == true ? stateText.text.trim() : state.value;
   String get cityValue =>
@@ -209,7 +211,8 @@ class OnboardingController extends GetxController {
     hotelEmail.text = read('hotelEmail').isNotEmpty
         ? read('hotelEmail')
         : await _tokenEmail();
-    if (currencies.contains(read('currency'))) currency.value = read('currency');
+    if (currencies.contains(read('currency')))
+      currency.value = read('currency');
     country.value = read('country');
     state.value = read('state');
     city.value = read('city');
@@ -308,7 +311,7 @@ class OnboardingController extends GetxController {
       return true;
     } catch (e) {
       debugPrint('ONBOARDING error: $e');
-      final message = e.toString().replaceFirst('Exception: ', '');
+      final message = errorText(e, fallback: '');
       Get.snackbar(
         'Could not finish setup',
         message.isEmpty

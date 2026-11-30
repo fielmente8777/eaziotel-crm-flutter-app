@@ -8,6 +8,8 @@
 // logout, app version. "View profile" at the top of the drawer opens it too.
 // ============================================================
 
+import 'package:eazotel/common/widgets/app_error_view.dart';
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/core/access/app_access.dart';
 import 'package:eazotel/features/Calls%20Management/controller/balance_alert_controller.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/bottom_nav_controller.dart';
@@ -47,6 +49,18 @@ class DashboardBottomNav extends StatelessWidget {
         return OnboardingScreen(onSignOut: signOut);
       }
 
+      // The profile (hotels) itself failed: nothing can load without it, so
+      // this page shows Try again in place (no app restart)
+      final profileError = dashboard.userError.value;
+      if (profileError != null && dashboard.user.value == null) {
+        return _ProfileFailed(
+          error: profileError,
+          retrying: dashboard.isLoading.value,
+          onRetry: dashboard.getUser,
+          onSignOut: signOut,
+        );
+      }
+
       final active = dashboard.isSubscriptionActive.value;
       if (active == false) {
         // Plan expired: go straight to the "Choose your plan" (renew) screen
@@ -57,6 +71,50 @@ class DashboardBottomNav extends StatelessWidget {
       }
       return const _DashboardContent();
     });
+  }
+}
+
+/// Profile could not load: error + Try again + Sign out
+class _ProfileFailed extends StatelessWidget {
+  const _ProfileFailed({
+    required this.error,
+    required this.retrying,
+    required this.onRetry,
+    required this.onSignOut,
+  });
+
+  final Object error;
+  final bool retrying;
+  final VoidCallback onRetry;
+  final VoidCallback onSignOut;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: AppErrorView(
+                error: error,
+                title: "Couldn't load your account",
+                onRetry: onRetry,
+                retrying: retrying,
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: AppButton(
+                label: 'Sign out',
+                onPressed: onSignOut,
+                variant: AppButtonVariant.text,
+                size: AppButtonSize.small,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

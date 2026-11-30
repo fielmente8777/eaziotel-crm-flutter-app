@@ -175,6 +175,11 @@ class LeadsInsightsSection extends StatelessWidget {
 
     return Obx(() {
       final docs = controller.analyticsResponse.value?.result?.docs;
+      // same API as the numbers above: their card already shows the error +
+      // Retry, so this section just hides
+      if (controller.analyticsError.value != null && docs == null) {
+        return const SizedBox.shrink();
+      }
       final loading = controller.analyticsResponse.value == null;
 
       // ---------- sources ----------

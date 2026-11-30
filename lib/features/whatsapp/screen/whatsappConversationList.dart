@@ -426,22 +426,20 @@ class ConversationList extends StatelessWidget {
       // ----------------------------------------------------------
       // ERROR
       // ----------------------------------------------------------
-      if (controller.errorMessage.value.isNotEmpty) {
+      if (controller.errorMessage.value.isNotEmpty &&
+          controller.conversations.isEmpty) {
         return _stateSliver(
           'error',
           _StateMessage(
             icon: Icons.cloud_off_rounded,
             color: TAppColors.error,
-            title: 'Failed to reload',
+            title: "Couldn't load chats",
             message: controller.errorMessage.value,
-            action: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: WaPalette.green,
-                foregroundColor: Colors.white,
-              ),
+            action: AppButton(
+              label: 'Try again',
+              icon: Icons.refresh_rounded,
+              color: WaPalette.green,
               onPressed: controller.getConversations,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Retry'),
             ),
           ),
         );

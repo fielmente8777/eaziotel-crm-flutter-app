@@ -2,16 +2,36 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:eazotel/core/api/apiexception/api_error_handler.dart';
+import 'package:eazotel/core/api/apiexception/api_error_text.dart';
 import 'package:eazotel/core/api/apiexception/api_exception.dart';
 import 'package:eazotel/core/constants/api_base_url.dart';
 import 'package:eazotel/core/constants/api_endpoints.dart' hide BaseUrl;
 import 'package:eazotel/core/local_storage/token_storage.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class ApiClient {
   ApiClient._();
 
   static final http.Client _client = http.Client();
+
+  /// Request / response logs: debug builds only (release logcat would show
+  /// tokens and guest data)
+  static void _log(Object? message) {
+    if (kDebugMode) debugPrint('$message');
+  }
+
+  /// The token refresh that is running now. Many calls can get a 401 at the
+  /// same time (app open): they all wait for this one refresh instead of each
+  /// using (and burning) the refresh token.
+  static Future<bool>? _refreshing;
+
+  static Future<bool> _refreshOnce() {
+    return _refreshing ??= _refreshToken().whenComplete(() {
+      _refreshing = null;
+    });
+  }
 
   // ============================================================
   // GET
@@ -209,18 +229,18 @@ class ApiClient {
       // Request Logs
       // ----------------------------------------------------------
 
-      print('');
-      print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-      print('🚀 API REQUEST');
-      print('Method : $method');
-      print('URL    : $url');
+      _log('');
+      _log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+      _log('🚀 API REQUEST');
+      _log('Method : $method');
+      _log('URL    : $url');
 
       if (body != null && !sensitive) {
-        print('Body   : $body');
+        _log('Body   : $body');
       }
 
       if (filePath != null) {
-        print('File   : $fileField -> $filePath');
+        _log('File   : $fileField -> $filePath');
       }
 
       // ----------------------------------------------------------
@@ -244,10 +264,10 @@ class ApiClient {
       // Response Logs
       // ----------------------------------------------------------
 
-      print('📡 STATUS : ${response.statusCode}');
-      if (!sensitive) print('📥 RESPONSE : ${response.body}');
-      print('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-      print('');
+      _log('📡 STATUS : ${response.statusCode}');
+      if (!sensitive) _log('📥 RESPONSE : ${response.body}');
+      _log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+      _log('');
 
       // ==========================================================
       // TOKEN EXPIRED
@@ -257,12 +277,12 @@ class ApiClient {
           authenticated &&
           retry &&
           accessToken == null) {
-        print('🔄 Access token expired. Refreshing token...');
+        _log('🔄 Access token expired. Refreshing token...');
 
-        final refreshed = await _refreshToken();
+        final refreshed = await _refreshOnce();
 
         if (refreshed) {
-          print('✅ Token refreshed successfully');
+          _log('✅ Token refreshed successfully');
 
           // Retry original request only once
           return _request(
@@ -286,9 +306,10 @@ class ApiClient {
         // Refresh Failed
         // --------------------------------------------------------
 
-        print('❌ Token refresh failed');
+        _log('❌ Token refresh failed');
 
-        await TokenStorage.clearTokens();
+        // Back to the login screen once (not an error page over the app)
+        ApiErrorHandler.sessionExpired();
 
         throw ApiException(
           message: 'Session expired. Please login again.',
@@ -302,7 +323,7 @@ class ApiClient {
       // ==========================================================
 
       if (response.statusCode >= 400) {
-        print('❌ API ERROR: ${response.statusCode}');
+        _log('❌ API ERROR: ${response.statusCode}');
 
         final error = _handleHttpError(response);
 
@@ -324,7 +345,7 @@ class ApiClient {
     // NO INTERNET
     // ============================================================
     on SocketException {
-      print('🌐 No internet connection');
+      _log('🌐 No internet connection');
 
       throw ApiException(
         message: 'No internet connection. Please check your network.',
@@ -335,7 +356,7 @@ class ApiClient {
     // TIMEOUT
     // ============================================================
     on TimeoutException {
-      print('⏰ Request timeout');
+      _log('⏰ Request timeout');
 
       throw ApiException(
         message: 'Request timed out. Please try again.',
@@ -346,7 +367,7 @@ class ApiClient {
     // CONNECTION ERROR
     // ============================================================
     on http.ClientException {
-      print('❌ Connection error');
+      _log('❌ Connection error');
 
       throw ApiException(
         message: 'Unable to connect to server.',
@@ -363,7 +384,7 @@ class ApiClient {
     // UNKNOWN ERROR
     // ============================================================
     catch (e) {
-      print('❌ API Error: $e');
+      _log('❌ API Error: $e');
 
       throw ApiException(
         message: 'Something went wrong. Please try again.',
@@ -593,6 +614,21 @@ class ApiClient {
   // ============================================================
 
   static ApiException _handleHttpError(http.Response response) {
+    final fallback = _defaultHttpError(response);
+
+    // The server's own short reason ("Invalid hotel id") is more useful
+    // than "Bad request" - only when it is a readable sentence
+    final fromServer = serverMessage(response.body);
+    if (fromServer == null) return fallback;
+
+    return ApiException(
+      message: fromServer,
+      statusCode: fallback.statusCode,
+      type: fallback.type,
+    );
+  }
+
+  static ApiException _defaultHttpError(http.Response response) {
     switch (response.statusCode) {
       // --------------------------------------------------------
       // 400
@@ -715,9 +751,9 @@ class ApiClient {
           )
           .timeout(const Duration(seconds: 30));
 
-      print('🚀 Google Auth');
-      print('📡 Status: ${response.statusCode}');
-      print('📥 Response: ${response.body}');
+      _log('🚀 Google Auth');
+      _log('📡 Status: ${response.statusCode}');
+      _log('📥 Response: ${response.body}');
 
       if (response.statusCode >= 400) {
         throw _handleHttpError(response);
@@ -762,7 +798,7 @@ class ApiClient {
     // UNKNOWN
     // ----------------------------------------------------------
     catch (e) {
-      print('❌ Google Login Error: $e');
+      _log('❌ Google Login Error: $e');
 
       throw ApiException(
         message: 'Google login failed. Please try again.',
@@ -784,7 +820,7 @@ class ApiClient {
       final refreshToken = await TokenStorage.getRefreshToken();
 
       if (refreshToken == null || refreshToken.isEmpty) {
-        print('❌ Refresh token not available');
+        _log('❌ Refresh token not available');
         return false;
       }
 
@@ -797,8 +833,8 @@ class ApiClient {
         '${AuthApiEndpoint.refreshToken}',
       );
 
-      print('🔄 Refresh Token API');
-      print('URL: $url');
+      _log('🔄 Refresh Token API');
+      _log('URL: $url');
 
       // ----------------------------------------------------------
       // Request
@@ -815,8 +851,8 @@ class ApiClient {
           )
           .timeout(const Duration(seconds: 30));
 
-      print('🔄 Refresh Status: ${response.statusCode}');
-      print('🔄 Refresh Response: ${response.body}');
+      _log('🔄 Refresh Status: ${response.statusCode}');
+      _log('🔄 Refresh Response: ${response.body}');
 
       // ----------------------------------------------------------
       // Refresh Failed
@@ -846,7 +882,7 @@ class ApiClient {
       // ----------------------------------------------------------
 
       if (newAccessToken == null || newAccessToken.toString().isEmpty) {
-        print('❌ New access token missing');
+        _log('❌ New access token missing');
         return false;
       }
 
@@ -859,7 +895,7 @@ class ApiClient {
         refreshToken: newRefreshToken?.toString() ?? refreshToken,
       );
 
-      print('✅ New access token saved');
+      _log('✅ New access token saved');
 
       return true;
     }
@@ -867,7 +903,7 @@ class ApiClient {
     // Refresh Error
     // ----------------------------------------------------------
     catch (e) {
-      print('❌ Refresh Token Error: $e');
+      _log('❌ Refresh Token Error: $e');
       return false;
     }
   }

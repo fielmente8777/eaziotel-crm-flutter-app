@@ -10,6 +10,7 @@
 //   4. BUTTONS        : Connect / Disconnect
 // ============================================================
 
+import 'package:eazotel/core/api/apiexception/api_error_text.dart';
 import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/marketing/models/email_models.dart';
@@ -299,7 +300,7 @@ class IntegrationSettingController extends GetxController {
       AppSnackbar.auto('Saved', message: 'Search Console settings saved.');
       return null;
     } catch (e) {
-      return e.toString().replaceFirst('Exception: ', '');
+      return errorText(e);
     } finally {
       isSavingGsc.value = false;
     }
@@ -346,7 +347,7 @@ class IntegrationSettingController extends GetxController {
       );
       return null;
     } catch (e) {
-      return e.toString().replaceFirst('Exception: ', '');
+      return errorText(e);
     } finally {
       isConnectingExotel.value = false;
     }

@@ -1,5 +1,4 @@
 import 'package:eazotel/core/api/apiexception/api_error_handler.dart';
-import 'package:eazotel/core/api/apiexception/api_exception.dart';
 import 'package:eazotel/features/leads/models/leads_responce_modle.dart';
 import 'package:eazotel/features/leads/services/leads_api_service.dart';
 import 'package:get/get.dart';
@@ -19,6 +18,12 @@ mixin DashboardLeadsMixin on GetxController {
 
   final isLeadsLoading = false.obs;
   final isLoadingMoreLeads = false.obs;
+
+  /// First page failed: the Leads list shows the error + Try again
+  final leadsError = Rxn<Object>();
+
+  /// A next page failed: the end of the list shows Retry
+  final leadsMoreError = Rxn<Object>();
 
   // ============================================================
   // LEADS
@@ -73,9 +78,11 @@ mixin DashboardLeadsMixin on GetxController {
     try {
       if (isFirstPage) {
         isLeadsLoading.value = true;
+        leadsError.value = null;
       } else {
         isLoadingMoreLeads.value = true;
       }
+      leadsMoreError.value = null;
 
       final page = leadsPage.value + 1;
 
@@ -89,6 +96,9 @@ mixin DashboardLeadsMixin on GetxController {
         startDate: leadsStartDate.value,
         endDate: leadsEndDate.value,
       );
+
+      // hotel changed while this page was loading -> drop it
+      if (hotelId != selectedHotelId.value) return;
 
       leadResponse.value = result;
 
@@ -112,10 +122,15 @@ mixin DashboardLeadsMixin on GetxController {
       if (loadedLeads.isNotEmpty) {
         leadsPage.value++;
       }
-    } on ApiException catch (e) {
-      ApiErrorHandler.handle(e);
     } catch (e) {
-      // Handle unexpected error
+      ApiErrorHandler.handle(e);
+      if (hotelId == selectedHotelId.value) {
+        if (isFirstPage) {
+          leadsError.value = e;
+        } else {
+          leadsMoreError.value = e;
+        }
+      }
     } finally {
       isLeadsLoading.value = false;
       isLoadingMoreLeads.value = false;
@@ -139,7 +154,16 @@ mixin DashboardLeadsMixin on GetxController {
       return;
     }
 
+    // the last page failed: wait for the Retry tap (no request per scroll)
+    if (leadsMoreError.value != null) return;
+
     await getLeads(selectedHotelId.value);
+  }
+
+  /// Retry button at the end of the list
+  Future<void> retryMoreLeads() async {
+    leadsMoreError.value = null;
+    await loadMoreLeads();
   }
 
   // ============================================================
@@ -229,5 +253,7 @@ mixin DashboardLeadsMixin on GetxController {
 
     isLeadsLoading.value = false;
     isLoadingMoreLeads.value = false;
+    leadsError.value = null;
+    leadsMoreError.value = null;
   }
 }
