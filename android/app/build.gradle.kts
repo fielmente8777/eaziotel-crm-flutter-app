@@ -28,10 +28,6 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
-    }
-
     defaultConfig {
         applicationId = "com.eazotel.app"
         minSdk = flutter.minSdkVersion
@@ -74,4 +70,11 @@ flutter {
 dependencies {
     // for flutter_local_notifications (isCoreLibraryDesugaringEnabled above)
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+}
+
+// Kotlin 2.3: jvmTarget is set with the compilerOptions DSL (kotlinOptions is an error now)
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
 }

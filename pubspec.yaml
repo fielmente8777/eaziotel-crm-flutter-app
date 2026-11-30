@@ -57,6 +57,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   firebase_remote_config: ^7.0.1
   http: ^1.6.0
+  firebase_analytics: ^13.0.1
 
 dev_dependencies:
   flutter_test:
