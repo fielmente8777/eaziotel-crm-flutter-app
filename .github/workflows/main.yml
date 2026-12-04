@@ -104,10 +104,16 @@ jobs:
           cat "$RELEASE_NOTES_FILE"
           if [ "$LEN" -gt 500 ]; then echo "::error::release_notes.txt is $LEN characters, Play allows 500"; exit 1; fi
 
+      # gradle cache: fewer downloads from Maven (avoids 429 Too Many Requests) and faster builds
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            android/*.gradle*
+            android/app/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
 
       # same Flutter as the app, for build_runner (lib/env.g.dart)
       - uses: subosito/flutter-action@v2
