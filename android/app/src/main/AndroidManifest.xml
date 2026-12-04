@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Notes: "Speak to type" (speech to text) -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- mic is optional: without this Play hides the app on devices with no mic -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
 
 
     <application
