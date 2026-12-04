@@ -28,6 +28,10 @@ on:
         description: 'qa only: run the release again (e.g. last one stopped halfway)'
         type: boolean
         default: false
+      allow_asset_diffs:
+        description: 'qa patch only: publish even if assets differ (release built on another PC: line endings, NOTICES). Asset changes are NOT shipped.'
+        type: boolean
+        default: false
 
 concurrency:
   group: eazotel-${{ github.ref_name }}
@@ -187,10 +191,13 @@ jobs:
         if: steps.plan.outputs.mode == 'patch'
         env:
           SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+          ALLOW_ASSET_DIFFS: ${{ inputs.allow_asset_diffs || false }}
         run: |
+          EXTRA=""
+          if [ "$ALLOW_ASSET_DIFFS" = "true" ]; then EXTRA="--allow-asset-diffs"; fi
           shorebird patch android \
             --release-version=${{ steps.v.outputs.version }} \
-            --track=staging
+            --track=staging $EXTRA
           echo "Shorebird staging patch for ${{ steps.v.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
 
   # ==========================================================

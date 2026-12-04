@@ -3,7 +3,7 @@ description: "A new Flutter project."
 
 publish_to: "none"
 
-version: 1.1.4+16
+version: 1.1.5+17
 
 environment:
   sdk: ^3.11.4
@@ -77,7 +77,7 @@ flutter:
     - assets/font/
     - assets/icon/
     - assets/image/
-    - .env
+    # never list .env here: assets are plain text inside the APK (keys come from envied, lib/env.g.dart)
     - shorebird.yaml
 
   fonts:
