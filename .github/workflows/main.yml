@@ -1,0 +1,278 @@
+# ============================================================
+# Eazotel app: QA -> Production (Shorebird + Google Play)
+#
+# Push to `qa`:
+#   - pubspec version has no Shorebird release yet -> NEW RELEASE
+#       Shorebird release + AAB uploaded to Play "Internal testing"
+#       (release name "1.1.5 (17)", notes = .github/workflows/release_notes.txt)
+#   - pubspec version already released              -> PATCH on Shorebird "staging"
+#
+# Merge `qa` into `main` (QA said OK): nothing is built again.
+#   - Play: that version code goes Internal testing -> Production
+#   - Shorebird: latest staging patch of that version -> stable
+#
+# Before a new release: bump `version:` in pubspec.yaml (+1 build number)
+# and write the new notes in release_notes.txt (same folder). Patches need neither.
+# Native changes (manifest, packages) can't be patched: bump the version.
+# ============================================================
+name: Eazotel CI/CD
+
+on:
+  push:
+    branches: [qa, main]
+    paths-ignore:
+      - '**.md'
+  workflow_dispatch:
+    inputs:
+      force_release:
+        description: 'qa only: run the release again (e.g. last one stopped halfway)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: eazotel-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: '3.41.6'
+  PACKAGE_NAME: com.eazotel.app
+  # Play Store "What's new" for the next release (max 500 characters): edit this file
+  RELEASE_NOTES_FILE: .github/workflows/release_notes.txt
+  FASTLANE_SKIP_UPDATE_CHECK: '1'
+  FASTLANE_HIDE_TIMESTAMP: '1'
+  FASTLANE_DISABLE_COLORS: '1'
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # ==========================================================
+  # QA: build a release or a staging patch
+  # ==========================================================
+  qa:
+    if: github.ref_name == 'qa'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: v
+        run: |
+          VERSION=$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | tr -d '\r')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "name=${VERSION%%+*}" >> "$GITHUB_OUTPUT"
+          echo "build=${VERSION##*+}" >> "$GITHUB_OUTPUT"
+
+      - uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+
+      - name: Release or patch?
+        id: plan
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+          FORCE: ${{ inputs.force_release || false }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          if [ -z "$SHOREBIRD_TOKEN" ]; then echo "::error::Secret SHOREBIRD_TOKEN is missing"; exit 1; fi
+          if [ "$FORCE" = "true" ]; then
+            MODE=release
+          elif OUT=$(shorebird releases info --release-version "$VERSION" 2>&1); then
+            MODE=patch
+          elif echo "$OUT" | grep -q "Release not found"; then
+            MODE=release
+          else
+            echo "$OUT"
+            echo "::error::Could not ask Shorebird about release $VERSION"
+            exit 1
+          fi
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "### QA: $VERSION -> $MODE" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Release notes check
+        if: steps.plan.outputs.mode == 'release'
+        run: |
+          if [ ! -s "$RELEASE_NOTES_FILE" ]; then echo "::error::$RELEASE_NOTES_FILE is missing or empty"; exit 1; fi
+          LEN=$(sed -e 's/[[:space:]]*$//' "$RELEASE_NOTES_FILE" | wc -m)
+          echo "Release notes: $LEN characters"
+          cat "$RELEASE_NOTES_FILE"
+          if [ "$LEN" -gt 500 ]; then echo "::error::release_notes.txt is $LEN characters, Play allows 500"; exit 1; fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # same Flutter as the app, for build_runner (lib/env.g.dart)
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Secret files
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_PROPERTIES: ${{ secrets.KEY_PROPERTIES }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+        run: |
+          for name in KEYSTORE_BASE64 KEY_PROPERTIES GOOGLE_SERVICES_JSON ENV_FILE; do
+            if [ -z "${!name}" ]; then echo "::error::Secret $name is missing"; exit 1; fi
+          done
+          echo "$KEYSTORE_BASE64" | base64 --decode > android/app/eazotel-upload.jks
+          printf '%s\n' "$KEY_PROPERTIES" > android/key.properties
+          printf '%s\n' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          printf '%s\n' "$ENV_FILE" > .env
+
+      - name: Generate env.g.dart
+        run: |
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+
+      # ---------- new release ----------
+      - name: Shorebird release
+        if: steps.plan.outputs.mode == 'release'
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: shorebird release android --flutter-version=${{ env.FLUTTER_VERSION }} --no-confirm
+
+      - name: Keep the AAB
+        if: steps.plan.outputs.mode == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-${{ steps.v.outputs.version }}
+          path: build/app/outputs/bundle/release/app-release.aab
+          retention-days: 30
+
+      - uses: ruby/setup-ruby@v1
+        if: steps.plan.outputs.mode == 'release'
+        with:
+          ruby-version: '3.3'
+
+      - name: Upload to Play (Internal testing)
+        if: steps.plan.outputs.mode == 'release'
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          BUILD: ${{ steps.v.outputs.build }}
+          RELEASE_NAME: ${{ steps.v.outputs.name }} (${{ steps.v.outputs.build }})
+        run: |
+          if [ -z "$PLAY_JSON" ]; then echo "::error::Secret PLAY_SERVICE_ACCOUNT_JSON is missing"; exit 1; fi
+          gem install fastlane --no-document --quiet
+          KEY="$RUNNER_TEMP/play.json"
+          printf '%s' "$PLAY_JSON" > "$KEY"
+          META="$RUNNER_TEMP/play-meta"
+          mkdir -p "$META/en-US/changelogs"
+          sed -e 's/[[:space:]]*$//' "$RELEASE_NOTES_FILE" > "$META/en-US/changelogs/$BUILD.txt"
+          fastlane run upload_to_play_store \
+            "package_name:$PACKAGE_NAME" \
+            "json_key:$KEY" \
+            "track:internal" \
+            "release_status:completed" \
+            "aab:build/app/outputs/bundle/release/app-release.aab" \
+            "version_name:$RELEASE_NAME" \
+            "metadata_path:$META" \
+            "skip_upload_apk:true" \
+            "skip_upload_metadata:true" \
+            "skip_upload_images:true" \
+            "skip_upload_screenshots:true"
+          rm -f "$KEY"
+          echo "Play Internal testing: $RELEASE_NAME" >> "$GITHUB_STEP_SUMMARY"
+
+      # ---------- patch ----------
+      # no --flutter-version: a patch uses the release's Flutter by itself
+      - name: Shorebird patch (staging)
+        if: steps.plan.outputs.mode == 'patch'
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+        run: |
+          shorebird patch android \
+            --release-version=${{ steps.v.outputs.version }} \
+            --track=staging
+          echo "Shorebird staging patch for ${{ steps.v.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
+
+  # ==========================================================
+  # Production: promote what QA tested (no new build)
+  # ==========================================================
+  production:
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: v
+        run: |
+          VERSION=$(grep -E '^version:' pubspec.yaml | awk '{print $2}' | tr -d '\r')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=${VERSION##*+}" >> "$GITHUB_OUTPUT"
+
+      - uses: shorebirdtech/setup-shorebird@v1
+        with:
+          cache: true
+
+      - name: Release must exist
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          if [ -z "$SHOREBIRD_TOKEN" ]; then echo "::error::Secret SHOREBIRD_TOKEN is missing"; exit 1; fi
+          if ! shorebird releases info --release-version "$VERSION" > /dev/null 2>&1; then
+            echo "::error::No Shorebird release $VERSION. Push it to qa first, let QA test it, then merge."
+            exit 1
+          fi
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+
+      - name: Play Internal testing -> Production
+        env:
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          BUILD: ${{ steps.v.outputs.build }}
+        run: |
+          if [ -z "$PLAY_JSON" ]; then echo "::error::Secret PLAY_SERVICE_ACCOUNT_JSON is missing"; exit 1; fi
+          gem install fastlane --no-document --quiet
+          KEY="$RUNNER_TEMP/play.json"
+          printf '%s' "$PLAY_JSON" > "$KEY"
+          CODES=$(fastlane run google_play_track_version_codes \
+            "package_name:$PACKAGE_NAME" "json_key:$KEY" "track:production" 2>&1 \
+            | grep -o 'Result: \[[^]]*\]' | tail -1 || true)
+          echo "Production now: ${CODES:-none}"
+          if echo "$CODES" | grep -qw "$BUILD"; then
+            echo "Build $BUILD is already in Production, nothing to promote."
+          else
+            fastlane run upload_to_play_store \
+              "package_name:$PACKAGE_NAME" \
+              "json_key:$KEY" \
+              "track:internal" \
+              "track_promote_to:production" \
+              "version_code:$BUILD" \
+              "release_status:completed" \
+              "skip_upload_apk:true" \
+              "skip_upload_aab:true" \
+              "skip_upload_metadata:true" \
+              "skip_upload_changelogs:true" \
+              "skip_upload_images:true" \
+              "skip_upload_screenshots:true"
+            echo "Play Production: build $BUILD" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          rm -f "$KEY"
+
+      - name: Shorebird staging patch -> stable
+        env:
+          SHOREBIRD_TOKEN: ${{ secrets.SHOREBIRD_TOKEN }}
+          VERSION: ${{ steps.v.outputs.version }}
+        run: |
+          LIST=$(shorebird patches list --release-version "$VERSION" --json 2>/dev/null | grep '^{' || true)
+          if [ -z "$LIST" ]; then LIST='{}'; fi
+          NUM=$(echo "$LIST" | jq -r '[.data.patches[]? | select(.channel == "staging" and (.is_rolled_back | not))] | max_by(.number) | .number // empty')
+          if [ -z "$NUM" ]; then
+            echo "No staging patch for $VERSION, nothing to promote."
+          else
+            shorebird patches promote --release-version "$VERSION" --patch-number "$NUM" --track stable
+            echo "Shorebird: patch $NUM of $VERSION -> stable" >> "$GITHUB_STEP_SUMMARY"
+          fi

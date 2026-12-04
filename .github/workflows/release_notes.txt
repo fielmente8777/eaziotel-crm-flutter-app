@@ -1,0 +1,9 @@
+What's new
+• New Lead Details page: progress steps, check-in / check-out, follow-ups and call history in one place
+• Convert a lead to a booking with price and payment details
+• Instagram messages tab
+• Trade Directory: find travel partners and reach out by email
+• Undo a sent email campaign within a few minutes
+• Speak to type in notes
+• View-only logins and team activity
+• Faster WhatsApp chats and bug fixes
