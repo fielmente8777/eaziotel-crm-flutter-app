@@ -36,24 +36,27 @@ mixin WhatsappHelpersMixin on WhatsappStateMixin {
   String? _getSocketNdid(Map<String, dynamic> data) =>
       _cleanString(data['ndid']);
 
-  /// The server's unread_count -> otherwise 0 if the chat is open -> +1 on incoming
+  /// 0 if the chat is open. A guest message = old count + 1, or the server's
+  /// unread_count if that is bigger. The socket sends the count from before
+  /// its own +1 (one behind), so it can't be used alone.
   int _resolveUnreadCount({
     required int oldCount,
     required Map<String, dynamic> raw,
     required bool isOpen,
     required bool isIncoming,
   }) {
-    final fromServer = raw['unread_count'];
-
-    if (fromServer != null) {
-      final parsed = fromServer is int
-          ? fromServer
-          : int.tryParse(fromServer.toString());
-      if (parsed != null) return parsed;
-    }
-
     if (isOpen) return 0;
-    return isIncoming ? oldCount + 1 : oldCount;
+
+    final fromServer = raw['unread_count'];
+    final server = fromServer is int
+        ? fromServer
+        : int.tryParse(fromServer?.toString() ?? '');
+
+    if (isIncoming) {
+      final next = oldCount + 1;
+      return server != null && server > next ? server : next;
+    }
+    return server ?? oldCount;
   }
 
   Map<String, dynamic> _buildLastMessage(

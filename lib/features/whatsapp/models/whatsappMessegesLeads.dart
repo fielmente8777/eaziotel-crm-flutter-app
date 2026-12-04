@@ -322,11 +322,16 @@ class WhatsappNoteModel {
   final String? message;
   final String? id;
 
+  /// The note as the API sent it (voice note audio, updatedAt ...), so a save
+  /// sends those fields back unchanged
+  final Map<String, dynamic> raw;
+
   WhatsappNoteModel({
     this.activitySource,
     this.createdAt,
     this.message,
     this.id,
+    this.raw = const {},
   });
 
   factory WhatsappNoteModel.fromJson(Map<String, dynamic> json) {
@@ -335,11 +340,13 @@ class WhatsappNoteModel {
       createdAt: json['createdAt']?.toString(),
       message: json['message']?.toString(),
       id: json['_id']?.toString(),
+      raw: json,
     );
   }
 
   Map<String, dynamic> toJson() {
     return {
+      ...raw,
       'activitySource': activitySource,
       'createdAt': createdAt,
       'message': message,

@@ -17,6 +17,7 @@
 // ============================================================
 
 import 'package:eazotel/common/widgets/app_button.dart';
+import 'package:eazotel/features/channel_connect/screen/widgets/channel_connect_cards.dart';
 import 'package:eazotel/features/setting_screen/whatsapp/screen/whatsapp_Flow_Page.dart';
 import 'package:eazotel/utils/res/t_responsive.dart';
 import 'package:eazotel/utils/res/t_responsive_builder.dart';
@@ -51,6 +52,12 @@ class WhatsappSettingTab extends StatelessWidget {
 
       // WhatsApp is not connected -> only this message on the full screen
       if (!controller.isLoading.value && error != null) {
+        if (controller.notConnected) {
+          return WhatsappConnectCard(
+            hid: controller.hid,
+            reload: controller.recheckConnected,
+          );
+        }
         return _NotConnected(message: error, onRetry: controller.load);
       }
 

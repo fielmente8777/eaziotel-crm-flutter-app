@@ -27,16 +27,20 @@ class WhatsappMessageInput extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final createdDate = DateTime.tryParse(
-      chatdetail.lastMessage!.createdAt.toString(),
-    );
+    // Obx: a live guest message (socket) opens the window again
+    return Obx(() {
+      whatsappController.latestSocketMessagesByConversation.length;
+      return _body(context, isDark);
+    });
+  }
 
-    final isWithin24Hours =
-        createdDate != null &&
-        DateTime.now().difference(createdDate.toLocal()) <=
-            const Duration(hours: 24);
+  Widget _body(BuildContext context, bool isDark) {
+    // 24 h window = from the GUEST's last message (web getWindowStart);
+    // our own replies (text, sticker, template) don't keep it open
+    final isWithin24Hours = whatsappController.isWindowOpen(chatdetail);
+    final createdDate = whatsappController.windowStart(chatdetail);
 
-    final timeAgo = getTimeAgo(chatdetail.lastMessage!.createdAt);
+    final timeAgo = getTimeAgo(chatdetail.lastMessage?.createdAt);
 
     return Column(
       mainAxisAlignment: MainAxisAlignment.start,

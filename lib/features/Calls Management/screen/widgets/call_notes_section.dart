@@ -1,4 +1,5 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'package:eazotel/common/widgets/note_editor.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -102,22 +103,22 @@ class _CallNotesSectionState extends State<CallNotesSection> {
   Future<void> _openEditor({int? index}) async {
     final note = index == null ? null : widget.notes[index];
 
-    final result = await showModalBottomSheet<CallNote>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: widget.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
-      ),
-      builder: (_) => _NoteEditor(
-        note: note,
-        text: widget.text,
-        subText: widget.subText,
-        border: widget.border,
-      ),
+    final draft = await showNoteEditor(
+      context,
+      source: note?.activitySource ?? 'phone_call',
+      message: note?.message ?? '',
+      editing: note != null,
+      keepsVoiceNote: note?.hasAudio ?? false,
     );
+    if (draft == null) return;
 
-    if (result == null) return;
+    final result = note == null
+        ? CallNote(
+            activitySource: draft.source,
+            message: draft.message,
+            createdAt: DateTime.now(),
+          )
+        : note.edited(activitySource: draft.source, message: draft.message);
 
     final notes = [...widget.notes];
 
@@ -272,7 +273,7 @@ class _CallNotesSectionState extends State<CallNotesSection> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  note.sourceLabel,
+                  noteActivityOf(note.activitySource).$1,
                   style: TextStyle(
                     color: widget.subText,
                     fontSize: 12,
@@ -354,141 +355,6 @@ class _CallNotesSectionState extends State<CallNotesSection> {
                 ),
               ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ============================================================
-// ADD / EDIT SHEET
-// ============================================================
-
-class _NoteEditor extends StatefulWidget {
-  final CallNote? note;
-  final Color text;
-  final Color subText;
-  final Color border;
-
-  const _NoteEditor({
-    required this.note,
-    required this.text,
-    required this.subText,
-    required this.border,
-  });
-
-  @override
-  State<_NoteEditor> createState() => _NoteEditorState();
-}
-
-class _NoteEditorState extends State<_NoteEditor> {
-  late String _source = widget.note?.activitySource ?? 'phone_call';
-  late final TextEditingController _message = TextEditingController(
-    text: widget.note?.message ?? '',
-  );
-
-  @override
-  void dispose() {
-    _message.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    final message = _message.text.trim();
-    final note = widget.note;
-
-    // A voice note may have no text
-    if (message.isEmpty && !(note?.hasAudio ?? false)) return;
-
-    Navigator.pop(
-      context,
-      note == null
-          ? CallNote(
-              activitySource: _source,
-              message: message,
-              createdAt: DateTime.now(),
-            )
-          : note.edited(activitySource: _source, message: message),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final sources = {
-      ...CallNote.sources,
-      // a source this app doesn't list (from the web) stays selectable
-      if (!CallNote.sources.containsKey(_source)) _source: _source,
-    };
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
-        16 + MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            widget.note == null ? 'Add note' : 'Edit note',
-            style: TextStyle(
-              color: widget.text,
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 14),
-          DropdownButtonFormField<String>(
-            initialValue: _source,
-            decoration: InputDecoration(
-              labelText: 'Activity',
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            items: [
-              for (final entry in sources.entries)
-                DropdownMenuItem(value: entry.key, child: Text(entry.value)),
-            ],
-            onChanged: (value) => setState(() => _source = value ?? _source),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _message,
-            autofocus: widget.note == null,
-            minLines: 4,
-            maxLines: 8,
-            textCapitalization: TextCapitalization.sentences,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              hintText: 'Add details...',
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-          ),
-          if (widget.note?.hasAudio ?? false)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                'The voice note on this note stays as it is.',
-                style: TextStyle(color: widget.subText, fontSize: 12),
-              ),
-            ),
-          const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed:
-                  _message.text.trim().isEmpty &&
-                      !(widget.note?.hasAudio ?? false)
-                  ? null
-                  : _save,
-              child: Text(widget.note == null ? 'Save' : 'Update'),
-            ),
           ),
         ],
       ),

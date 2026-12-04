@@ -265,8 +265,32 @@ class EmailMarketingService {
     return id;
   }
 
-  static Future<void> sendCampaign(String hid, String id) =>
-      _post(Ep.emailCampaignSend(id), {'hid': hid});
+  /// Returns when it starts: a new campaign waits a few minutes ("scheduled")
+  /// so it can be undone; null = it started at once (a resume, older server)
+  static Future<DateTime?> sendCampaign(String hid, String id) async {
+    final result = await _post(Ep.emailCampaignSend(id), {'hid': hid});
+    final doc = result['doc'];
+    if (doc is! Map || '${doc['status']}' != 'scheduled') return null;
+    final at = doc['scheduledAt'];
+    return at == null ? null : DateTime.tryParse('$at')?.toLocal();
+  }
+
+  /// Undo during the wait: the campaign is deleted (nothing sent) and
+  /// gian's copy of the email comes back. 409 once it started.
+  static Future<Map<String, dynamic>> undoCampaign(
+    String hid,
+    String id,
+  ) async {
+    final result = await _post(_q(Ep.emailCampaignUndo(id), {'hid': hid}), {
+      'hid': hid,
+    });
+    final restore = result['restore'];
+    return restore is Map ? Map<String, dynamic>.from(restore) : {};
+  }
+
+  /// Skip the rest of the wait
+  static Future<void> sendCampaignNow(String hid, String id) =>
+      _post(_q(Ep.emailCampaignSendNow(id), {'hid': hid}), {'hid': hid});
 
   /// Stop a sending campaign. Returns the new status: "stopping" (the email in
   /// progress finishes first) or "paused". Pending ones wait for Start.

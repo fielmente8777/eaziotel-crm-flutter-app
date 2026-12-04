@@ -42,7 +42,7 @@ class TeamManagementService {
       if (data is List)
         for (final item in data)
           if (item is Map) TeamMember.fromJson(Map<String, dynamic>.from(item)),
-    ];
+    ].where((m) => !m.isViewer).toList();
   }
 
   static Future<String> createUser(Map<String, dynamic> body) async =>

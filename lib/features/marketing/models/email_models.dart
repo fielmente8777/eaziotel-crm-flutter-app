@@ -97,6 +97,7 @@ class EmailCampaign {
     this.html = '',
     this.createdAt,
     this.updatedAt,
+    this.scheduledAt,
   });
 
   final String id;
@@ -113,6 +114,12 @@ class EmailCampaign {
   /// the sending run touches it every minute (heartbeat)
   final DateTime? updatedAt;
 
+  /// "scheduled": when it starts (the Undo window after Send)
+  final DateTime? scheduledAt;
+
+  /// waiting the few minutes before it goes out: Undo / Send now
+  bool get isWaiting => status == 'scheduled';
+
   String get title =>
       subject.isNotEmpty ? subject : (name.isNotEmpty ? name : 'No subject');
 
@@ -125,9 +132,12 @@ class EmailCampaign {
       (updatedAt == null ||
           DateTime.now().difference(updatedAt!) > const Duration(minutes: 3));
 
-  /// Stop / Start button shows for these
+  /// Stop / Start (or Undo / Send now while waiting) shows for these
   bool get hasRunControl =>
-      status == 'sending' || status == 'stopping' || status == 'paused';
+      status == 'sending' ||
+      status == 'stopping' ||
+      status == 'paused' ||
+      status == 'scheduled';
 
   factory EmailCampaign.fromJson(Map<String, dynamic> json) => EmailCampaign(
     id: _id(json['_id']),
@@ -141,6 +151,7 @@ class EmailCampaign {
     html: _str(json['html']),
     createdAt: _date(json['createdAt']),
     updatedAt: _date(json['updatedAt']),
+    scheduledAt: _date(json['scheduledAt']),
   );
 
   EmailCampaign withStatus(String value) => EmailCampaign(
@@ -155,6 +166,7 @@ class EmailCampaign {
     html: html,
     createdAt: createdAt,
     updatedAt: DateTime.now(),
+    scheduledAt: value == 'scheduled' ? scheduledAt : null,
   );
 }
 

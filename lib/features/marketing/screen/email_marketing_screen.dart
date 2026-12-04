@@ -18,6 +18,7 @@ import '../controller/email_leads_controller.dart';
 import '../controller/email_marketing_controller.dart';
 import '../controller/email_templates_controller.dart';
 import '../models/email_models.dart';
+import '../models/email_undo.dart';
 import '../services/email_import.dart';
 import '../services/email_marketing_service.dart';
 import 'email_campaign_detail_screen.dart';
@@ -30,6 +31,7 @@ import 'widgets/email_leads_tab.dart';
 import 'widgets/email_sent_tab.dart';
 import 'widgets/email_templates_tab.dart';
 import 'widgets/email_ui.dart';
+import 'widgets/email_undo_bar.dart';
 
 class EmailMarketingScreen extends StatefulWidget {
   const EmailMarketingScreen({super.key});
@@ -44,6 +46,7 @@ class _EmailMarketingScreenState extends State<EmailMarketingScreen> {
 
   @override
   void dispose() {
+    _undoneWorker?.dispose();
     Get.delete<EmailMarketingController>();
     Get.delete<EmailLeadsController>();
     Get.delete<EmailTemplatesController>();
@@ -54,21 +57,53 @@ class _EmailMarketingScreenState extends State<EmailMarketingScreen> {
   // ACTIONS
   // ============================================================
 
+  @override
+  void initState() {
+    super.initState();
+    // Undo (bar, card or campaign page): open the email again (web useOnUndone)
+    _undoneWorker = ever<EmailRestore?>(c.reopened, (restore) {
+      if (restore == null) return;
+      c.reopened.value = null;
+      _compose(restore: restore);
+    });
+  }
+
+  Worker? _undoneWorker;
+
   Future<void> _compose({
     ComposeAudience? audience,
     EmailTemplate? template,
+    EmailRestore? restore,
   }) async {
-    final campaignId = await Get.to<String>(
-      () => EmailComposeScreen(audience: audience, template: template),
+    final sent = await Get.to<SentEmail>(
+      () => EmailComposeScreen(
+        audience: audience,
+        template: template,
+        restore: restore,
+      ),
     );
-    if (campaignId == null) return;
+    if (sent == null) return;
     c.tab.value = 0;
     if (Get.isRegistered<EmailLeadsController>()) {
       Get.find<EmailLeadsController>().clearSelection();
     }
+    // waiting a few minutes: stay here with the Undo bar (web)
+    final startsAt = sent.startsAt;
+    if (startsAt != null) {
+      c.queued.value = QueuedEmail(
+        campaignId: sent.campaignId,
+        startsAt: startsAt,
+        count: sent.count,
+        label: sent.label,
+      );
+      await c.load(quiet: true);
+      return;
+    }
     await c.load(quiet: true);
-    final sent = c.campaigns.firstWhereOrNull((x) => x.id == campaignId);
-    _openCampaign(sent, id: campaignId);
+    final campaign = c.campaigns.firstWhereOrNull(
+      (x) => x.id == sent.campaignId,
+    );
+    _openCampaign(campaign, id: sent.campaignId);
   }
 
   void _openCampaign(EmailCampaign? campaign, {String? id}) {
@@ -215,6 +250,21 @@ class _EmailMarketingScreenState extends State<EmailMarketingScreen> {
           ),
         ],
       ),
+      bottomNavigationBar: Obx(() {
+        final q = c.queued.value;
+        if (q == null) return const SizedBox.shrink();
+        return EmailUndoBar(
+          key: ValueKey(q.campaignId),
+          hid: c.hid,
+          queued: q,
+          onClose: () {
+            if (c.queued.value?.campaignId == q.campaignId) {
+              c.queued.value = null;
+            }
+            c.load(quiet: true);
+          },
+        );
+      }),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _compose(),
         icon: const Icon(Icons.edit_rounded),

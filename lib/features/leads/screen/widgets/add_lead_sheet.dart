@@ -8,6 +8,7 @@
 
 import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/common/widgets/app_motion.dart';
+import 'package:eazotel/common/widgets/note_editor.dart';
 import 'package:eazotel/features/leads/controller/add_lead_controller.dart';
 import 'package:eazotel/features/leads/models/lead_form_options.dart';
 import 'package:eazotel/features/leads/screen/lead_details/widgets/lead_details_notes.dart';
@@ -252,86 +253,45 @@ class _AddLeadSheetState extends State<_AddLeadSheet> {
 
   Widget _notes(LeadsPalette p) {
     return Obx(() {
-      final editing = c.editingNote.value;
       final notes = c.notes.toList();
 
       return LeadFormSection(
         title: notes.isEmpty ? 'NOTES' : 'NOTES · ${notes.length}',
         icon: Icons.edit_note_rounded,
-        action: editing != null
-            ? null
-            : AppButton(
-                label: 'Add note',
-                icon: Icons.add_rounded,
-                variant: AppButtonVariant.text,
-                size: AppButtonSize.small,
-                onPressed: c.openNote,
-              ),
+        action: AppButton(
+          label: 'Add note',
+          icon: Icons.add_rounded,
+          variant: AppButtonVariant.text,
+          size: AppButtonSize.small,
+          onPressed: () => _editNote(),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (editing != null) _noteEditor(p, editing),
-            if (notes.isEmpty && editing == null)
+            if (notes.isEmpty)
               Text(
                 'No notes yet. Add what the guest asked for, or a follow-up '
                 'reminder.',
                 style: TextStyle(color: p.subText, fontSize: 13),
               ),
-            for (var i = 0; i < notes.length; i++)
-              if (i != editing) _noteRow(p, notes[i], i),
+            for (var i = 0; i < notes.length; i++) _noteRow(p, notes[i], i),
           ],
         ),
       );
     });
   }
 
-  Widget _noteEditor(LeadsPalette p, int editing) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final entry in LeadDetailsNoteScreen.sources.entries)
-                ChoiceChip(
-                  label: Text(entry.value.$1),
-                  selected: c.noteActivity.value == entry.key,
-                  onSelected: (_) => c.noteActivity.value = entry.key,
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          LeadFormInput(
-            label: 'Write a note…',
-            controller: c.noteField,
-            maxLines: 3,
-            capitalization: TextCapitalization.sentences,
-            autofocus: true,
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              AppButton(
-                label: 'Cancel',
-                variant: AppButtonVariant.text,
-                size: AppButtonSize.small,
-                onPressed: c.closeNote,
-              ),
-              const SizedBox(width: 8),
-              AppButton(
-                label: editing >= 0 ? 'Save note' : 'Add note',
-                size: AppButtonSize.small,
-                onPressed: c.saveNote,
-              ),
-            ],
-          ),
-        ],
-      ),
+  /// Common note editor (activity chips + Speak to type). [index] -1 = new.
+  Future<void> _editNote([int index = -1]) async {
+    final note = index >= 0 ? c.notes[index] : null;
+    final draft = await showNoteEditor(
+      context,
+      source: note?.activitySource ?? 'phone_call',
+      message: note?.message ?? '',
+      editing: note != null,
     );
+    if (draft == null) return;
+    c.putNote(index, draft.source, draft.message);
   }
 
   Widget _noteRow(LeadsPalette p, NewLeadNote note, int index) {
@@ -339,7 +299,7 @@ class _AddLeadSheetState extends State<_AddLeadSheet> {
 
     return InkWell(
       borderRadius: BorderRadius.circular(10),
-      onTap: () => c.openNote(index),
+      onTap: () => _editNote(index),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(

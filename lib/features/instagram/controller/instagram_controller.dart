@@ -58,6 +58,21 @@ class InstagramController extends GetxController {
 
   String get ndid => _dashboard.user.value?.profile.ndid ?? '';
 
+  String get hid => _hid;
+
+  /// no account connected (the tab shows "Connect Instagram")
+  bool get notConnected =>
+      !isLoading.value &&
+      errorMessage.value == null &&
+      accounts.isEmpty &&
+      conversations.isEmpty;
+
+  /// After the Facebook login: load again quietly -> connected?
+  Future<bool> recheckConnected() async {
+    await load(quiet: true);
+    return accounts.isNotEmpty;
+  }
+
   @override
   void onInit() {
     super.onInit();

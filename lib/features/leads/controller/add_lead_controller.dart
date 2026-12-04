@@ -19,7 +19,6 @@ class AddLeadController extends GetxController {
   final phoneField = TextEditingController();
   final emailField = TextEditingController();
   final campaignField = TextEditingController();
-  final noteField = TextEditingController();
 
   final source = leadFormSources.first.$2.obs;
   final stage = leadFormStages.first.$2.obs;
@@ -28,10 +27,6 @@ class AddLeadController extends GetxController {
   final guests = 1.obs;
 
   final notes = <NewLeadNote>[].obs;
-
-  /// null = editor closed, -1 = new note, else the note being edited
-  final editingNote = RxnInt();
-  final noteActivity = 'phone_call'.obs;
 
   final saving = false.obs;
   final nameError = RxnString();
@@ -57,7 +52,6 @@ class AddLeadController extends GetxController {
     phoneField.dispose();
     emailField.dispose();
     campaignField.dispose();
-    noteField.dispose();
     super.onClose();
   }
 
@@ -75,47 +69,31 @@ class AddLeadController extends GetxController {
         : range.end;
   }
 
-  // ---------- notes ----------
+  // ---------- notes (written in the common note editor) ----------
 
-  void openNote([int index = -1]) {
-    final note = index >= 0 ? notes[index] : null;
-    noteField.text = note?.message ?? '';
-    noteActivity.value = note?.activitySource ?? 'phone_call';
-    editingNote.value = index;
-  }
+  /// [index] -1 = a new note, else the note being edited
+  void putNote(int index, String activitySource, String message) {
+    final text = message.trim();
+    if (text.isEmpty) return;
 
-  void closeNote() {
-    noteField.clear();
-    editingNote.value = null;
-  }
-
-  void saveNote() {
-    final message = noteField.text.trim();
-    final index = editingNote.value;
-    if (message.isEmpty || index == null) return;
-
-    if (index >= 0) {
+    if (index >= 0 && index < notes.length) {
       notes[index] = NewLeadNote(
-        activitySource: noteActivity.value,
-        message: message,
+        activitySource: activitySource,
+        message: text,
         createdAt: notes[index].createdAt,
       );
     } else {
       notes.add(
         NewLeadNote(
-          activitySource: noteActivity.value,
-          message: message,
+          activitySource: activitySource,
+          message: text,
           createdAt: DateTime.now(),
         ),
       );
     }
-    closeNote();
   }
 
-  void removeNote(int index) {
-    notes.removeAt(index);
-    closeNote();
-  }
+  void removeNote(int index) => notes.removeAt(index);
 
   // ---------- save ----------
 

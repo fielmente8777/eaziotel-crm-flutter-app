@@ -207,7 +207,7 @@ class LeadsScreen extends StatelessWidget {
                 return const LeadsShimmer(count: 1, padding: EdgeInsets.zero);
               }
 
-              return LeadCard(lead: leads[index]);
+              return LeadCard(lead: leads[index], siblings: leads);
             },
           ),
         ),

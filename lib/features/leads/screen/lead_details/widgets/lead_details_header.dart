@@ -226,6 +226,10 @@ void showLeadActionsMenu(BuildContext context, LeadModel leads) {
 // DELETE CONFIRMATION
 // ============================================================
 
+/// Asks, deletes, then closes the page ([context] = the Lead Details page)
+void confirmDeleteLead(BuildContext context, LeadModel lead) =>
+    _confirmDeleteLead(context, lead);
+
 void _confirmDeleteLead(BuildContext context, LeadModel leads) {
   showDialog(
     context: context,

@@ -15,8 +15,10 @@ import 'package:get/get.dart';
 import '../models/email_address.dart';
 import '../models/email_html.dart';
 import '../models/email_models.dart';
+import '../models/email_undo.dart';
 import '../services/email_marketing_service.dart';
 import 'email_marketing_controller.dart';
+import 'email_undo_actions.dart';
 
 /// A file attached to the email
 typedef Attachment = ({String path, String name, int size});
@@ -41,14 +43,33 @@ class ComposeAudience {
 }
 
 class EmailComposeController extends GetxController with EmailHotel {
-  EmailComposeController({ComposeAudience? audience, EmailTemplate? template})
-    : audience = Rxn<ComposeAudience>(audience),
-      template = Rxn<EmailTemplate>(
-        template?.html.isNotEmpty == true ? template : null,
-      );
+  EmailComposeController({
+    ComposeAudience? audience,
+    EmailTemplate? template,
+    this.restore,
+  }) : audience = Rxn<ComposeAudience>(
+         audience ??
+             (restore != null && restore.batchId.isNotEmpty
+                 ? ComposeAudience(
+                     batchId: restore.batchId,
+                     count: restore.batchCount,
+                     label: restore.batchLabel.isEmpty
+                         ? 'selected people'
+                         : restore.batchLabel,
+                   )
+                 : null),
+       ),
+       template = Rxn<EmailTemplate>(
+         (template ?? restore?.template)?.html.isNotEmpty == true
+             ? (template ?? restore?.template)
+             : null,
+       );
 
   final Rxn<ComposeAudience> audience;
   final Rxn<EmailTemplate> template;
+
+  /// an undone email opening again (Undo send)
+  final EmailRestore? restore;
 
   final from = TextEditingController();
   final toDraft = TextEditingController();
@@ -92,6 +113,17 @@ class EmailComposeController extends GetxController with EmailHotel {
       toChips.assignAll(a.emails.toSet());
       recipientSource.value = a.label;
       if (a.batchId.isEmpty) audience.value = null;
+    }
+    final r = restore;
+    if (r != null) {
+      if (r.fromEmail.isNotEmpty) from.text = r.fromEmail;
+      if (r.subject.isNotEmpty) subject.text = r.subject;
+      previewText.text = r.previewText;
+      body.text = r.bodyText;
+      toChips.assignAll(r.toEmails.toSet());
+      attachments.assignAll(
+        r.attachments.where((f) => File(f.path).existsSync()),
+      );
     }
     _loadMailbox();
     _loadFooter();
@@ -310,8 +342,25 @@ class EmailComposeController extends GetxController with EmailHotel {
   // SEND
   // ============================================================
 
-  /// Returns the new campaign id, or null (reason shown)
-  Future<String?> send() async {
+  /// What the compose holds now, so Undo can open it again
+  EmailRestore _copy(String fromEmail) {
+    final a = audience.value;
+    return EmailRestore(
+      subject: subject.text.trim(),
+      previewText: previewText.text.trim(),
+      fromEmail: fromEmail,
+      toEmails: typedEmails,
+      bodyText: template.value == null ? body.text : '',
+      template: template.value,
+      batchId: a?.batchId ?? '',
+      batchCount: a?.count ?? 0,
+      batchLabel: a?.label ?? '',
+      attachments: attachments.toList(),
+    );
+  }
+
+  /// The new campaign (and when it starts), or null (reason shown)
+  Future<SentEmail?> send() async {
     if (isSending.value) return null;
     final box = mailbox.value;
     // a broken mailbox only matters when Amazon is not the sender
@@ -362,14 +411,26 @@ class EmailComposeController extends GetxController with EmailHotel {
         batchIds: ids,
         attachmentPaths: [for (final a in attachments) a.path],
       );
-      await EmailMarketingService.sendCampaign(hid, campaignId);
-      final n = totalRecipients;
-      AppSnackbar.success(
-        'Sending',
-        message:
-            'To $n ${n == 1 ? 'person' : 'people'}${batch != null ? ' (${batch.label})' : ''}.',
+      EmailUndoActions.keep(campaignId, _copy(fromEmail));
+      final startsAt = await EmailMarketingService.sendCampaign(
+        hid,
+        campaignId,
       );
-      return campaignId;
+      final n = totalRecipients;
+      // waiting: the Undo bar says it; started at once: say it here
+      if (startsAt == null) {
+        AppSnackbar.success(
+          'Sending',
+          message:
+              'To $n ${n == 1 ? 'person' : 'people'}${batch != null ? ' (${batch.label})' : ''}.',
+        );
+      }
+      return SentEmail(
+        campaignId: campaignId,
+        startsAt: startsAt,
+        count: n,
+        label: batch?.label ?? '',
+      );
     } catch (e) {
       AppSnackbar.error(
         'Not sent',

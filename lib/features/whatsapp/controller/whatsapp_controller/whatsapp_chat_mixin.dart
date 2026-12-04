@@ -19,12 +19,40 @@ mixin WhatsappChatMixin
   @override
   void clearCurrentConversation() => currentConversationId.value = '';
 
+  /// Messages of chats opened before (conversation id -> messages), so a chat
+  /// opens at once with them while the fresh list loads. Last 30 chats.
+  static const _maxCachedChats = 30;
+  final Map<String, WhatsappMessagesResponseModel> _messageCache = {};
+  Worker? _messageCacheWorker;
+
+  /// Keeps the cache up to date with every change of the open chat (sent
+  /// message, temp id -> real id, delete ...)
+  void _rememberOpenChatMessages(WhatsappMessagesResponseModel? response) {
+    final id = currentConversationId.value;
+    if (response == null || id.isEmpty) return;
+    _messageCache.remove(id);
+    _messageCache[id] = response;
+    if (_messageCache.length > _maxCachedChats) {
+      _messageCache.remove(_messageCache.keys.first);
+    }
+  }
+
   Future<void> getConversationMessages({required String conversationId}) async {
+    _messageCacheWorker ??= ever<WhatsappMessagesResponseModel?>(
+      messagesResponse,
+      _rememberOpenChatMessages,
+    );
+
+    final cached = _messageCache[conversationId];
     try {
-      isMessagesLoading.value = true;
       messagesErrorMessage.value = '';
 
       setCurrentConversation(conversationId);
+
+      // Seen before: show those messages now, refresh quietly.
+      // Never seen: shimmer until they come.
+      messagesResponse.value = cached;
+      isMessagesLoading.value = cached == null;
 
       final response = await WhatsappService.getConversationMessages(
         conversationId: conversationId,
@@ -33,11 +61,14 @@ mixin WhatsappChatMixin
       if (currentConversationId.value != conversationId) return;
       messagesResponse.value = response;
     } catch (e) {
-      if (currentConversationId.value == conversationId) {
+      // with the old messages on screen a failed refresh stays quiet
+      if (currentConversationId.value == conversationId && cached == null) {
         messagesErrorMessage.value = errorText(e);
       }
     } finally {
-      isMessagesLoading.value = false;
+      if (currentConversationId.value == conversationId) {
+        isMessagesLoading.value = false;
+      }
     }
   }
 

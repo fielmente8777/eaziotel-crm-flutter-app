@@ -15,7 +15,6 @@ import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_cont
 import 'package:eazotel/features/setting_screen/whatsapp/models/whatsapp_action_response.dart';
 import 'package:eazotel/features/whatsapp/controller/whatsappController.dart';
 import 'package:eazotel/features/whatsapp/models/whatsappMessegesLeads.dart';
-import 'package:eazotel/features/whatsapp/services/whatsappConversation.dart';
 import 'package:eazotel/features/whatsapp/services/whatsapp_handling_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -118,18 +117,29 @@ class WhatsappHandlingController extends GetxController {
     load();
   }
 
+  /// Was a flow running in this chat last time (conversation id -> on)
+  static final Map<String, bool> _flowCache = {};
+
   Future<void> load() async {
-    isLoading.value = true;
+    // Known from before (AI setting of the hotel + this chat's flow): the
+    // message box shows at once, the fresh answers come in the background
+    final hid = whatsapp.hid;
+    final known = _aiCache.containsKey(hid) && _flowCache.containsKey(chat.id);
+    if (known) {
+      aiEnabled.value = _aiCache[hid]!;
+      flowActive.value = _flowCache[chat.id]!;
+    }
+    isLoading.value = !known;
+
+    _loadEmail();
+    // Fresh handling comes with the chat's mark-as-read answer
+    // (applyFresh); loading the whole chat list for it froze the app for
+    // seconds (372 chats of JSON)
 
     try {
-      await Future.wait([
-        _loadAi(),
-        _loadFlow(),
-        _loadEmail(),
-        _loadHandling(),
-      ]);
+      await Future.wait([_loadAi(), _loadFlow()]);
     } finally {
-      isLoading.value = false;
+      if (!isClosed) isLoading.value = false;
     }
   }
 
@@ -159,49 +169,40 @@ class WhatsappHandlingController extends GetxController {
     }
   }
 
-  /// This chat's FRESH handling (AI or which person) from the server.
-  /// In the app the chat list loads once when the app opens; since then, if
-  /// someone took over / handed back on the web, the old state showed.
-  Future<void> _loadHandling() async {
-    try {
-      final json = await WhatsappService.getConversations(hid: whatsapp.hid);
-      final result = json['result'];
-      final list = result is Map ? result['conversations'] : null;
-      if (list is! List) return;
-
-      for (final item in list) {
-        if (item is! Map || '${item['_id']}' != chat.id) continue;
-
-        final raw = item['handling'];
-        final fresh = raw is Map
-            ? WhatsappHandlingModel.fromJson(Map<String, dynamic>.from(raw))
-            : WhatsappHandlingModel(mode: 'AI');
-
-        _setHandling(fresh);
-        return;
-      }
-    } catch (e) {
-      debugPrint('HANDLING REFRESH ERROR: $e');
-    }
+  /// This chat's FRESH handling (AI or which person) from the server, read
+  /// from the conversation the mark-as-read answer sends back (the chat list
+  /// loads once when the app opens; someone may have taken over on the web
+  /// since then). [conversation] = that answer's `result.docs`.
+  void applyFresh(Map<String, dynamic> conversation) {
+    if (isClosed || '${conversation['_id']}' != chat.id) return;
+    final raw = conversation['handling'];
+    _setHandling(
+      raw is Map
+          ? WhatsappHandlingModel.fromJson(Map<String, dynamic>.from(raw))
+          : WhatsappHandlingModel(mode: 'AI'),
+    );
   }
 
   Future<void> _loadFlow() async {
     if (chat.ndid.isEmpty || chat.phone.isEmpty) return;
 
     try {
-      flowActive.value = await WhatsappHandlingService.isFlowActive(
+      final active = await WhatsappHandlingService.isFlowActive(
         hid: whatsapp.hid,
         ndid: chat.ndid,
         phone: chat.phone,
       );
+      _flowCache[chat.id] = active;
+      flowActive.value = active;
     } catch (_) {
-      flowActive.value = false;
+      flowActive.value = _flowCache[chat.id] ?? false;
     }
   }
 
   /// On logout (new user = new email) and when the AI setting changes
   static void clearCache() {
     _aiCache.clear();
+    _flowCache.clear();
     _myEmail = '';
   }
 

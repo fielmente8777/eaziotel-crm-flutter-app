@@ -116,6 +116,7 @@ class TeamLocation {
 
 class TeamMember {
   const TeamMember({
+    this.id = '',
     required this.name,
     required this.email,
     required this.phone,
@@ -125,6 +126,8 @@ class TeamMember {
     this.createdAt,
   });
 
+  /// The user id the activity log is keyed by (nexon sends _id as {$oid})
+  final String id;
   final String name;
   final String email;
   final String phone;
@@ -135,6 +138,10 @@ class TeamMember {
 
   /// The account holder: sign-up saves "superadmin", older accounts "owner"
   bool get isOwner => role == 'owner' || role == 'superadmin';
+
+  /// View-only logins (role "viewer") are not team members: they are
+  /// listed on their own (web usersApi)
+  bool get isViewer => role == 'viewer';
 
   /// "Ravi Kumar" -> "RK"; falls back to the email
   String get initials {
@@ -164,7 +171,9 @@ class TeamMember {
 
   factory TeamMember.fromJson(Map<String, dynamic> json) {
     final list = json['assigned_location'];
+    final rawId = json['_id'];
     return TeamMember(
+      id: '${rawId is Map ? rawId[r'$oid'] ?? '' : rawId ?? ''}'.trim(),
       name: '${json['displayName'] ?? json['userName'] ?? ''}'.trim(),
       email: '${json['emailId'] ?? ''}'.trim(),
       phone: '${json['phone'] ?? ''}'.trim(),

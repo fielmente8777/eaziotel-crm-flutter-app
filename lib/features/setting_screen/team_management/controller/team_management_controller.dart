@@ -9,9 +9,13 @@ import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_cont
 import 'package:get/get.dart';
 
 import '../models/team_member.dart';
+import '../services/team_gian_new_service.dart';
 import '../services/team_management_service.dart';
 
 enum TeamScope { location, all }
+
+/// Members | View-only | Activity (the last two only for admins)
+enum TeamTab { members, viewers, activity }
 
 class TeamManagementController extends GetxController {
   final DashboardController dashboard = Get.isRegistered<DashboardController>()
@@ -30,6 +34,7 @@ class TeamManagementController extends GetxController {
   final search = ''.obs;
   final scope = TeamScope.location.obs;
   final isSaving = false.obs;
+  final tab = TeamTab.members.obs;
 
   @override
   void onInit() {
@@ -90,6 +95,34 @@ class TeamManagementController extends GetxController {
   String locationName(TeamLocation l) =>
       l.name.isNotEmpty ? l.name : (hotels[l.hid] ?? l.hid);
 
+  /// Members whose locations and access can be copied (web "Copy access
+  /// from"): not admins, not the one being edited, at a location we know
+  List<TeamMember> copySources(String? editingEmail) {
+    final known = hotels;
+    return all
+        .where(
+          (m) =>
+              !m.isAdmin &&
+              m.email != editingEmail &&
+              m.locations.any((l) => known.containsKey(l.hid)),
+        )
+        .toList();
+  }
+
+  /// A copy of [source]'s locations (only ones this account still has)
+  List<TeamLocation> copiedLocations(TeamMember source) {
+    final known = hotels;
+    return [
+      for (final l in source.locations)
+        if (known.containsKey(l.hid))
+          TeamLocation(
+            hid: l.hid,
+            name: known[l.hid] ?? l.name,
+            accessScope: {...TeamAccess.none, ...l.accessScope},
+          ),
+    ];
+  }
+
   Future<void> load() async {
     error.value = null;
     isLoading.value = all.isEmpty;
@@ -124,6 +157,7 @@ class TeamManagementController extends GetxController {
     required String email,
     required String password,
     required List<TeamLocation> locations,
+    bool sendWelcome = false,
   }) async {
     if (isSaving.value) return null;
     isSaving.value = true;
@@ -146,11 +180,29 @@ class TeamManagementController extends GetxController {
         isEdit ? 'User updated' : 'User created',
         message: message.isEmpty ? null : message,
       );
+      if (!isEdit && sendWelcome) _welcome(email.trim());
       return null;
     } catch (e) {
       return TeamManagementService.errorText(e, 'Could not save the user.');
     } finally {
       isSaving.value = false;
+    }
+  }
+
+  /// nexon made the login; gian-new emails the sign-in link in the
+  /// background. A failure never undoes the member, it only means no email.
+  Future<void> _welcome(String email) async {
+    try {
+      final outcome = await TeamGianNewService.requestWelcomeEmail(email);
+      if (outcome == 'queued') {
+        AppSnackbar.success('Sign-in email sent', message: 'Sent to $email');
+      }
+    } catch (_) {
+      AppSnackbar.error(
+        'Email not sent',
+        message:
+            'The user was created, but the sign-in email could not be sent.',
+      );
     }
   }
 

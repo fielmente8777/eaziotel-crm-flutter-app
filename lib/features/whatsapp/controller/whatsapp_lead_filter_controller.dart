@@ -312,17 +312,20 @@ class WhatsappLeadFilterController extends GetxController {
   }
 
   // ============================================================
-  // NOTES (ready for the future)
+  // NOTES (web ProfilePanel saveNote / removeNote)
+  // The whole list is sent every time; the server keeps exactly this list.
   // ============================================================
-  Future<bool> addNote(String message, {String source = 'whatsapp'}) {
-    return updateLead({
-      'notes': [
-        {
-          'activitySource': source,
-          'createdAt': DateTime.now().toUtc().toIso8601String(),
-          'message': message,
-        },
-      ],
-    });
+  Future<bool> saveNotes(List<Map<String, dynamic>> notes) async {
+    final ok = await updateLead({'notes': notes});
+    if (ok && Get.isRegistered<WhatsappController>()) {
+      // so the chat shows the same notes when its profile opens again
+      final list = Get.find<WhatsappController>().conversations;
+      final i = list.indexWhere((c) => c.id == conversationId);
+      if (i >= 0) {
+        final json = list[i].toJson()..['notes'] = notes;
+        list[i] = WhatsappConversationModel.fromJson(json);
+      }
+    }
+    return ok;
   }
 }

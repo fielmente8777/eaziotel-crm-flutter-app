@@ -203,7 +203,7 @@ class PushRouter {
 
     // same as tapping the chat in the list
     whatsapp.getConversationMessages(conversationId: chat.id);
-    whatsapp.markConversationAsReadLocally(chat.id);
+    whatsapp.markReadInList(chat.id);
     final open = chat;
     Get.to(
       () => WhatsappConversationMesseg(

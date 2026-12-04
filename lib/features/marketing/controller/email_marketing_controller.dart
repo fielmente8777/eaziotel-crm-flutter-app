@@ -11,6 +11,7 @@ import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_cont
 import 'package:get/get.dart';
 
 import '../models/email_models.dart';
+import '../models/email_undo.dart';
 import '../services/email_marketing_service.dart';
 
 /// The selected hotel, shared by every email controller
@@ -138,6 +139,23 @@ class EmailMarketingController extends GetxController with EmailHotel {
   }
 
   bool get isLive => campaigns.any((c) => c.isLive);
+
+  // ============================================================
+  // UNDO SEND (web UndoSendBar + announceUndone)
+  // ============================================================
+
+  /// the email just sent, waiting to start: the bar at the bottom
+  final queued = Rxn<QueuedEmail>();
+
+  /// an undone email to open again in compose (the screen opens it)
+  final reopened = Rxn<EmailRestore>();
+
+  void reopen(EmailRestore restore, String campaignId) {
+    if (queued.value?.campaignId == campaignId) queued.value = null;
+    campaigns.removeWhere((c) => c.id == campaignId);
+    reopened.value = restore;
+    load(quiet: true);
+  }
 
   // ============================================================
   // FILTERS + TOTALS

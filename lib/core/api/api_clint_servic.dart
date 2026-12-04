@@ -8,6 +8,7 @@ import 'package:eazotel/core/api/apiexception/api_exception.dart';
 import 'package:eazotel/core/constants/api_base_url.dart';
 import 'package:eazotel/core/constants/api_endpoints.dart' hide BaseUrl;
 import 'package:eazotel/core/local_storage/token_storage.dart';
+import 'package:eazotel/core/viewer/viewer_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
@@ -19,8 +20,18 @@ class ApiClient {
   /// Request / response logs: debug builds only (release logcat would show
   /// tokens and guest data)
   static void _log(Object? message) {
-    if (kDebugMode) debugPrint('$message');
+    if (!kDebugMode) return;
+    // debugPrint word-wraps on the UI thread: a big answer (e.g. the whole
+    // WhatsApp chat list) froze the app for seconds. Only the start is shown.
+    final text = '$message';
+    debugPrint(
+      text.length > _maxLogChars
+          ? '${text.substring(0, _maxLogChars)}… (${text.length} chars)'
+          : text,
+    );
   }
+
+  static const _maxLogChars = 1500;
 
   /// The token refresh that is running now. Many calls can get a 401 at the
   /// same time (app open): they all wait for this one refresh instead of each
@@ -202,9 +213,14 @@ class ApiClient {
       // Get Access Token
       // ----------------------------------------------------------
 
+      // a view-only login sends its token on every call (the gateway needs it)
+      final viewer = ViewerSession.active;
+
       final token =
           accessToken ??
-          (authenticated ? await TokenStorage.getAccessToken() : null);
+          (authenticated || viewer
+              ? await TokenStorage.getAccessToken()
+              : null);
 
       // ----------------------------------------------------------
       // Headers
@@ -223,7 +239,9 @@ class ApiClient {
 
       final server = baseUrl ?? BaseUrl.production;
 
-      final url = Uri.parse('$server$endpoint');
+      final url = Uri.parse(
+        viewer ? ViewerSession.url(server, endpoint) : '$server$endpoint',
+      );
 
       // ----------------------------------------------------------
       // Request Logs
@@ -272,6 +290,16 @@ class ApiClient {
       // ==========================================================
       // TOKEN EXPIRED
       // ==========================================================
+
+      // view-only session ended (12 h, no refresh) -> back to login
+      if (response.statusCode == 401 && viewer && accessToken == null) {
+        ApiErrorHandler.sessionExpired();
+        throw ApiException(
+          message: 'Session expired. Please login again.',
+          statusCode: 401,
+          type: ApiExceptionType.unauthorized,
+        );
+      }
 
       if (response.statusCode == 401 &&
           authenticated &&
@@ -325,7 +353,16 @@ class ApiClient {
       if (response.statusCode >= 400) {
         _log('❌ API ERROR: ${response.statusCode}');
 
-        final error = _handleHttpError(response);
+        final error =
+            viewer &&
+                response.statusCode == 403 &&
+                ViewerSession.isViewOnlyRefusal(response.body)
+            ? ApiException(
+                message: ViewerSession.viewOnlyMessage,
+                statusCode: 403,
+                type: ApiExceptionType.forbidden,
+              )
+            : _handleHttpError(response);
 
         throw ApiException(
           message: error.message,

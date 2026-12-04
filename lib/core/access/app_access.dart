@@ -1,3 +1,4 @@
+﻿import 'package:eazotel/core/viewer/viewer_session.dart';
 // ============================================================
 // APP ACCESS  (web: components/Sidebar/hooks/useSidebarItems.js)
 // What the signed-in user may open at the selected location.
@@ -36,6 +37,12 @@ class AppAccess {
   AppAccess._();
 
   static bool can(AppArea area) {
+    // view-only login: GRM isn't served by the gateway, payment keys are
+    // read with a POST (refused); the rest follows the access it was given
+    if (ViewerSession.active &&
+        (area == AppArea.grm || area == AppArea.paymentGateway)) {
+      return false;
+    }
     if (!Get.isRegistered<DashboardController>()) return true;
     final dashboard = Get.find<DashboardController>();
     final user = dashboard.authUser.value;

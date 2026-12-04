@@ -1,7 +1,8 @@
 // ============================================================
 // ADD / EDIT MEMBER  (web: UserMgmt/UserFormDialog.jsx)
-// Name, phone, email, password, then locations: for each location
-// the areas this person can use.
+// Details -> locations (for each, the areas this person can use) ->
+// "Copy access from" another member -> "Email them that their account
+// is ready" (new members only, gian-new welcome email).
 // ============================================================
 
 import 'package:eazotel/common/widgets/app_button.dart';
@@ -14,6 +15,9 @@ import 'package:get/get.dart';
 import '../../screen/widgets/setting_section_card.dart';
 import '../controller/team_management_controller.dart';
 import '../models/team_member.dart';
+import 'viewer_form_screen.dart' show TeamBottomBar;
+import 'widgets/team_ui.dart';
+import 'widgets/viewer_widgets.dart' show TeamChoiceChip;
 
 class TeamMemberFormScreen extends StatefulWidget {
   const TeamMemberFormScreen({super.key, this.member});
@@ -35,6 +39,7 @@ class _TeamMemberFormScreenState extends State<TeamMemberFormScreen> {
   late List<TeamLocation> _locations = [...?widget.member?.locations];
 
   bool _hidePassword = true;
+  bool _sendWelcome = true;
   String? _error;
 
   bool get _isEdit => widget.member != null;
@@ -74,52 +79,38 @@ class _TeamMemberFormScreenState extends State<TeamMemberFormScreen> {
         .toList();
     if (free.isEmpty) return;
 
-    final hid = await showModalBottomSheet<String>(
-      context: context,
-      useSafeArea: true,
-      showDragHandle: false,
-      backgroundColor: Colors.transparent,
+    final hid = await showTeamSheet<String>(
+      context,
+      title: 'Add a location',
+      subtitle: 'Then choose what they can use there.',
       builder: (sheet) {
         final p = SettingPalette(sheet);
-        return Container(
-          decoration: BoxDecoration(
-            color: p.card,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
-                child: Text(
-                  'Add a location',
-                  style: TextStyle(
-                    color: p.text,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
+        return ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.only(top: 4, bottom: 18),
+          children: [
+            for (final h in free)
+              ListTile(
+                leading: Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: p.primary.withValues(alpha: .12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.apartment_rounded,
+                    size: 19,
+                    color: p.primary,
                   ),
                 ),
-              ),
-              Flexible(
-                child: ListView(
-                  shrinkWrap: true,
-                  padding: const EdgeInsets.only(bottom: 16),
-                  children: [
-                    for (final h in free)
-                      ListTile(
-                        leading: Icon(
-                          Icons.location_on_outlined,
-                          color: p.subText,
-                        ),
-                        title: Text(h.value, style: TextStyle(color: p.text)),
-                        onTap: () => Navigator.pop(sheet, h.key),
-                      ),
-                  ],
+                title: Text(
+                  h.value,
+                  style: TextStyle(color: p.text, fontWeight: FontWeight.w500),
                 ),
+                onTap: () => Navigator.pop(sheet, h.key),
               ),
-            ],
-          ),
+          ],
         );
       },
     );
@@ -133,6 +124,49 @@ class _TeamMemberFormScreenState extends State<TeamMemberFormScreen> {
     });
   }
 
+  Future<void> _copyFrom() async {
+    final sources = controller.copySources(widget.member?.email);
+    if (sources.isEmpty) return;
+    final picked = await showTeamSheet<TeamMember>(
+      context,
+      title: 'Copy access from',
+      subtitle: 'Their locations and areas replace the ones below.',
+      builder: (sheet) {
+        final p = SettingPalette(sheet);
+        return ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.only(top: 4, bottom: 18),
+          children: [
+            for (final m in sources)
+              ListTile(
+                leading: TeamAvatar(
+                  initials: m.initials,
+                  seed: m.email,
+                  size: 38,
+                ),
+                title: Text(
+                  m.name.isEmpty ? m.email : m.name,
+                  style: TextStyle(color: p.text, fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  '${m.locations.length} '
+                  '${m.locations.length == 1 ? 'location' : 'locations'}',
+                  style: TextStyle(color: p.subText, fontSize: 12),
+                ),
+                onTap: () => Navigator.pop(sheet, m),
+              ),
+          ],
+        );
+      },
+    );
+    if (picked == null) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _error = null;
+      _locations = controller.copiedLocations(picked);
+    });
+  }
+
   void _toggle(TeamLocation location, String key) {
     HapticFeedback.selectionClick();
     // new users are stored with "true"; edits with a boolean (same as web)
@@ -141,6 +175,19 @@ class _TeamMemberFormScreenState extends State<TeamMemberFormScreen> {
       _locations = [
         for (final l in _locations)
           l.hid == location.hid ? l.withAccess(key, value) : l,
+      ];
+    });
+  }
+
+  void _setAll(TeamLocation location, Iterable<String> keys, bool on) {
+    HapticFeedback.selectionClick();
+    final value = on ? (_isEdit ? true : 'true') : false;
+    setState(() {
+      _locations = [
+        for (final l in _locations)
+          l.hid == location.hid
+              ? keys.fold(l, (x, k) => x.withAccess(k, value))
+              : l,
       ];
     });
   }
@@ -166,6 +213,7 @@ class _TeamMemberFormScreenState extends State<TeamMemberFormScreen> {
       email: _email.text,
       password: _password.text,
       locations: _locations,
+      sendWelcome: _sendWelcome,
     );
     if (!mounted) return;
     if (error == null) {
@@ -186,6 +234,8 @@ class _TeamMemberFormScreenState extends State<TeamMemberFormScreen> {
     final canAddMore = controller.hotels.keys.any(
       (hid) => !_locations.any((l) => l.hid == hid),
     );
+    final canCopy = controller.copySources(widget.member?.email).isNotEmpty;
+    final m = widget.member;
 
     return Scaffold(
       backgroundColor: p.isDark
@@ -200,64 +250,111 @@ class _TeamMemberFormScreenState extends State<TeamMemberFormScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                 children: [
-                  FadeSlideIn(
-                    index: 0,
-                    child: Text(
-                      'Choose the locations this person works on and what '
-                      'they can use in each.',
-                      style: TextStyle(color: p.subText, fontSize: 13),
+                  if (m != null)
+                    FadeSlideIn(
+                      index: 0,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Row(
+                          children: [
+                            TeamAvatar(
+                              initials: m.initials,
+                              seed: m.email,
+                              size: 52,
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    m.name.isEmpty ? m.email : m.name,
+                                    style: TextStyle(
+                                      color: p.text,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  Text(
+                                    'Added ${m.addedLabel}',
+                                    style: TextStyle(
+                                      color: p.subText,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    FadeSlideIn(
+                      index: 0,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Text(
+                          'Choose the locations this person works on and what '
+                          'they can use in each.',
+                          style: TextStyle(
+                            color: p.subText,
+                            fontSize: 13,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
                   FadeSlideIn(
                     index: 1,
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: p.softCard,
+                    child: TeamCard(
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _Field(
+                          const TeamSectionTitle('Details'),
+                          const SizedBox(height: 12),
+                          TeamField(
                             label: 'Full name',
                             controller: _name,
                             icon: Icons.person_outline_rounded,
                             action: TextInputAction.next,
                             capitalize: true,
                           ),
-                          _Field(
+                          const SizedBox(height: 14),
+                          TeamField(
                             label: 'Phone number',
                             controller: _phone,
                             icon: Icons.call_outlined,
                             keyboard: TextInputType.phone,
                             action: TextInputAction.next,
                           ),
-                          _Field(
+                          const SizedBox(height: 14),
+                          TeamField(
                             label: 'Email',
                             controller: _email,
                             icon: Icons.mail_outline_rounded,
                             keyboard: TextInputType.emailAddress,
                             action: TextInputAction.next,
                             enabled: !_isEdit,
-                            hint: _isEdit
+                            helper: _isEdit
                                 ? 'The email cannot be changed.'
                                 : null,
                           ),
-                          _Field(
+                          const SizedBox(height: 14),
+                          TeamField(
                             label: 'Password',
                             controller: _password,
                             icon: Icons.lock_outline_rounded,
                             obscure: _hidePassword,
-                            hint: _isEdit
+                            helper: _isEdit
                                 ? 'Leave empty to keep the current one.'
                                 : null,
-                            last: true,
-                            suffix: IconButton(
-                              icon: Icon(
-                                _hidePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined,
-                                size: 20,
-                                color: p.subText,
-                              ),
+                            suffix: AppIconButton(
+                              icon: _hidePassword
+                                  ? Icons.visibility_outlined
+                                  : Icons.visibility_off_outlined,
+                              size: 36,
+                              color: p.subText,
                               onPressed: () => setState(
                                 () => _hidePassword = !_hidePassword,
                               ),
@@ -267,19 +364,32 @@ class _TeamMemberFormScreenState extends State<TeamMemberFormScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 22),
                   FadeSlideIn(
                     index: 2,
                     child: Row(
                       children: [
                         Expanded(
-                          child: Text(
-                            'Locations and access',
-                            style: TextStyle(
-                              color: p.text,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Locations and access',
+                                style: TextStyle(
+                                  color: p.text,
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Text(
+                                '${_locations.length} '
+                                '${_locations.length == 1 ? 'location' : 'locations'}',
+                                style: TextStyle(
+                                  color: p.subText,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         if (canAddMore)
@@ -293,21 +403,69 @@ class _TeamMemberFormScreenState extends State<TeamMemberFormScreen> {
                       ],
                     ),
                   ),
+                  if (canCopy) ...[
+                    const SizedBox(height: 12),
+                    FadeSlideIn(
+                      index: 3,
+                      child: PressScale(
+                        child: GestureDetector(
+                          onTap: _copyFrom,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: p.primary.withValues(alpha: .07),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: p.primary.withValues(alpha: .35),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.content_copy_rounded,
+                                  size: 18,
+                                  color: p.primary,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'Copy access from a team member',
+                                    style: TextStyle(
+                                      color: p.primary,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: p.primary,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   if (_locations.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 26,
-                        horizontal: 16,
-                      ),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: p.border),
-                      ),
-                      child: Text(
-                        'Add at least one location for this user.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: p.subText, fontSize: 13),
+                    TeamCard(
+                      child: TeamEmpty(
+                        icon: Icons.add_location_alt_rounded,
+                        title: 'No location yet',
+                        text: 'Add at least one location for this user.',
+                        action: canAddMore
+                            ? AppButton(
+                                label: 'Add location',
+                                icon: Icons.add_rounded,
+                                size: AppButtonSize.small,
+                                onPressed: _addLocation,
+                              )
+                            : null,
                       ),
                     ),
                   for (final l in _locations)
@@ -318,18 +476,68 @@ class _TeamMemberFormScreenState extends State<TeamMemberFormScreen> {
                         location: l,
                         roles: roles,
                         onToggle: (key) => _toggle(l, key),
+                        onAll: (on) => _setAll(l, roles.values, on),
                         onRemove: () => _removeLocation(l),
                       ),
                     ),
+                  if (!_isEdit) ...[
+                    const SizedBox(height: 4),
+                    TeamCard(
+                      padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+                      child: TeamCheckTile(
+                        value: _sendWelcome,
+                        title: 'Email them that their account is ready',
+                        hint:
+                            'The sign-in link and their login email. The '
+                            'password is never included: share it with them '
+                            'yourself.',
+                        onChanged: (v) => setState(() => _sendWelcome = v),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
-            _BottomBar(
-              error: _error,
-              label: _isEdit ? 'Save changes' : 'Create user',
-              enabled: _canSave,
-              loading: controller.isSaving,
-              onSave: _save,
+            TeamBottomBar(
+              top: AnimatedSize(
+                duration: const Duration(milliseconds: 200),
+                curve: kEaseOut,
+                child: _error == null
+                    ? const SizedBox(width: double.infinity)
+                    : Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.error_outline_rounded,
+                              size: 18,
+                              color: TeamColors.danger,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _error!,
+                                style: const TextStyle(
+                                  color: TeamColors.danger,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+              ),
+              child: Obx(
+                () => AppButton(
+                  label: _isEdit ? 'Save changes' : 'Create user',
+                  icon: _isEdit
+                      ? Icons.check_rounded
+                      : Icons.person_add_alt_1_rounded,
+                  expand: true,
+                  loading: controller.isSaving.value,
+                  onPressed: _canSave ? _save : null,
+                ),
+              ),
             ),
           ],
         ),
@@ -339,75 +547,8 @@ class _TeamMemberFormScreenState extends State<TeamMemberFormScreen> {
 }
 
 // ============================================================
-// PIECES
+// ONE LOCATION
 // ============================================================
-
-class _Field extends StatelessWidget {
-  const _Field({
-    required this.label,
-    required this.controller,
-    required this.icon,
-    this.keyboard,
-    this.action,
-    this.enabled = true,
-    this.obscure = false,
-    this.capitalize = false,
-    this.hint,
-    this.suffix,
-    this.last = false,
-  });
-
-  final String label;
-  final TextEditingController controller;
-  final IconData icon;
-  final TextInputType? keyboard;
-  final TextInputAction? action;
-  final bool enabled;
-  final bool obscure;
-  final bool capitalize;
-  final String? hint;
-  final Widget? suffix;
-  final bool last;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = SettingPalette(context);
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: p.border),
-    );
-
-    return Padding(
-      padding: EdgeInsets.only(bottom: last ? 0 : 14),
-      child: TextField(
-        controller: controller,
-        enabled: enabled,
-        obscureText: obscure,
-        keyboardType: keyboard,
-        textInputAction: action,
-        autocorrect: false,
-        textCapitalization: capitalize
-            ? TextCapitalization.words
-            : TextCapitalization.none,
-        style: TextStyle(color: p.text, fontSize: 14),
-        decoration: InputDecoration(
-          labelText: label,
-          helperText: hint,
-          prefixIcon: Icon(icon, size: 20),
-          suffixIcon: suffix,
-          filled: true,
-          fillColor: p.inner,
-          border: border,
-          enabledBorder: border,
-          disabledBorder: border,
-          focusedBorder: border.copyWith(
-            borderSide: BorderSide(color: p.primary, width: 1.4),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _LocationCard extends StatelessWidget {
   const _LocationCard({
@@ -415,6 +556,7 @@ class _LocationCard extends StatelessWidget {
     required this.location,
     required this.roles,
     required this.onToggle,
+    required this.onAll,
     required this.onRemove,
   });
 
@@ -422,23 +564,37 @@ class _LocationCard extends StatelessWidget {
   final TeamLocation location;
   final Map<String, String> roles;
   final ValueChanged<String> onToggle;
+  final ValueChanged<bool> onAll;
   final VoidCallback onRemove;
 
   @override
   Widget build(BuildContext context) {
     final p = SettingPalette(context);
     final on = roles.values.where(location.has).length;
+    final all = roles.isNotEmpty && on == roles.length;
+    final share = roles.isEmpty ? 0.0 : on / roles.length;
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 8, 6, 14),
-      decoration: p.softCard,
+    return TeamCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 8, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Icon(Icons.location_on_outlined, size: 18, color: p.primary),
-              const SizedBox(width: 8),
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: p.primary.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.apartment_rounded,
+                  size: 19,
+                  color: p.primary,
+                ),
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -449,137 +605,81 @@ class _LocationCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: p.text,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
                       '$on of ${roles.length} areas',
-                      style: TextStyle(color: p.subText, fontSize: 11.5),
+                      style: TextStyle(color: p.subText, fontSize: 12),
                     ),
                   ],
                 ),
               ),
               AppIconButton(
                 icon: Icons.delete_outline_rounded,
-                color: TAppColors.error,
+                color: TeamColors.danger,
+                size: 36,
+                tooltip: 'Remove this location',
                 onPressed: onRemove,
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: Stack(
+                children: [
+                  Container(
+                    height: 5,
+                    color: p.isDark ? p.inner : const Color(0xFFEDEFF5),
+                  ),
+                  AnimatedFractionallySizedBox(
+                    duration: const Duration(milliseconds: 220),
+                    curve: kEaseOut,
+                    widthFactor: share,
+                    child: Container(height: 5, color: p.primary),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
           if (roles.isEmpty)
             Text(
               'You have no areas you can give to others.',
               style: TextStyle(color: p.subText, fontSize: 12.5),
             )
-          else
+          else ...[
             Padding(
-              padding: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.only(right: 6),
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
                   for (final e in roles.entries)
-                    FilterChip(
-                      label: Text(e.key),
+                    TeamChoiceChip(
+                      label: e.key,
                       selected: location.has(e.value),
-                      onSelected: (_) => onToggle(e.value),
-                      showCheckmark: true,
-                      visualDensity: VisualDensity.compact,
-                      labelStyle: TextStyle(
-                        fontSize: 12.5,
-                        color: location.has(e.value) ? p.primary : p.text,
-                        fontWeight: location.has(e.value)
-                            ? FontWeight.w600
-                            : FontWeight.w400,
-                      ),
-                      selectedColor: p.primary.withValues(alpha: .12),
-                      checkmarkColor: p.primary,
-                      backgroundColor: p.inner,
-                      side: BorderSide(
-                        color: location.has(e.value)
-                            ? p.primary.withValues(alpha: .5)
-                            : p.border,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                      onTap: () => onToggle(e.value),
                     ),
                 ],
               ),
             ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BottomBar extends StatelessWidget {
-  const _BottomBar({
-    required this.error,
-    required this.label,
-    required this.enabled,
-    required this.loading,
-    required this.onSave,
-  });
-
-  final String? error;
-  final String label;
-  final bool enabled;
-  final RxBool loading;
-  final VoidCallback onSave;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = SettingPalette(context);
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-      decoration: BoxDecoration(
-        color: p.card,
-        border: Border(top: BorderSide(color: p.border)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            curve: kEaseOut,
-            child: error == null
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.error_outline_rounded,
-                          size: 18,
-                          color: TAppColors.error,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            error!,
-                            style: const TextStyle(
-                              color: TAppColors.error,
-                              fontSize: 12.5,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-          ),
-          Obx(
-            () => AppButton(
-              label: label,
-              expand: true,
-              loading: loading.value,
-              onPressed: enabled ? onSave : null,
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: AppButton(
+                label: all ? 'Clear all' : 'Select all',
+                icon: all ? Icons.remove_done_rounded : Icons.done_all_rounded,
+                size: AppButtonSize.small,
+                variant: AppButtonVariant.text,
+                onPressed: () => onAll(!all),
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

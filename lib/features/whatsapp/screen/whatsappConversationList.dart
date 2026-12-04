@@ -1,6 +1,8 @@
 import 'package:eazotel/common/utils/follow_up_stage.dart';
 import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/common/widgets/app_motion.dart';
+import 'package:eazotel/features/channel_connect/screen/widgets/channel_connect_cards.dart';
+import 'package:eazotel/features/channel_connect/screen/widgets/coexistence_import_card.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/whatsapp/controller/whatsappController.dart';
 import 'package:eazotel/features/whatsapp/models/whatsappMessegesLeads.dart';
@@ -113,7 +115,15 @@ class _WhatsappScreenState extends State<WhatsappScreen> {
       // NOT CONNECTED
       // ------------------------------------------------------------
       if (!controller.whatsappIntegrationSuccess) {
-        return const Scaffold(body: _ConnectWhatsappCard());
+        return Scaffold(
+          body: SafeArea(
+            bottom: false,
+            child: WhatsappConnectCard(
+              hid: controller.hid,
+              reload: controller.recheckWhatsappIntegration,
+            ),
+          ),
+        );
       }
 
       // ------------------------------------------------------------
@@ -269,6 +279,14 @@ class _WhatsappScreenState extends State<WhatsappScreen> {
                     ),
                   ),
 
+                  // ---------- import from the WhatsApp Business app ----------
+                  // (coexistence number, first 24 h; hidden otherwise)
+                  SliverToBoxAdapter(
+                    child: CoexistenceImportCard(
+                      onSaved: controller.getConversations,
+                    ),
+                  ),
+
                   // ---------- tabs: stay on top ----------
                   SliverPersistentHeader(
                     pinned: true,
@@ -297,100 +315,6 @@ class _WhatsappScreenState extends State<WhatsappScreen> {
       builder: (context) {
         return const AddContect();
       },
-    );
-  }
-}
-
-// ================================================================
-// CONNECT WHATSAPP CARD (no integration)
-// ================================================================
-
-class _ConnectWhatsappCard extends StatelessWidget {
-  const _ConnectWhatsappCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final bool isDark = theme.brightness == Brightness.dark;
-
-    final Color backgroundColor = isDark
-        ? const Color(0xFF17251F)
-        : const Color(0xFFE8F7EF);
-    final Color borderColor = isDark
-        ? const Color(0xFF28553F)
-        : const Color(0xFFB7E4C7);
-    final Color iconBackgroundColor = isDark
-        ? const Color(0xFF203F30)
-        : const Color(0xFFD2F1DF);
-    final Color titleColor = isDark
-        ? const Color(0xFFE8F5EE)
-        : const Color(0xFF163A2A);
-    final Color subTextColor = isDark
-        ? const Color(0xFFA9C5B6)
-        : const Color(0xFF527064);
-
-    // 82% width on phones, not more than 420 on tablet / desktop
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 420),
-          child: Container(
-            padding: const EdgeInsets.all(28),
-            decoration: BoxDecoration(
-              color: backgroundColor,
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: borderColor, width: 1.2),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.08),
-                  blurRadius: 25,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  height: 72,
-                  width: 72,
-                  decoration: BoxDecoration(
-                    color: iconBackgroundColor,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.chat_rounded,
-                    size: 36,
-                    color: WaPalette.green,
-                  ),
-                ),
-                const SizedBox(height: 22),
-                Text(
-                  'Connect WhatsApp',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    color: titleColor,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Connect with our team to connect '
-                  'your WhatsApp account and start '
-                  'managing conversations.',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: subTextColor,
-                    height: 1.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -562,8 +486,9 @@ class ConversationList extends StatelessWidget {
               }
 
               // UNREAD
-              final int unreadCount =
-                  socketMessage?.unreadCount ?? chat.unreadCount;
+              // the chat's own count (the socket message carries the
+              // server's value, which is one behind)
+              final int unreadCount = chat.unreadCount;
 
               return _ChatTile(
                 name: name,
@@ -587,7 +512,7 @@ class ConversationList extends StatelessWidget {
                   }
 
                   controller.getConversationMessages(conversationId: chat.id);
-                  controller.markConversationAsReadLocally(chat.id);
+                  controller.markReadInList(chat.id);
 
                   Navigator.push(
                     context,

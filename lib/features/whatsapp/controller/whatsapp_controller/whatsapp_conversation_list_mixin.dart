@@ -37,6 +37,20 @@ mixin WhatsappConversationListMixin
     }
   }
 
+  /// After the Meta signup: check again without the loading shimmer (the
+  /// connect card stays on screen). Connected -> the chats load too.
+  Future<bool> recheckWhatsappIntegration() async {
+    final dynamic decoded = await WhatsappApiService.getWhatsappIntegration(
+      hid: hid,
+    );
+    if (decoded is Map) {
+      whatsappIntegration.value = Map<String, dynamic>.from(decoded);
+    }
+    final connected = whatsappIntegrationSuccess;
+    if (connected) await getConversations();
+    return connected;
+  }
+
   /// Integration records can contain Google Ads or other services as well.
   bool get whatsappIntegrationSuccess {
     final result = whatsappIntegration.value?['result'];
@@ -185,21 +199,27 @@ mixin WhatsappConversationListMixin
       await MarkConversationAsRead.markConversationAsRead(
         conversationId: conversationId,
       );
-
-      final socketMessage = latestSocketMessagesByConversation[conversationId];
-
-      if (socketMessage != null) {
-        latestSocketMessagesByConversation[conversationId] = _copySocketMessage(
-          socketMessage,
-          unreadCount: 0,
-        );
-        latestSocketMessagesByConversation.refresh();
-      }
-
-      final index = _conversationIndex(conversationId);
-      if (index != -1) _updateConversation(index, {'unread_count': 0});
+      markReadInList(conversationId);
     } catch (e) {
       debugPrint('MARK AS READ ERROR: $e');
+    }
+  }
+
+  /// Unread badge of this chat to 0 in the list (no API call; the open chat
+  /// screen sends the read itself)
+  void markReadInList(String conversationId) {
+    final socketMessage = latestSocketMessagesByConversation[conversationId];
+    if (socketMessage != null && (socketMessage.unreadCount ?? 0) != 0) {
+      latestSocketMessagesByConversation[conversationId] = _copySocketMessage(
+        socketMessage,
+        unreadCount: 0,
+      );
+      latestSocketMessagesByConversation.refresh();
+    }
+
+    final index = _conversationIndex(conversationId);
+    if (index != -1 && conversations[index].unreadCount != 0) {
+      _updateConversation(index, {'unread_count': 0});
     }
   }
 

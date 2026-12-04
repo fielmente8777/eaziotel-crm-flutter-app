@@ -23,6 +23,7 @@ import 'package:eazotel/core/api/api_clint_servic.dart';
 import 'package:eazotel/core/constants/api_base_url.dart';
 import 'package:eazotel/core/constants/api_endpoints.dart';
 import 'package:eazotel/core/local_storage/token_storage.dart';
+import 'package:eazotel/core/viewer/viewer_session.dart';
 import 'package:eazotel/features/notifications/services/push_notification_ui.dart';
 import 'package:eazotel/features/notifications/services/push_router.dart';
 import 'package:eazotel/features/whatsapp/controller/whatsappController.dart';
@@ -68,7 +69,7 @@ class PushService {
 
   /// Group name every phone joins.
   /// Console message to this topic = goes to all users.
-  static const broadcastTopic = 'all_users';
+  static const broadcastTopic = ' ';
 
   /// "Local" notification = shown by the app itself, not by Firebase.
   /// Needed only when the app is open on screen (Firebase doesn't show
@@ -335,6 +336,8 @@ class PushService {
     try {
       // owner looking inside a client account: keep the phone on the owner
       if (await TokenStorage.getOwnerAccessToken() != null) return;
+      // view-only login: read-only, gets no pushes (web: no bell / socket)
+      if (ViewerSession.active) return;
       if (Firebase.apps.isEmpty) return;
 
       final messaging = FirebaseMessaging.instance;

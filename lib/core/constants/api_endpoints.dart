@@ -130,6 +130,19 @@ class WhatsappApiEndpoint {
   }
 
   static const String getIntegration = '/api/v1/integration/get';
+
+  /// POST ?ndid&hid&popup=true (no auth) -> result.docs.signupUrl (Meta
+  /// Embedded Signup; with popup the last page is "connected, close this")
+  static const String metaConnect = '/api/v1/whatsapp/meta/connect';
+
+  /// GET ?hid -> result.docs {available, open, deadlineAt, running, active,
+  /// contacts, messages, can} · POST ?hid {type: contacts | messages | all}
+  static const String coexistenceImport = '/api/v1/whatsapp/coexistence/import';
+
+  /// POST ?hid {type, paused}
+  static const String coexistenceImportPause =
+      '/api/v1/whatsapp/coexistence/import/pause';
+
   static const String sandmessages = '/api/v1/whatsapp/messages/send?hid=';
   static const String template = '/api/v1/whatsapp/message/template/get?hid=';
   static const String deltechat = '/api/v1/whatsapp/messages/delete';
@@ -275,6 +288,22 @@ class TeamApiEndpoint {
   static String editUser(String token) => '/user/edit/$token';
 
   static String deleteUser(String emailId) => '/user/delete/$emailId';
+
+  // ---- gian-new (BaseUrl.gianNew), answers {success, data} ----
+
+  /// POST {email, resend} -> data.outcome
+  static const String welcomeEmail = '/api/v1/team/welcome-email';
+
+  /// GET ?limit&before&member -> data {items, nextCursor}
+  static const String activity = '/api/v1/team/activity';
+
+  /// View-only logins: GET list, POST make one
+  static const String viewers = '/api/v1/viewers';
+  static const String viewersBulk = '/api/v1/viewers/bulk';
+  static const String viewerSuggest = '/api/v1/viewers/suggest';
+  static String viewer(String id) => '/api/v1/viewers/$id';
+  static String viewerResetPassword(String id) =>
+      '/api/v1/viewers/$id/reset-password';
 }
 
 /// Settings > Notification tab (base: BaseUrl.production2)
@@ -394,6 +423,15 @@ class MarketingApiEndpoint {
   /// (Start = emailCampaignSend: only pending / held recipients go out)
   static String emailCampaignStop(String id) =>
       '/api/v1/email-marketing/campaigns/$id/stop';
+
+  /// POST ?hid= {hid} -> result {campaignId, undone, restore} (only while
+  /// "scheduled", the few minutes before a new campaign starts; 409 after)
+  static String emailCampaignUndo(String id) =>
+      '/api/v1/email-marketing/campaigns/$id/undo';
+
+  /// POST ?hid= {hid} -> result {campaignId, status: sending} (skips the wait)
+  static String emailCampaignSendNow(String id) =>
+      '/api/v1/email-marketing/campaigns/$id/send-now';
 
   /// GET ?hid= -> result {status, sender, usage, live[], lastReply, lastProblem,
   /// replies[50], repliesSource, repliesNextBefore, replyCounts, pausedCampaigns, note}
@@ -940,4 +978,72 @@ class InstagramApiEndpoint {
 
   /// GET ?hid -> result.config.enabled (Instagram AI agent on / off)
   static String aiAgent(String hid) => '/api/v1/ai-agents/instagram?hid=$hid';
+
+  /// POST ?hid -> result.results (subscribes the Pages to DM webhooks)
+  static String subscribe(String hid) => '$_base/subscribe?hid=$hid';
+
+  /// GET ?hid -> result (what is connected, webhook fields, permissions)
+  static String debug(String hid) => '$_base/debug?hid=$hid';
+
+  /// GET ?ndid&hid (no auth) -> result.docs.authUrl: Facebook login that
+  /// saves the Pages + their Instagram accounts (same as Meta lead ads)
+  static String metaStart(String ndid, String hid) =>
+      '/api/v1/auth/meta/start?ndid=$ndid&hid=$hid&app=1';
+}
+
+// ============================================================
+// TRADE DIRECTORY  (gian-new BaseUrl.gianNew, answers {success, data};
+// web redux/api/tradeDirectoryApi.js). Email outreach goes through gian
+// (production2) like any email campaign: emailTradePreview / emailTradeBatch.
+// ============================================================
+
+class TradeDirectoryApiEndpoint {
+  TradeDirectoryApiEndpoint._();
+
+  static const String _base = '/api/v1/trade-directory';
+
+  /// GET -> {status: none|pending|approved|rejected|revoked, requestedAt}
+  static const String access = '$_base/access';
+
+  /// POST {note?} -> access
+  static const String accessRequest = '$_base/access/request';
+
+  /// GET -> [{key, label, color, icon, sortOrder}]
+  static const String categories = '$_base/categories';
+
+  /// GET ?pool&segment&state&city&reach&search&limit&after&hidden ->
+  /// {items, nextCursor, total}; POST (own contact) -> {result, partner}
+  static const String partners = '$_base/partners';
+
+  /// PATCH own contact
+  static String partner(String id) => '$_base/partners/$id';
+
+  /// GET ?pool -> {total, segments, states, cities, reach}
+  static const String facets = '$_base/facets';
+
+  /// POST {ids} -> {hidden} / {shown} / {deleted}
+  static const String hide = '$_base/partners/hide';
+  static const String unhide = '$_base/partners/unhide';
+  static const String bulkDelete = '$_base/partners/bulk-delete';
+
+  /// POST {kind: file|link, fileName, url, expectedRows} -> import job
+  static const String imports = '$_base/imports';
+
+  /// POST {headers, rows, last} -> import job (live counts)
+  static String importRows(String id) => '$_base/imports/$id/rows';
+
+  /// GET -> import job
+  static String importJob(String id) => '$_base/imports/$id';
+
+  /// POST -> import job
+  static String importCancel(String id) => '$_base/imports/$id/cancel';
+
+  /// POST {hid, pool, segments?, ids?, state?, city?, search?} (gian) ->
+  /// result.doc {reachable, capped}
+  static const String emailTradePreview =
+      '/api/v1/email-marketing/trade/preview';
+
+  /// same body -> result.doc {recipientBatchId, count, label, undeliverableCount}
+  static const String emailTradeBatch =
+      '/api/v1/email-marketing/recipient-batches/trade';
 }

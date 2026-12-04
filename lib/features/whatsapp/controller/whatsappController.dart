@@ -84,6 +84,7 @@ class WhatsappController extends GetxController
   @override
   void onClose() {
     _leadWorker?.dispose();
+    _messageCacheWorker?.dispose();
 
     if (Get.isRegistered<Whatsapptemplatecontroller>()) {
       Get.delete<Whatsapptemplatecontroller>();

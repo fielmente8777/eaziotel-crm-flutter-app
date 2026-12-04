@@ -12,6 +12,7 @@
 
 import 'package:eazotel/core/api/apiexception/api_error_handler.dart';
 import 'package:eazotel/core/local_storage/token_storage.dart';
+import 'package:eazotel/core/viewer/viewer_session.dart';
 import 'package:eazotel/features/auth/screens/login_screen.dart';
 import 'package:eazotel/features/dashboard_screen/screens/dashbord_botum_nav.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +21,13 @@ class AppStart {
   AppStart._();
 
   static Future<Widget> firstScreen() async {
+    // view-only login: its 12 h session can't be refreshed
+    await ViewerSession.load();
+    if (ViewerSession.active && ViewerSession.expired) {
+      await ViewerSession.clear();
+      await TokenStorage.clearTokens();
+    }
+
     final hasToken = await TokenStorage.hasAccessToken();
 
     if (hasToken) {

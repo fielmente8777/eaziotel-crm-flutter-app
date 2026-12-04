@@ -44,13 +44,39 @@ class LeadBookingController extends GetxController {
   final guests = 1.obs;
   final roomsCount = 1.obs;
 
-  // ---------- room ----------
+  // ---------- room (optional) ----------
   final rooms = <BookingRoomModel>[].obs;
   final roomType = ''.obs;
   final loadingRooms = false.obs;
   final roomsError = false.obs;
 
+  // ---------- price & payment ----------
+  /// price a night when a room is picked ('' = the room's own price)
+  final rateField = TextEditingController();
+
+  /// the total, typed when no room is picked (optional)
+  final amountField = TextEditingController();
+  final paymentStatus = 'PENDING'.obs;
+  final paymentMode = ''.obs;
+
   final saving = false.obs;
+
+  /// payment.Status values the Reservation desk / Front desk read
+  static const paymentStatuses = [
+    (label: 'Not paid yet', value: 'PENDING', color: Color(0xFFEF4444)),
+    (label: 'Pay at hotel', value: 'PAY_AT_HOTEL', color: Color(0xFF94A3B8)),
+    (label: 'Advance paid', value: 'ADVANCED', color: Color(0xFFF59E0B)),
+    (label: 'Fully paid', value: 'SUCCESS', color: Color(0xFF10B981)),
+  ];
+
+  static const paymentModes = [
+    (label: 'Not set', value: ''),
+    (label: 'Cash', value: 'Cash'),
+    (label: 'UPI', value: 'UPI'),
+    (label: 'Card', value: 'Card'),
+    (label: 'Bank transfer', value: 'Bank Transfer'),
+    (label: 'Other', value: 'Other'),
+  ];
 
   String get hid => dashboard.selectedHotelId.value;
 
@@ -80,7 +106,7 @@ class LeadBookingController extends GetxController {
     final g = int.tryParse(lead.numberOfGuest?.trim() ?? '') ?? 1;
     guests.value = g < 1 ? 1 : g;
 
-    for (final field in [nameField, phoneField]) {
+    for (final field in [nameField, phoneField, rateField, amountField]) {
       field.addListener(() => _typed.value++);
     }
 
@@ -95,6 +121,8 @@ class LeadBookingController extends GetxController {
       emailField,
       addressField,
       requestsField,
+      rateField,
+      amountField,
     ]) {
       field.dispose();
     }
@@ -131,21 +159,94 @@ class LeadBookingController extends GetxController {
     return n < 0 ? 0 : n;
   }
 
-  num get subtotal =>
-      room == null ? 0 : room!.priceValue * roomsCount.value * nights;
+  /// "" -> null, "1,200.5" -> 1200.5, "abc" -> NaN
+  static double? parseAmount(String text) {
+    final clean = text.replaceAll(',', '').trim();
+    if (clean.isEmpty) return null;
+    return double.tryParse(clean) ?? double.nan;
+  }
+
+  num get listRate => room?.priceValue ?? 0;
+
+  /// price a night actually used (the typed one, else the room's)
+  double? get rate {
+    _typed.value;
+    if (rateField.text.trim().isEmpty) return listRate.toDouble();
+    return parseAmount(rateField.text);
+  }
+
+  bool get rateInvalid {
+    final r = rate;
+    return room != null && (r == null || r.isNaN || r < 0);
+  }
+
+  bool get specialRate => room != null && !rateInvalid && rate != listRate;
+
+  double? get amount {
+    _typed.value;
+    return parseAmount(amountField.text);
+  }
+
+  bool get amountInvalid {
+    final a = amount;
+    return room == null && a != null && (a.isNaN || a < 0);
+  }
+
+  int get units => roomsCount.value * nights;
+  bool get hasRoomBill => room != null && nights > 0 && !rateInvalid;
+  num get listCharges => listRate * units;
+  num get subtotal => hasRoomBill ? rate! * units : 0;
+  num get discount =>
+      hasRoomBill ? (listCharges - subtotal).clamp(0, double.infinity) : 0;
   int get cgst => (subtotal * gstRate).round();
   int get sgst => (subtotal * gstRate).round();
-  num get total => subtotal + cgst + sgst;
+
+  /// the price saved with the booking (web: room bill, typed total, or none)
+  ({num principal, num? tax, num? total}) get price {
+    if (hasRoomBill) {
+      return (
+        principal: subtotal,
+        tax: cgst + sgst,
+        total: subtotal + cgst + sgst,
+      );
+    }
+    final a = amount;
+    if (room == null && a != null && !amountInvalid) {
+      return (principal: a, tax: 0, total: a);
+    }
+    return (principal: 0, tax: null, total: null);
+  }
 
   /// what is still missing, so a disabled button is never a mystery
+  /// (web: only the guest name and the stay dates are needed)
   List<String> get missing {
     _typed.value; // listen to typing
     return [
       if (nameField.text.trim().isEmpty) 'guest name',
-      if (phoneField.text.trim().isEmpty) 'phone number',
       if (nights <= 0) 'stay dates',
-      if (roomType.value.isEmpty) 'room',
+      if (rateInvalid) 'a valid price a night',
+      if (amountInvalid) 'a valid amount',
     ];
+  }
+
+  /// the same room again clears it (a room is optional); a new room starts
+  /// at its own price
+  void pickRoom(String type) {
+    roomType.value = roomType.value == type ? '' : type;
+    rateField.clear();
+  }
+
+  String get assignee => (lead.assignee ?? '').trim();
+
+  String get myName {
+    final u = dashboard.authUser.value;
+    final email = (u?.email ?? '').trim().toLowerCase();
+    final member = (dashboard.userNameResponse()?.data ?? []).firstWhereOrNull(
+      (m) => (m.emailId ?? '').trim().toLowerCase() == email,
+    );
+    final name = (member?.displayName ?? '').trim();
+    // not in the team list (often the owner): the login's own name
+    return name.isNotEmpty ? name : (u?.displayName ?? '').trim();
   }
 
   void setStay(DateTimeRange range) {
@@ -171,6 +272,9 @@ class LeadBookingController extends GetxController {
     }
 
     final day = DateFormat('yyyy-MM-dd');
+    final p = price;
+    final leadId = lead.id ?? lead.leadId ?? '';
+    final guestId = (lead.guestId ?? '').trim();
     saving.value = true;
 
     String? error;
@@ -197,18 +301,27 @@ class LeadBookingController extends GetxController {
           'package_type': '',
           'code': '',
           'promo_id': '',
-          'discount': 0,
+          // how much under the room's own price it was sold for
+          'discount': discount,
           'ref_no': '',
-          'payment_provider': 'Stripe',
-          'mode': 'Credit Card',
-          'status': 'Pending',
+          'payment_provider': '',
+          'mode': paymentMode.value,
+          'status': paymentStatus.value,
           'pay_id': '',
-          'total': subtotal,
-          'tax': cgst + sgst,
-          'amountPay': total,
+          'principal': p.principal,
+          'total': p.total,
+          'tax': p.tax,
+          'amountPay': p.total,
           'special_request': requestsField.text.trim(),
           'checked_in': false,
           'checked_out': false,
+          // the team records the booking; gian sends the guest nothing
+          'sendPaymentLink': false,
+          // where it was made and by whom (gian takes the email from the login)
+          'createdVia': 'lead',
+          'createdByName': myName,
+          if (leadId.isNotEmpty) 'leadId': leadId,
+          if (guestId.isNotEmpty) 'guestId': guestId,
         },
       );
     } on ApiException catch (e) {

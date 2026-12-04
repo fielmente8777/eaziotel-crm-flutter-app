@@ -208,6 +208,24 @@ class WhatsappContactImport {
     );
   }
 
+  /// Every sheet of a .xlsx / .csv file as raw rows (sheet name -> rows), for
+  /// other importers (Trade Directory). Throws [FormatException] for other types.
+  static Future<Map<String, List<List<String>>>> readSheets(String path) async {
+    final lower = path.toLowerCase();
+    if (lower.endsWith('.xls')) {
+      throw const FormatException(
+        'Old .xls files are not supported. Please save it as .xlsx or .csv.',
+      );
+    }
+    if (!lower.endsWith('.xlsx') && !lower.endsWith('.csv')) {
+      throw const FormatException('Only CSV and XLSX files are supported.');
+    }
+    final bytes = await File(path).readAsBytes();
+    return lower.endsWith('.xlsx')
+        ? _xlsxSheets(bytes)
+        : {'CSV': _csvRows(utf8.decode(bytes, allowMalformed: true))};
+  }
+
   /// lowercase, no spaces / underscores / punctuation
   static String _header(String value) =>
       value.toLowerCase().trim().replaceAll(RegExp(r'[^a-z0-9]'), '');

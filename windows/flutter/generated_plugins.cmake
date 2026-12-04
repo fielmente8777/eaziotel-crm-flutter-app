@@ -4,12 +4,15 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   audioplayers_windows
+  desktop_webview_window
   file_selector_windows
   firebase_core
   firebase_remote_config
   flutter_secure_storage_windows
   geolocator_windows
+  speech_to_text_windows
   url_launcher_windows
+  window_to_front
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST

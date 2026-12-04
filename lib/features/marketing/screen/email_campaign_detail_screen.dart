@@ -77,6 +77,9 @@ class _EmailCampaignDetailScreenState extends State<EmailCampaignDetailScreen> {
                           campaign: campaign,
                           expand: true,
                           onChanged: c.refreshAll,
+                          onUndone: () {
+                            if (context.mounted) Navigator.pop(context);
+                          },
                         ),
                       ],
                       const SizedBox(height: 14),

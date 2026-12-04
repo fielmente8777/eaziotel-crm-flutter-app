@@ -62,6 +62,18 @@ class WhatsappSettingController extends GetxController {
 
   String get ndid => dashboard.user.value?.profile.ndid ?? '';
 
+  static const String notConnectedMessage =
+      'WhatsApp is not connected for this hotel.';
+
+  /// The tab shows "Connect WhatsApp Business" instead of an error
+  bool get notConnected => errorMessage.value == notConnectedMessage;
+
+  /// After the Meta signup: load again -> connected?
+  Future<bool> recheckConnected() async {
+    await load();
+    return !notConnected && errorMessage.value == null;
+  }
+
   /// Which item is selected in the inner menu now
   final selectedMenu = WhatsappSettingMenu.overview.obs;
 
@@ -118,7 +130,7 @@ class WhatsappSettingController extends GetxController {
       );
 
       if (!connected) {
-        errorMessage.value = 'WhatsApp is not connected for this hotel.';
+        errorMessage.value = notConnectedMessage;
         isLoading.value = false;
         return;
       }

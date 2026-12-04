@@ -146,6 +146,16 @@ class LeadModel {
   bool? isConvertable;
   bool? isConverted;
   String? convertedBy;
+
+  /// When the lead became Converted (server stamp; web "Converted {date} by {who}")
+  String? convertedAt;
+
+  /// Meta lead ad details (campaign_name, ad_name, form_id, created_time ...)
+  Map<String, dynamic>? meta;
+
+  /// Exotel call summary {count, incoming, outgoing} when the server sends it
+  Map<String, dynamic>? calls;
+
   String? sourceUrl;
   String? remark;
   String? conversationId;
@@ -191,6 +201,9 @@ class LeadModel {
     this.isConvertable,
     this.isConverted,
     this.convertedBy,
+    this.convertedAt,
+    this.meta,
+    this.calls,
     this.sourceUrl,
     this.remark,
     this.chats,
@@ -230,10 +243,17 @@ class LeadModel {
       createdAt: json['Created_at'] ?? json['created_at'],
       createdFrom: json['created_from'],
       status: json['status'],
-      updatedAt: json['updated_at'],
+      updatedAt: (json['updatedAt'] ?? json['updated_at'])?.toString(),
       isConvertable: json['is_convertable'],
       isConverted: json['is_converted'],
-      convertedBy: json['converted_by'],
+      convertedBy: json['convertedBy'] ?? json['converted_by'],
+      convertedAt: json['convertedAt']?.toString(),
+      meta: json['meta'] is Map
+          ? Map<String, dynamic>.from(json['meta'])
+          : null,
+      calls: json['calls'] is Map
+          ? Map<String, dynamic>.from(json['calls'])
+          : null,
       sourceUrl: json['source_url'],
       remark: json['Remark'],
 
@@ -294,6 +314,10 @@ class LeadModel {
       'is_convertable': isConvertable,
       'is_converted': isConverted,
       'converted_by': convertedBy,
+      'convertedBy': convertedBy,
+      'convertedAt': convertedAt,
+      'meta': meta,
+      'calls': calls,
       'source_url': sourceUrl,
       'Remark': remark,
 

@@ -7,6 +7,8 @@ import 'package:eazotel/features/auth/services/gooogleAuth/google_auth_service.d
 import 'package:eazotel/core/constants/api_endpoints.dart';
 import 'package:eazotel/core/local_storage/session_cleaner.dart';
 import 'package:eazotel/core/local_storage/token_storage.dart';
+import 'package:eazotel/core/constants/api_base_url.dart';
+import 'package:eazotel/core/viewer/viewer_session.dart';
 import 'package:eazotel/features/auth/screens/login_screen.dart';
 import 'package:eazotel/features/notifications/services/push_service.dart';
 import 'package:flutter/material.dart';
@@ -60,7 +62,8 @@ class LoginController extends GetxController {
   bool _validate(String email, String password) {
     emailError.value = email.isEmpty
         ? 'Please enter your email address'
-        : !_emailPattern.hasMatch(email)
+        : !_emailPattern.hasMatch(email) &&
+              !ViewerSession.isViewerLoginId(email)
         ? 'Please enter a valid email address'
         : null;
 
@@ -145,7 +148,15 @@ class LoginController extends GetxController {
 
     isLoading.value = true;
 
+    // a left-over view-only session must not send this login to the gateway
+    await ViewerSession.clear();
+
     try {
+      // "who.hotel" is only a view-only Login ID: no normal login needed
+      if (ViewerSession.isViewerLoginId(email)) {
+        return await _viewerLogin(email, password);
+      }
+
       final response = await ApiClient.post(
         AuthApiEndpoint.login,
         authenticated: false,
@@ -168,21 +179,13 @@ class LoginController extends GetxController {
 
       if (status == true && token != null && token.toString().isNotEmpty) {
         await TokenStorage.saveTokens(accessToken: token.toString());
-        ApiErrorHandler.sessionStarted();
+        _signedIn();
+        return true;
+      }
 
-        debugPrint('TOKEN SAVED SUCCESSFULLY');
-
-        // Remove the previous user's leftover controllers -> dashboard loads fresh data
-        SessionCleaner.deleteControllers();
-
-        // Tell the password manager to ask "Save password?".
-        // This must happen BEFORE the fields are cleared.
-        TextInput.finishAutofillContext(shouldSave: true);
-
-        // Logged in -> clear the email / password fields
-        emailController.clear();
-        passwordController.clear();
-
+      // Wrong for nexon: it may be a view-only login (Login ID = an email)
+      if (ViewerSession.shouldTryAfter(email) &&
+          await _viewerLogin(email, password, quiet: true)) {
         return true;
       }
 
@@ -210,6 +213,73 @@ class LoginController extends GetxController {
     }
   }
 
+  /// Token saved: fresh controllers, password manager, empty fields
+  void _signedIn() {
+    ApiErrorHandler.sessionStarted();
+
+    // Remove the previous user's leftover controllers -> dashboard loads fresh data
+    SessionCleaner.deleteControllers();
+
+    // Tell the password manager to ask "Save password?".
+    // This must happen BEFORE the fields are cleared.
+    TextInput.finishAutofillContext(shouldSave: true);
+
+    // Logged in -> clear the email / password fields
+    emailController.clear();
+    passwordController.clear();
+  }
+
+  // ============================================================
+  // VIEW-ONLY LOGIN  (gian-new, web useLogin.js loginAsViewer)
+  // POST https://gn.eazotel.com/api/v1/viewer/login {loginId, password}
+  //   -> {success, data: {token, expiresAt, viewer {loginId, name, hotelName}}}
+  // quiet = tried after a failed normal login: its own errors stay hidden
+  // ============================================================
+
+  Future<bool> _viewerLogin(
+    String loginId,
+    String password, {
+    bool quiet = false,
+  }) async {
+    try {
+      final response = await ApiClient.post(
+        ViewerSession.loginPath,
+        baseUrl: BaseUrl.gianNew,
+        authenticated: false,
+        sensitive: true,
+        body: {'loginId': loginId, 'password': password},
+      );
+      final body = jsonDecode(response.body);
+      final data = body is Map ? body['data'] : null;
+      final token = data is Map ? data['token']?.toString() ?? '' : '';
+      if (token.isEmpty) {
+        if (!quiet) errorMessage.value = _serverMessage(null);
+        return false;
+      }
+
+      await TokenStorage.saveTokens(accessToken: token);
+      await ViewerSession.start(Map<String, dynamic>.from(data as Map));
+      debugPrint('VIEWER LOGIN OK: ${ViewerSession.loginId}');
+      _signedIn();
+      return true;
+    } on ApiException catch (e) {
+      debugPrint('VIEWER LOGIN: ${e.statusCode} ${e.message}');
+      if (quiet) return false;
+      // 401 VIEWER_LOGIN_FAILED = wrong ID / password
+      errorMessage.value = e.statusCode == 401
+          ? _serverMessage(null)
+          : _exceptionMessage(e);
+      return false;
+    } catch (e) {
+      debugPrint('VIEWER LOGIN ERROR: $e');
+      if (!quiet) {
+        errorMessage.value =
+            'Something went wrong while signing in. Please try again.';
+      }
+      return false;
+    }
+  }
+
   // ============================================================
   // GOOGLE LOGIN
   // ============================================================
@@ -222,6 +292,8 @@ class LoginController extends GetxController {
     clearErrors();
 
     isGoogleLoading.value = true;
+
+    await ViewerSession.clear();
 
     try {
       debugPrint('🔵 GOOGLE LOGIN STARTED');
@@ -350,7 +422,8 @@ class LoginController extends GetxController {
     await Future.delayed(const Duration(milliseconds: 500));
 
     // stop pushes on this phone (needs the login token, so before clearing)
-    await PushService.unregisterDevice();
+    // (a view-only login never saved this phone for pushes)
+    if (!ViewerSession.active) await PushService.unregisterDevice();
 
     try {
       // 3. Clear all controllers, SharedPreferences (token, hotel id ...)

@@ -15,6 +15,7 @@ import 'package:get/get.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:eazotel/features/whatsapp/controller/whatsappController.dart';
+import 'package:eazotel/features/whatsapp/controller/whatsapp_handling_controller.dart';
 import 'package:eazotel/features/whatsapp/models/WhatsappSocketMessageModel.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -470,17 +471,26 @@ class WhatsappConversationDetailController extends GetxController {
         conversationId: id,
       );
 
-      debugPrint('📥 MARK AS READ RESPONSE: ${response.body}');
-
       final decoded = jsonDecode(response.body);
 
       if (decoded is Map<String, dynamic>) {
         markAsReadResponse.value = decoded;
 
-        debugPrint('✅ MARK AS READ SUCCESS: ${decoded['success']}');
-
         if (decoded['success'] == true) {
           clearUnread();
+          whatsappController.markReadInList(id);
+
+          // The answer has the conversation with its fresh handling (AI /
+          // who replies): the message box follows it
+          final result = decoded['result'];
+          final docs = result is Map ? result['docs'] : null;
+          final tag = 'whatsapp_chat_$id';
+          if (docs is Map &&
+              Get.isRegistered<WhatsappHandlingController>(tag: tag)) {
+            Get.find<WhatsappHandlingController>(
+              tag: tag,
+            ).applyFresh(Map<String, dynamic>.from(docs));
+          }
         }
       }
     } catch (e, stackTrace) {

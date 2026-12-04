@@ -1,3 +1,9 @@
+/// A view-only login (Team Management > View-only): role "viewer", and its
+/// stored email ends with "@view.invalid"
+bool isViewOnlyLogin(UserModel u) =>
+    (u.role ?? '').trim().toLowerCase() == 'viewer' ||
+    (u.emailId ?? '').trim().toLowerCase().endsWith('@view.invalid');
+
 class UserResponseModel {
   final bool? status;
   final List<UserModel> data;

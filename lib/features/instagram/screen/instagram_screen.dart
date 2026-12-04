@@ -7,6 +7,7 @@
 
 import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/common/widgets/app_motion.dart';
+import 'package:eazotel/features/channel_connect/screen/widgets/instagram_debug_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -20,6 +21,56 @@ class InstagramScreen extends StatefulWidget {
 
   @override
   State<InstagramScreen> createState() => _InstagramScreenState();
+}
+
+/// Instagram not connected: ask the user to contact our team
+class _NotConnected extends StatelessWidget {
+  const _NotConnected({required this.p});
+
+  final IgPalette p;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(32, 24, 32, 120),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                gradient: IgPalette.gradient,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: const Icon(
+                Icons.camera_alt_outlined,
+                color: Colors.white,
+                size: 30,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              'Instagram is not connected',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: p.text,
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Contact our team to connect your Instagram account.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: p.sub, fontSize: 14, height: 1.5),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _InstagramScreenState extends State<InstagramScreen> {
@@ -38,6 +89,20 @@ class _InstagramScreenState extends State<InstagramScreen> {
     final theme = Theme.of(context);
     final p = IgPalette(context);
 
+    return Obx(
+      () => c.notConnected
+          ? Scaffold(
+              backgroundColor: theme.scaffoldBackgroundColor,
+              // Connect from the app is off for now (user): only a note.
+              // To bring it back: InstagramConnectCard(hid: c.hid,
+              // reload: c.recheckConnected)
+              body: _NotConnected(p: p),
+            )
+          : _list(theme, p),
+    );
+  }
+
+  Widget _list(ThemeData theme, IgPalette p) {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       body: RefreshIndicator(
@@ -102,6 +167,18 @@ class _InstagramScreenState extends State<InstagramScreen> {
                   ),
                 ],
               ),
+              actions: [
+                // web: the list's "Setup & debug" button
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: AppIconButton(
+                    icon: Icons.build_circle_outlined,
+                    tooltip: 'Setup & debug',
+                    color: p.sub,
+                    onPressed: () => showInstagramDebugSheet(context, c.hid),
+                  ),
+                ),
+              ],
               bottom: PreferredSize(
                 preferredSize: const Size.fromHeight(66),
                 child: _Search(c: c),

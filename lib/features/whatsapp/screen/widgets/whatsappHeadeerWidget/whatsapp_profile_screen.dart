@@ -2,24 +2,30 @@
 // WHATSAPP PROFILE INFORMATION  (tap the name in the chat header)
 //
 // Guest behind the open conversation: avatar, name, phone, status, who it is
-// assigned to, when the chat started, + quick actions (Message / Call) and
-// "Update lead". (Web: ConversationalTool/WhatsApp/components/ProfilePanel.jsx)
+// assigned to, when the chat started, + quick actions (Message / Call),
+// "Update lead", the guest's calls & recordings (Exotel) and notes.
+// (Web: ConversationalTool/WhatsApp/components/ProfilePanel.jsx, GuestCalls.jsx)
 // ============================================================
 
 import 'package:eazotel/common/utils/follow_up_stage.dart';
 import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/common/widgets/app_snackbar.dart';
+import 'package:eazotel/features/Calls%20Management/models/call_model.dart';
+import 'package:eazotel/features/Calls%20Management/screen/widgets/call_notes_section.dart';
 import 'package:eazotel/features/Calls%20Management/screen/widgets/make_call_dialog.dart';
 import 'package:eazotel/features/whatsapp/controller/whatsappController.dart';
+import 'package:eazotel/features/whatsapp/controller/whatsapp_lead_filter_controller.dart';
 import 'package:eazotel/features/whatsapp/models/whatsappMessegesLeads.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/whatsapp_ui.dart';
 import 'package:eazotel/features/whatsapp/screen/widgets/whatsappHeadeerWidget/whatsappConversationHeader.dart';
+import 'package:eazotel/features/whatsapp/screen/widgets/whatsappHeadeerWidget/whatsapp_guest_calls.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:get/get.dart';
 import 'package:intl/intl.dart';
 
-class WhatsappProfileScreen extends StatelessWidget {
+class WhatsappProfileScreen extends StatefulWidget {
   final WhatsappConversationModel chat;
   final WhatsappController whatsappController;
 
@@ -28,6 +34,52 @@ class WhatsappProfileScreen extends StatelessWidget {
     required this.chat,
     required this.whatsappController,
   });
+
+  @override
+  State<WhatsappProfileScreen> createState() => _WhatsappProfileScreenState();
+}
+
+class _WhatsappProfileScreenState extends State<WhatsappProfileScreen> {
+  WhatsappConversationModel get chat => widget.chat;
+  WhatsappController get whatsappController => widget.whatsappController;
+
+  /// The chat's notes; replaced after every successful save
+  late List<CallNote> _notes;
+
+  @override
+  void initState() {
+    super.initState();
+    // newest copy of the chat (an earlier save in this session updated it)
+    final latest =
+        whatsappController.conversations.firstWhereOrNull(
+          (c) => c.id == chat.id,
+        ) ??
+        chat;
+    _notes = CallModel.parseNotes(latest.notes.map((n) => n.toJson()).toList());
+  }
+
+  /// Saves the whole list (web ProfilePanel saveNote / removeNote)
+  Future<bool> _saveNotes(List<CallNote> notes) async {
+    final lead = WhatsappLeadFilterController(
+      conversationId: chat.id,
+      hid: whatsappController.hid,
+      ndid: chat.ndid,
+      contact: chat.phone,
+      name: chat.name,
+    );
+    final ok = await lead.saveNotes(notes.map((n) => n.toJson()).toList());
+    if (!mounted) return ok;
+    if (ok) {
+      setState(() => _notes = notes);
+      AppSnackbar.success('Notes saved');
+    } else {
+      AppSnackbar.error(
+        'Could not save the note',
+        message: 'Please check your internet and try again.',
+      );
+    }
+    return ok;
+  }
 
   String get _title =>
       (chat.name?.trim().isNotEmpty ?? false) ? chat.name!.trim() : chat.phone;
@@ -170,6 +222,24 @@ class WhatsappProfileScreen extends StatelessWidget {
                 turnAwayCode: chat.turnAwayCode,
                 followUpDate: chat.followUpDate,
               ),
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          // ---------- Calls & recordings (only with Exotel) ----------
+          WhatsappGuestCalls(hid: whatsappController.hid, phone: chat.phone),
+
+          // ---------- Notes ----------
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+            child: CallNotesSection(
+              notes: _notes,
+              onSave: _saveNotes,
+              card: p.card,
+              border: p.border,
+              text: p.text,
+              subText: p.subText,
             ),
           ),
 

@@ -94,7 +94,7 @@ class WhatsappChatOpener {
       }
 
       whatsapp.getConversationMessages(conversationId: chat.id);
-      whatsapp.markConversationAsReadLocally(chat.id);
+      whatsapp.markReadInList(chat.id);
 
       await Navigator.push(
         context,

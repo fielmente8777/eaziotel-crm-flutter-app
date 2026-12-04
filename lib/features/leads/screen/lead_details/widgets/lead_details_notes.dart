@@ -7,6 +7,7 @@
 
 import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/common/widgets/app_snackbar.dart';
+import 'package:eazotel/common/widgets/note_editor.dart';
 import 'package:eazotel/features/leads/controller/lead_notes_api_controller.dart';
 import 'package:eazotel/features/leads/screen/widgets/leads_style.dart';
 import 'package:flutter/material.dart';
@@ -16,20 +17,8 @@ import 'package:intl/intl.dart';
 class LeadDetailsNoteScreen extends StatelessWidget {
   const LeadDetailsNoteScreen({super.key});
 
-  static const Map<String, (String, IconData)> sources = {
-    'phone_call': ('Phone Call', Icons.call_outlined),
-    'email': ('Email', Icons.mail_outline_rounded),
-    'whatsapp': ('WhatsApp', Icons.chat_outlined),
-    'meeting': ('Meeting', Icons.groups_outlined),
-    'other': ('Other', Icons.more_horiz_rounded),
-  };
-
-  static (String, IconData) sourceOf(String? source) =>
-      sources[source] ??
-      (
-        source == null || source.isEmpty ? 'Note' : source,
-        Icons.sticky_note_2_outlined,
-      );
+  /// Label + icon of a note's kind (common list, same as web + Calls)
+  static (String, IconData) sourceOf(String? source) => noteActivityOf(source);
 
   static String formatDate(String? value) {
     final date = DateTime.tryParse(value ?? '');
@@ -274,114 +263,26 @@ class LeadDetailsNoteScreen extends StatelessWidget {
   // ADD NOTE
   // ==========================================================
 
-  void _addNoteDialog(
+  /// Common note editor (activity chips + Speak to type), then saves
+  Future<void> _addNoteDialog(
     BuildContext context,
     LeadDetailsNotesController controller,
-  ) {
-    final messageController = TextEditingController();
-    String activitySource = 'phone_call';
+  ) async {
+    final draft = await showNoteEditor(context);
+    if (draft == null) return;
 
-    _dialog(context, (dialogContext) {
-      final p = LeadsPalette(dialogContext);
-
-      return StatefulBuilder(
-        builder: (context, setState) {
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Add note',
-                style: TextStyle(
-                  color: p.text,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // activity as chips (one tap instead of a dropdown)
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final entry in sources.entries)
-                    ChoiceChip(
-                      avatar: Icon(entry.value.$2, size: 16),
-                      label: Text(entry.value.$1),
-                      selected: activitySource == entry.key,
-                      onSelected: (_) =>
-                          setState(() => activitySource = entry.key),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 14),
-
-              TextField(
-                controller: messageController,
-                autofocus: true,
-                minLines: 3,
-                maxLines: 6,
-                textCapitalization: TextCapitalization.sentences,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  hintText: 'Write the note...',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-
-              Row(
-                children: [
-                  Expanded(
-                    child: AppButton(
-                      label: 'Cancel',
-                      variant: AppButtonVariant.secondary,
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Obx(
-                      () => AppButton(
-                        label: 'Save',
-                        loading: controller.isLoading.value,
-                        onPressed: messageController.text.trim().isEmpty
-                            ? null
-                            : () async {
-                                FocusScope.of(context).unfocus();
-
-                                final success = await controller.createNote(
-                                  activitySource: activitySource,
-                                  message: messageController.text.trim(),
-                                );
-
-                                if (!success) {
-                                  AppSnackbar.error(
-                                    'Could not save the note',
-                                    message:
-                                        'Please check your internet and try again.',
-                                  );
-                                  return;
-                                }
-
-                                if (dialogContext.mounted) {
-                                  Navigator.of(dialogContext).pop();
-                                }
-                                AppSnackbar.success('Note added');
-                              },
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          );
-        },
+    final success = await controller.createNote(
+      activitySource: draft.source,
+      message: draft.message,
+    );
+    if (!success) {
+      AppSnackbar.error(
+        'Could not save the note',
+        message: 'Please check your internet and try again.',
       );
-    });
+      return;
+    }
+    AppSnackbar.success('Note added');
   }
 
   // ==========================================================

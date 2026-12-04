@@ -21,7 +21,10 @@ import 'leads_style.dart';
 class LeadCard extends StatelessWidget {
   final LeadModel lead;
 
-  const LeadCard({super.key, required this.lead});
+  /// The list it is shown in (Lead details Prev / Next)
+  final List<LeadModel>? siblings;
+
+  const LeadCard({super.key, required this.lead, this.siblings});
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +67,8 @@ class LeadCard extends StatelessWidget {
                 await Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => LeadsDetails(leads: lead),
+                    builder: (context) =>
+                        LeadsDetails(leads: lead, siblings: siblings),
                   ),
                 );
 

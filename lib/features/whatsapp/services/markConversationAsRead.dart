@@ -23,16 +23,7 @@ class MarkConversationAsRead {
         baseUrl: BaseUrl.production2,
       );
 
-      debugPrint(
-        'WHATSAPP MARK AS READ STATUS: '
-        '${response.statusCode}',
-      );
-
-      debugPrint(
-        'WHATSAPP MARK AS READ RESPONSE: '
-        '${response.body}',
-      );
-
+      // (ApiClient already logs the status and the answer)
       return response;
     } catch (error, stackTrace) {
       debugPrint('WHATSAPP MARK AS READ ERROR: $error');

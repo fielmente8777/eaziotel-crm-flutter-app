@@ -17,6 +17,7 @@ import 'package:get/get.dart';
 import '../controller/email_compose_controller.dart';
 import '../models/email_address.dart';
 import '../models/email_models.dart';
+import '../models/email_undo.dart';
 import '../services/email_marketing_service.dart';
 import 'email_footer_screen.dart';
 import 'email_recipients_screen.dart';
@@ -27,10 +28,18 @@ import 'widgets/email_ui.dart';
 const _red = Color(0xFFEF4444);
 
 class EmailComposeScreen extends StatefulWidget {
-  const EmailComposeScreen({super.key, this.audience, this.template});
+  const EmailComposeScreen({
+    super.key,
+    this.audience,
+    this.template,
+    this.restore,
+  });
 
   final ComposeAudience? audience;
   final EmailTemplate? template;
+
+  /// an undone email opening again (Undo send)
+  final EmailRestore? restore;
 
   @override
   State<EmailComposeScreen> createState() => _EmailComposeScreenState();
@@ -42,6 +51,7 @@ class _EmailComposeScreenState extends State<EmailComposeScreen> {
     EmailComposeController(
       audience: widget.audience,
       template: widget.template,
+      restore: widget.restore,
     ),
     tag: _tag,
   );
@@ -71,10 +81,10 @@ class _EmailComposeScreenState extends State<EmailComposeScreen> {
 
   Future<void> _send() async {
     FocusScope.of(context).unfocus();
-    final id = await c.send();
-    if (id != null && mounted) {
+    final sent = await c.send();
+    if (sent != null && mounted) {
       HapticFeedback.mediumImpact();
-      Navigator.pop(context, id);
+      Navigator.pop(context, sent);
     }
   }
 

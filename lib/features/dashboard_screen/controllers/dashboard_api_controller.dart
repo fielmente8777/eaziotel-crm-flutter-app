@@ -218,7 +218,12 @@ class DashboardController extends GetxController
 
       final result = await apiService.getUserDetails(token);
 
-      userNameResponse.value = result;
+      // view-only logins (role "viewer") are not team members: never in
+      // Attempted by / call / alert lists (web usersApi does the same)
+      userNameResponse.value = UserResponseModel(
+        status: result.status,
+        data: result.data.where((u) => !isViewOnlyLogin(u)).toList(),
+      );
 
       //     userNameResponse.value =UserResponseModel(
       // status: result.status,

@@ -10,7 +10,9 @@ import 'package:eazotel/features/leads/controller/lead_notes_api_controller.dart
 import 'package:eazotel/features/leads/controller/leads_controller.dart';
 import 'package:eazotel/features/setting_screen/controller/setting_controller.dart';
 import 'package:eazotel/features/setting_screen/profile/controller/profile_setting_controller.dart';
+import 'package:eazotel/features/setting_screen/team_management/controller/team_activity_controller.dart';
 import 'package:eazotel/features/setting_screen/team_management/controller/team_management_controller.dart';
+import 'package:eazotel/features/setting_screen/team_management/controller/team_viewers_controller.dart';
 import 'package:eazotel/features/setting_screen/whatsapp/controller/whatsapp_setting_controller.dart';
 import 'package:eazotel/features/setting_screen/integration/controller/integration_setting_controller.dart';
 import 'package:eazotel/features/setting_screen/notification/controller/notification_setting_controller.dart';
@@ -23,6 +25,7 @@ import 'package:eazotel/features/whatsapp/controller/whatsappController.dart';
 import 'package:eazotel/features/whatsapp/controller/whatsappTemplateController.dart';
 import 'package:eazotel/features/whatsapp/controller/whatsapp_lead_filter_controller.dart';
 import 'package:eazotel/features/whatsapp/controller/whatsapp_handling_controller.dart';
+import 'package:eazotel/core/viewer/viewer_session.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import 'package:eazotel/features/push_broadcast/controller/push_broadcast_access.dart';
@@ -43,6 +46,7 @@ class SessionCleaner {
 
   static Future<void> clearAll() async {
     deleteControllers();
+    await ViewerSession.clear();
 
     await _clearPreferences();
     await _deleteRecordings();
@@ -62,6 +66,8 @@ class SessionCleaner {
     _delete<InstagramController>();
     _delete<ProfileSettingController>();
     _delete<TeamManagementController>();
+    _delete<TeamViewersController>();
+    _delete<TeamActivityController>();
     _delete<WhatsappSettingController>();
     _delete<IntegrationSettingController>();
     _delete<NotificationSettingController>();

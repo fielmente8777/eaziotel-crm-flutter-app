@@ -1,3 +1,4 @@
+import 'package:eazotel/core/viewer/viewer_session.dart';
 // ============================================================
 // DASHBOARD DRAWER (menu)
 //
@@ -18,6 +19,7 @@ import 'package:eazotel/features/Calls%20Management/screen/calls_management_scre
 import 'package:eazotel/features/ai_assistant/screen/ai_training_screen.dart';
 import 'package:eazotel/features/ai_assistant/screen/knowledge_base_screen.dart';
 import 'package:eazotel/features/ai_wallet/screen/ai_wallet_screen.dart';
+import 'package:eazotel/features/trade_directory/screen/trade_directory_screen.dart';
 import 'package:eazotel/features/contacts/screen/contacts_screen.dart';
 import 'package:eazotel/features/booking_engine/screen/booking_engine_screen.dart';
 import 'package:eazotel/features/cms/screen/cms_screen.dart';
@@ -230,6 +232,13 @@ class DashboardDrawer extends StatelessWidget {
                     title: 'Contacts',
                     onTap: () => go(() => const ContactsScreen()),
                   ),
+                  // web sidebar: Engage > Trade Directory (no access key)
+                  _Item(
+                    icon: Icons.contact_page_rounded,
+                    color: const Color(0xFF6366F1),
+                    title: 'Trade Directory',
+                    onTap: () => go(() => const TradeDirectoryScreen()),
+                  ),
                   if (can(AppArea.bookingEngine))
                     _Item(
                       icon: Icons.hotel_rounded,
@@ -288,12 +297,13 @@ class DashboardDrawer extends StatelessWidget {
                               ),
                             ],
                           ),
-                          _Item(
-                            icon: Icons.account_balance_wallet_rounded,
-                            color: const Color(0xFF2563EB),
-                            title: 'Credits & Wallet',
-                            onTap: () => go(() => const AiWalletScreen()),
-                          ),
+                          if (!ViewerSession.active)
+                            _Item(
+                              icon: Icons.account_balance_wallet_rounded,
+                              color: const Color(0xFF2563EB),
+                              title: 'Credits & Wallet',
+                              onTap: () => go(() => const AiWalletScreen()),
+                            ),
                           if (can(AppArea.paymentGateway))
                             _Item(
                               icon: Icons.credit_card_rounded,
