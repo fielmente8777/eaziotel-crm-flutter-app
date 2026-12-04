@@ -43,10 +43,10 @@ class DashboardHero extends StatelessWidget {
   final VoidCallback onMenu;
 
   static String greeting(DateTime now) {
-    final h = now.hour;
-    if (h < 12) return 'Good morning';
-    if (h < 17) return 'Good afternoon';
-    return 'Good evening';
+    // final h = now.hour;
+    // if (h < 12) return 'Good morning';
+    // if (h < 17) return 'Good afternoon';
+    return 'Good evening22';
   }
 
   @override

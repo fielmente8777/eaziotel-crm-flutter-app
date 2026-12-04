@@ -24,8 +24,8 @@ migrate_working_dir/
 #.vscode/
 
 # Flutter/Dart/Pub related
-# Envied secret files
-lib/env.dart
+# Envied: env.g.dart holds the keys (CI makes it from the ENV_FILE secret).
+# lib/env.dart only lists the key names, so it is in git (CI needs it).
 lib/env.g.dart
 **/doc/api/
 **/ios/Flutter/.last_build_id
