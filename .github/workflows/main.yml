@@ -238,12 +238,20 @@ jobs:
           gem install fastlane --no-document --quiet
           KEY="$RUNNER_TEMP/play.json"
           printf '%s' "$PLAY_JSON" > "$KEY"
-          CODES=$(fastlane run google_play_track_version_codes \
-            "package_name:$PACKAGE_NAME" "json_key:$KEY" "track:production" 2>&1 \
-            | grep -o 'Result: \[[^]]*\]' | tail -1 || true)
-          echo "Production now: ${CODES:-none}"
-          if echo "$CODES" | grep -qw "$BUILD"; then
+          codes() {
+            fastlane run google_play_track_version_codes \
+              "package_name:$PACKAGE_NAME" "json_key:$KEY" "track:$1" 2>&1 \
+              | grep -o 'Result: \[[^]]*\]' | tail -1 || true
+          }
+          PROD=$(codes production)
+          INTERNAL=$(codes internal)
+          echo "Production now: ${PROD:-none} | Internal testing now: ${INTERNAL:-none}"
+          if echo "$PROD" | grep -qw "$BUILD"; then
             echo "Build $BUILD is already in Production, nothing to promote."
+          elif ! echo "$INTERNAL" | grep -qw "$BUILD"; then
+            # e.g. a build uploaded by hand: nothing to promote, Shorebird step still runs
+            echo "::warning::Build $BUILD is not in Play Internal testing (it has ${INTERNAL:-nothing}). Play promote skipped. New releases reach Internal testing by pushing to qa."
+            echo "Play: build $BUILD not in Internal testing, promote skipped" >> "$GITHUB_STEP_SUMMARY"
           else
             fastlane run upload_to_play_store \
               "package_name:$PACKAGE_NAME" \
