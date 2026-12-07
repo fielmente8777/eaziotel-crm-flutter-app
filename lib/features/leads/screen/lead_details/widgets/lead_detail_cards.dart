@@ -14,7 +14,9 @@ import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/features/dashboard_screen/models/ProfileMembersModel.dart';
 import 'package:eazotel/features/leads/controller/lead_details_controller.dart';
 import 'package:eazotel/features/leads/models/lead_info.dart';
+import 'package:eazotel/features/leads/models/lead_origin.dart';
 import 'package:eazotel/features/leads/models/leads_responce_modle.dart';
+import 'package:eazotel/features/leads/services/lead_origin_service.dart';
 import 'package:eazotel/features/leads/screen/widgets/leads_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -955,7 +957,17 @@ class LeadSourceCard extends StatelessWidget {
     final url = LeadInfo.sourceUrl(lead);
     final params = LeadInfo.sourceUrlParams(lead);
     final request = LeadInfo.request(lead);
-    if (campaign.isEmpty && url.isEmpty && request.isEmpty) {
+    final own = LeadOrigin.fromLead(lead);
+    // a WhatsApp lead's ad is only on its chat
+    final checkChat =
+        !own.found &&
+        LeadOriginService.isWhatsapp(lead) &&
+        (lead.conversationId ?? '').trim().isNotEmpty;
+    if (!own.found &&
+        !checkChat &&
+        campaign.isEmpty &&
+        url.isEmpty &&
+        request.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -974,6 +986,9 @@ class LeadSourceCard extends StatelessWidget {
     );
 
     final parts = <Widget>[];
+    if (own.found || checkChat) {
+      parts.add(section('Came from', LeadOriginView(lead: lead), first: true));
+    }
     if (campaign.isNotEmpty) {
       parts.add(
         section(
@@ -1042,6 +1057,94 @@ class LeadSourceCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: parts,
       ),
+    );
+  }
+}
+
+/// "Came from": Meta ad / Google ad / Website; WhatsApp leads ask their chat
+class LeadOriginView extends StatefulWidget {
+  const LeadOriginView({super.key, required this.lead});
+
+  final LeadModel lead;
+
+  @override
+  State<LeadOriginView> createState() => _LeadOriginViewState();
+}
+
+class _LeadOriginViewState extends State<LeadOriginView> {
+  late Future<LeadOrigin> _origin = LeadOriginService.find(widget.lead);
+
+  void _retry() =>
+      setState(() => _origin = LeadOriginService.find(widget.lead));
+
+  @override
+  Widget build(BuildContext context) {
+    final p = LeadsPalette(context);
+    return FutureBuilder<LeadOrigin>(
+      future: _origin,
+      builder: (context, snap) {
+        if (snap.connectionState != ConnectionState.done) {
+          return Row(
+            children: [
+              SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: p.subText,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                'Checking the WhatsApp chat…',
+                style: TextStyle(color: p.subText, fontSize: 13),
+              ),
+            ],
+          );
+        }
+        if (snap.hasError) {
+          return Row(
+            children: [
+              Expanded(
+                child: Text(
+                  "Couldn't check the WhatsApp chat.",
+                  style: TextStyle(color: p.subText, fontSize: 13),
+                ),
+              ),
+              AppButton(
+                label: 'Retry',
+                variant: AppButtonVariant.text,
+                size: AppButtonSize.small,
+                onPressed: _retry,
+              ),
+            ],
+          );
+        }
+
+        final origin = snap.data ?? LeadOrigin.none;
+        if (!origin.found) {
+          return Text(
+            'No ad found. The guest messaged directly, or the ad was not '
+            'tracked.',
+            style: TextStyle(color: p.subText, fontSize: 13, height: 1.4),
+          );
+        }
+        final (tone, icon) = switch (origin.kind) {
+          LeadOriginKind.metaAd => (LdTone.blue, Icons.campaign_outlined),
+          LeadOriginKind.googleAd => (LdTone.amber, Icons.ads_click_rounded),
+          _ => (LdTone.gray, Icons.language_rounded),
+        };
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            LdBadge(origin.title, tone: tone, icon: icon),
+            if (origin.facts.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              LdDetailGrid(items: origin.facts),
+            ],
+          ],
+        );
+      },
     );
   }
 }
