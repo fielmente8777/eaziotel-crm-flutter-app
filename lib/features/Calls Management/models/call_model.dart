@@ -239,6 +239,14 @@ class CallModel {
 
   final List<CallNote> notes;
 
+  /// Who the guest is (gian `guest`: from the call, the lead, the WhatsApp
+  /// chat, a contact or a typed name). null = nobody knows the number.
+  final String? guestName;
+
+  /// Where the guest came from: whatsapp / meta / instagram / google /
+  /// eazbot / website / contact / import / manual / exotel
+  final String guestSource;
+
   const CallModel({
     required this.id,
     required this.sid,
@@ -265,6 +273,8 @@ class CallModel {
     this.disconnectedBy,
     this.callType,
     this.notes = const [],
+    this.guestName,
+    this.guestSource = 'exotel',
   });
 
   factory CallModel.fromJson(Map<String, dynamic> json) {
@@ -296,6 +306,14 @@ class CallModel {
       return value.isEmpty ? null : value;
     }
 
+    final guest = json['guest'] is Map
+        ? Map<String, dynamic>.from(json['guest'] as Map)
+        : const <String, dynamic>{};
+    String? guestText(Object? value) {
+      final text = value?.toString().trim() ?? '';
+      return text.isEmpty || text == 'null' ? null : text;
+    }
+
     return CallModel(
       id: str('_id'),
       sid: str('sid'),
@@ -322,6 +340,13 @@ class CallModel {
       disconnectedBy: optional('disconnectedBy'),
       callType: optional('callType'),
       notes: parseNotes(json['notes']),
+      guestName:
+          guestText(guest['name']) ??
+          optional('guestName') ??
+          optional('callerName'),
+      guestSource:
+          (guestText(guest['source']) ?? optional('guestSource') ?? 'exotel')
+              .toLowerCase(),
     );
   }
 
@@ -361,11 +386,15 @@ class CallModel {
   /// A new copy with these notes
   CallModel withNotes(List<CallNote> notes) => _copy(notes: notes);
 
+  /// A new copy with the guest's name ('' = no name)
+  CallModel withGuestName(String name) => _copy(guestName: name);
+
   CallModel _copy({
     CallField? field,
     String? value,
     DateTime? followUpDate,
     List<CallNote>? notes,
+    String? guestName,
   }) {
     return CallModel(
       id: id,
@@ -393,6 +422,10 @@ class CallModel {
       disconnectedBy: disconnectedBy,
       callType: callType,
       notes: notes ?? this.notes,
+      guestName: guestName == null
+          ? this.guestName
+          : (guestName.isEmpty ? null : guestName),
+      guestSource: guestSource,
     );
   }
 
@@ -416,6 +449,16 @@ class CallModel {
 
   /// The guest's number: "from" for incoming, "to" for outgoing
   String get customerNumber => isIncoming ? from : to;
+
+  /// The team member's number: who made the call, or who it was put through
+  /// to (web getStaffNumber)
+  String get staffNumber => isIncoming ? (dialWhomNumber ?? '') : from;
+
+  /// Same guest = same last 10 digits ("0987...", "+91987...")
+  static String numberKey(String number) {
+    final digits = number.replaceAll(RegExp(r'\D'), '');
+    return digits.length >= 10 ? digits.substring(digits.length - 10) : digits;
+  }
 
   /// Step-by-step results are saved (older calls don't have them)
   bool get hasLegs => fromLegStatus != null || toLegStatus != null;

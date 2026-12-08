@@ -2,6 +2,7 @@ import 'package:eazotel/common/utils/follow_up_stage.dart';
 import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:eazotel/core/api/apiexception/api_exception.dart';
+import 'package:eazotel/features/dashboard_screen/controllers/dashboard_api_controller.dart';
 import 'package:eazotel/features/dashboard_screen/controllers/headerLocationController.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -33,6 +34,58 @@ class CallsController extends GetxController {
   String _hotelId = '';
 
   // ============================================================
+  // SEARCH + SOURCE FILTER (web Calls.jsx)
+  // ============================================================
+
+  /// Number / name / status (sent to the server, 400 ms after typing stops)
+  final searchText = ''.obs;
+
+  /// CallSource keys; empty = all sources
+  final sources = <String>[].obs;
+
+  bool get isFiltered =>
+      searchText.value.trim().isNotEmpty || sources.isNotEmpty;
+
+  /// Each list request gets a number; an older answer is dropped
+  int _requestId = 0;
+
+  void setSearch(String value) => searchText.value = value;
+
+  void setSources(List<String> keys) {
+    sources.assignAll(keys);
+    loadCalls();
+  }
+
+  void clearFilters() {
+    searchText.value = '';
+    sources.clear();
+    loadCalls();
+  }
+
+  // ============================================================
+  // STAFF NAMES ("Called by" / "Answered by")
+  // ============================================================
+
+  /// Team member's name for their phone number, else the number
+  String staffName(String number) {
+    if (number.isEmpty) return '';
+    final key = CallModel.numberKey(number);
+    if (Get.isRegistered<DashboardController>()) {
+      final users =
+          Get.find<DashboardController>().userNameResponse.value?.data ??
+          const [];
+      for (final u in users) {
+        final phone = u.phone ?? '';
+        if (phone.isNotEmpty && CallModel.numberKey(phone) == key) {
+          final name = (u.userName ?? '').trim();
+          if (name.isNotEmpty) return name;
+        }
+      }
+    }
+    return number;
+  }
+
+  // ============================================================
   // RECORDING PLAYER
   // ============================================================
 
@@ -61,6 +114,13 @@ class CallsController extends GetxController {
     });
 
     _player.onPlayerComplete.listen((_) => playingCallId.value = '');
+
+    // typing in search: ask the server once the user stops for 400 ms
+    debounce<String>(
+      searchText,
+      (_) => loadCalls(),
+      time: const Duration(milliseconds: 400),
+    );
 
     loadCalls();
   }
@@ -99,6 +159,7 @@ class CallsController extends GetxController {
 
   Future<void> loadCalls() async {
     final hid = _hotelId;
+    final id = ++_requestId;
 
     await stopRecording();
 
@@ -117,10 +178,16 @@ class CallsController extends GetxController {
     errorMessage.value = null;
 
     try {
-      final result = await _service.getCalls(hid: hid, page: 1, limit: _limit);
+      final result = await _service.getCalls(
+        hid: hid,
+        page: 1,
+        limit: _limit,
+        search: searchText.value.trim(),
+        sources: sources.toList(),
+      );
 
-      // Hotel changed during the request -> drop the old result
-      if (hid != _hotelId) return;
+      // Hotel / search / filter changed during the request -> drop it
+      if (id != _requestId) return;
 
       _page = 1;
 
@@ -131,12 +198,12 @@ class CallsController extends GetxController {
     } catch (e) {
       debugPrint('CALLS LOAD ERROR: $e');
 
-      if (hid != _hotelId) return;
+      if (id != _requestId) return;
 
       calls.clear();
       errorMessage.value = _message(e);
     } finally {
-      if (hid == _hotelId) isLoading.value = false;
+      if (id == _requestId) isLoading.value = false;
     }
   }
 
@@ -183,6 +250,7 @@ class CallsController extends GetxController {
     if (isLoading.value || isLoadingMore.value || !hasNextPage.value) return;
 
     final hid = _hotelId;
+    final id = _requestId;
 
     isLoadingMore.value = true;
 
@@ -191,9 +259,12 @@ class CallsController extends GetxController {
         hid: hid,
         page: _page + 1,
         limit: _limit,
+        search: searchText.value.trim(),
+        sources: sources.toList(),
       );
 
-      if (hid != _hotelId) return;
+      // a new search / filter / hotel replaced the list meanwhile
+      if (id != _requestId) return;
 
       _page++;
 
@@ -270,6 +341,53 @@ class CallsController extends GetxController {
             : '${field.label} update nahi hua, dobara try karein',
         snackPosition: SnackPosition.BOTTOM,
       );
+    }
+  }
+
+  // ============================================================
+  // GUEST NAME ("Add name" for a number found nowhere, web GuestName)
+  // ============================================================
+
+  /// Number whose name is being saved ('' = none)
+  final savingNameFor = ''.obs;
+
+  /// Every call of that number shows the name at once; restored if it fails.
+  Future<bool> saveGuestName(CallModel call, String name) async {
+    final value = name.trim();
+    final number = call.customerNumber;
+    if (value.isEmpty || number.isEmpty || savingNameFor.value.isNotEmpty) {
+      return false;
+    }
+    final key = CallModel.numberKey(number);
+    final before = {
+      for (final c in calls)
+        if (CallModel.numberKey(c.customerNumber) == key) c.id: c.guestName,
+    };
+
+    void apply(String? Function(CallModel c) nameOf) {
+      for (var i = 0; i < calls.length; i++) {
+        if (before.containsKey(calls[i].id)) {
+          calls[i] = calls[i].withGuestName(nameOf(calls[i]) ?? '');
+        }
+      }
+    }
+
+    apply((_) => value);
+    savingNameFor.value = key;
+    try {
+      await _service.saveGuestName(hid: _hotelId, phone: number, name: value);
+      AppSnackbar.success('Name saved', message: value);
+      return true;
+    } catch (e) {
+      debugPrint('CALL GUEST NAME ERROR: $e');
+      apply((c) => before[c.id]);
+      AppSnackbar.error(
+        'Could not save the name',
+        message: e is ApiException ? e.message : 'Please try again.',
+      );
+      return false;
+    } finally {
+      savingNameFor.value = '';
     }
   }
 

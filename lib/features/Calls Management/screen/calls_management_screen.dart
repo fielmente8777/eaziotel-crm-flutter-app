@@ -1,3 +1,4 @@
+import 'package:eazotel/common/widgets/app_button.dart';
 import 'package:eazotel/common/widgets/app_snackbar.dart';
 import 'package:eazotel/features/whatsapp/services/whatsapp_chat_opener.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
@@ -9,6 +10,7 @@ import '../controller/calls_controller.dart';
 import '../models/call_model.dart';
 import 'call_details_screen.dart';
 import 'widgets/call_card.dart';
+import 'widgets/calls_filter_bar.dart';
 import 'widgets/make_call_dialog.dart';
 
 class CallsManagementScreen extends StatefulWidget {
@@ -118,6 +120,16 @@ class _CallsManagementScreenState extends State<CallsManagementScreen> {
     );
   }
 
+  /// "Add name": the name stays with every call of that number
+  Future<void> _addName(CallsController controller, CallModel call) async {
+    final name = await showDialog<String>(
+      context: context,
+      builder: (_) => _GuestNameDialog(number: call.customerNumber),
+    );
+    if (name == null || name.trim().isEmpty) return;
+    await controller.saveGuestName(call, name);
+  }
+
   // ============================================================
   // BUILD
   // ============================================================
@@ -127,90 +139,156 @@ class _CallsManagementScreenState extends State<CallsManagementScreen> {
     final controller = Get.put(CallsController());
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Calls Management'),
-        actions: [
-          Obx(() {
-            if (controller.total.value == 0) return const SizedBox.shrink();
+      appBar: AppBar(title: const Text('Calls Management')),
+      body: SafeArea(
+        child: Column(
+          children: [
+            CallsFilterBar(controller: controller),
+            Expanded(child: _list(context, controller)),
+          ],
+        ),
+      ),
+    );
+  }
 
-            return Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: Center(
-                child: Text(
-                  '${controller.total.value} calls',
-                  style: Theme.of(context).textTheme.bodyMedium,
-                ),
-              ),
-            );
-          }),
+  Widget _list(BuildContext context, CallsController controller) {
+    return Obx(() {
+      if (controller.isLoading.value) {
+        return const _CallsShimmerList();
+      }
+
+      final error = controller.errorMessage.value;
+      final calls = controller.calls;
+
+      if (calls.isEmpty) {
+        if (error == null && controller.isFiltered) {
+          return _Message(
+            icon: Icons.search_off_rounded,
+            title: 'No calls match',
+            actionLabel: 'Clear search and filters',
+            onRetry: () async => controller.clearFilters(),
+          );
+        }
+        return _Message(
+          icon: error != null ? Icons.error_outline : Icons.call_outlined,
+          title: error ?? 'No calls found',
+          onRetry: controller.loadCalls,
+        );
+      }
+
+      final loadingMore = controller.isLoadingMore.value;
+      final playingId = controller.playingCallId.value;
+      final loadingId = controller.loadingRecordingId.value;
+      final whatsappId = controller.openingWhatsappId.value;
+
+      return RefreshIndicator(
+        onRefresh: controller.loadCalls,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: (notification) {
+            // Request the next page a little before reaching the bottom
+            if (notification.metrics.pixels >=
+                notification.metrics.maxScrollExtent - 300) {
+              controller.loadMore();
+            }
+            return false;
+          },
+          child: ListView.builder(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            itemCount: calls.length + (loadingMore ? 1 : 0),
+            itemBuilder: (context, index) {
+              if (index >= calls.length) {
+                return const _CallShimmerCard();
+              }
+
+              final call = calls[index];
+
+              return CallCard(
+                index: index,
+                call: call,
+                isPlaying: playingId == call.id,
+                isRecordingLoading: loadingId == call.id,
+                isWhatsappLoading: whatsappId == call.id,
+                onWhatsapp: () => _openWhatsapp(context, controller, call),
+                onCall: () =>
+                    showMakeCallDialog(context, number: call.customerNumber),
+                onToggleRecording: () => controller.toggleRecording(call),
+                onFieldChanged: (field, value) =>
+                    _changeField(context, controller, call, field, value),
+                onTap: () => _openDetails(context, controller, call),
+                staffName: controller.staffName(call.staffNumber),
+                onAddName: () => _addName(controller, call),
+              );
+            },
+          ),
+        ),
+      );
+    });
+  }
+}
+
+// ============================================================
+// ADD NAME
+// ============================================================
+
+class _GuestNameDialog extends StatefulWidget {
+  const _GuestNameDialog({required this.number});
+
+  final String number;
+
+  @override
+  State<_GuestNameDialog> createState() => _GuestNameDialogState();
+}
+
+class _GuestNameDialogState extends State<_GuestNameDialog> {
+  final _field = TextEditingController();
+
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
+  void _save() => Navigator.pop(context, _field.text.trim());
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Add name'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Every call from ${widget.number} will show this name.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _field,
+            autofocus: true,
+            maxLength: 80,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.done,
+            decoration: const InputDecoration(hintText: "Guest's name"),
+            onSubmitted: (_) => _save(),
+          ),
         ],
       ),
-      body: SafeArea(
-        child: Obx(() {
-          if (controller.isLoading.value) {
-            return const _CallsShimmerList();
-          }
-
-          final error = controller.errorMessage.value;
-          final calls = controller.calls;
-
-          if (calls.isEmpty) {
-            return _Message(
-              icon: error != null ? Icons.error_outline : Icons.call_outlined,
-              title: error ?? 'No calls found',
-              onRetry: controller.loadCalls,
-            );
-          }
-
-          final loadingMore = controller.isLoadingMore.value;
-          final playingId = controller.playingCallId.value;
-          final loadingId = controller.loadingRecordingId.value;
-          final whatsappId = controller.openingWhatsappId.value;
-
-          return RefreshIndicator(
-            onRefresh: controller.loadCalls,
-            child: NotificationListener<ScrollNotification>(
-              onNotification: (notification) {
-                // Request the next page a little before reaching the bottom
-                if (notification.metrics.pixels >=
-                    notification.metrics.maxScrollExtent - 300) {
-                  controller.loadMore();
-                }
-                return false;
-              },
-              child: ListView.builder(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                itemCount: calls.length + (loadingMore ? 1 : 0),
-                itemBuilder: (context, index) {
-                  if (index >= calls.length) {
-                    return const _CallShimmerCard();
-                  }
-
-                  final call = calls[index];
-
-                  return CallCard(
-                    index: index,
-                    call: call,
-                    isPlaying: playingId == call.id,
-                    isRecordingLoading: loadingId == call.id,
-                    isWhatsappLoading: whatsappId == call.id,
-                    onWhatsapp: () => _openWhatsapp(context, controller, call),
-                    onCall: () => showMakeCallDialog(
-                      context,
-                      number: call.customerNumber,
-                    ),
-                    onToggleRecording: () => controller.toggleRecording(call),
-                    onFieldChanged: (field, value) =>
-                        _changeField(context, controller, call, field, value),
-                    onTap: () => _openDetails(context, controller, call),
-                  );
-                },
-              ),
-            ),
-          );
-        }),
-      ),
+      actions: [
+        AppButton(
+          label: 'Cancel',
+          variant: AppButtonVariant.text,
+          onPressed: () => Navigator.pop(context),
+        ),
+        ValueListenableBuilder<TextEditingValue>(
+          valueListenable: _field,
+          builder: (_, value, _) => AppButton(
+            label: 'Save',
+            onPressed: value.text.trim().isEmpty ? null : _save,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -224,11 +302,13 @@ class _Message extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.onRetry,
+    this.actionLabel = 'Retry',
   });
 
   final IconData icon;
   final String title;
   final Future<void> Function() onRetry;
+  final String actionLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -248,10 +328,11 @@ class _Message extends StatelessWidget {
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: 14),
-            OutlinedButton.icon(
+            AppButton(
+              label: actionLabel,
+              icon: Icons.refresh,
+              variant: AppButtonVariant.secondary,
               onPressed: onRetry,
-              icon: const Icon(Icons.refresh, size: 18),
-              label: const Text('Retry'),
             ),
           ],
         ),

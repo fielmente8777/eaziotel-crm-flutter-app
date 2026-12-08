@@ -2,6 +2,7 @@ import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/call_model.dart';
+import '../../models/call_source.dart';
 import 'call_status_widgets.dart';
 
 /// Card for one call (one row of the web table).
@@ -19,6 +20,12 @@ class CallCard extends StatelessWidget {
   /// Opens the call details page
   final VoidCallback onTap;
 
+  /// Team member who made / answered the call (name, else number)
+  final String staffName;
+
+  /// "Add name" for a guest nobody knows
+  final VoidCallback onAddName;
+
   const CallCard({
     super.key,
     required this.index,
@@ -31,6 +38,8 @@ class CallCard extends StatelessWidget {
     required this.onToggleRecording,
     required this.onFieldChanged,
     required this.onTap,
+    this.staffName = '',
+    required this.onAddName,
   });
 
   static const Color _incoming = Color(0xFFEF4444);
@@ -106,35 +115,8 @@ class CallCard extends StatelessWidget {
 
         const SizedBox(height: 12),
 
-        // ---------- From -> To ----------
-        Row(
-          children: [
-            Expanded(
-              child: _party(
-                label: 'From',
-                value: call.isIncoming && call.callerName != null
-                    ? call.callerName!
-                    : call.from,
-                text: text,
-                subText: subText,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Icon(Icons.arrow_forward, size: 18, color: subText),
-            ),
-            Expanded(
-              child: _party(
-                label: 'To',
-                value: !call.isIncoming && call.callerName != null
-                    ? call.callerName!
-                    : call.to,
-                text: text,
-                subText: subText,
-              ),
-            ),
-          ],
-        ),
+        // ---------- Guest (name / number, source), staff ----------
+        _guest(text, subText),
 
         const SizedBox(height: 12),
 
@@ -279,25 +261,85 @@ class CallCard extends StatelessWidget {
     );
   }
 
-  Widget _party({
-    required String label,
-    required String value,
-    required Color text,
-    required Color subText,
-  }) {
-    return Column(
+  /// The guest's name over the number (web GuestName); a number nobody knows
+  /// gets "Add name". Under it: where the guest came from + our staff.
+  Widget _guest(Color text, Color subText) {
+    final source = CallSource.of(call.guestSource);
+    final sourceColor = source.color ?? subText;
+    final number = call.customerNumber;
+    final name = call.guestName;
+    final staff = staffName.isNotEmpty ? staffName : '—';
+
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(color: subText, fontSize: 11)),
-        const SizedBox(height: 2),
-        Text(
-          value.isEmpty ? '-' : value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: text,
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
+        Tooltip(
+          message: source.label,
+          child: Container(
+            width: 38,
+            height: 38,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: sourceColor.withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(source.icon, size: 19, color: sourceColor),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name ?? (number.isEmpty ? '—' : number),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: text,
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              if (name != null)
+                Text(number, style: TextStyle(color: subText, fontSize: 12.5))
+              else if (number.isNotEmpty)
+                InkWell(
+                  onTap: onAddName,
+                  borderRadius: BorderRadius.circular(6),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.edit_outlined,
+                          size: 14,
+                          color: TAppColors.info,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          'Add name',
+                          style: TextStyle(
+                            color: TAppColors.info,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 4),
+              Text(
+                '${source.label} · '
+                '${call.isIncoming ? 'Answered by' : 'Called by'} $staff',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: subText, fontSize: 12),
+              ),
+            ],
           ),
         ),
       ],

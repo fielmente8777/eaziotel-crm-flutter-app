@@ -257,6 +257,10 @@ class CallApiEndpoint {
   // PUT: stage / segregation / guestType / priority badalna
   static String updateCall(String id) => '/api/v1/call/update-call/$id';
 
+  // PUT ?hid {phone, name}: name of a caller found nowhere else; every call of
+  // that number shows it from now on (web GuestName)
+  static const guestName = '/api/v1/call/guest-name';
+
   // GET: call recording (audio). sid = the call's "sid"
   static String recording(String sid) => '/api/v1/call/recording/$sid';
 }

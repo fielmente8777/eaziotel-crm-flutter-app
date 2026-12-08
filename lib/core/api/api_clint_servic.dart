@@ -44,6 +44,23 @@ class ApiClient {
     });
   }
 
+  /// A failed answer that says the login token is expired or broken
+  /// (gian sends these as 500, not 401)
+  @visibleForTesting
+  static bool isTokenError(int status, String body) {
+    if (status < 400 || body.length > 2000) return false;
+    final text = body.toLowerCase();
+    return const [
+      'jwt expired',
+      'jwt malformed',
+      'invalid signature',
+      'jwt must be provided',
+    ].any(text.contains);
+  }
+
+  static bool _isTokenError(http.Response r) =>
+      isTokenError(r.statusCode, r.body);
+
   // ============================================================
   // GET
   // ============================================================
@@ -291,8 +308,13 @@ class ApiClient {
       // TOKEN EXPIRED
       // ==========================================================
 
+      // gian answers an expired / broken token with 500 "jwt expired"
+      // (not 401), so it is treated like a 401: refresh, else login
+      final unauthorized =
+          response.statusCode == 401 || _isTokenError(response);
+
       // view-only session ended (12 h, no refresh) -> back to login
-      if (response.statusCode == 401 && viewer && accessToken == null) {
+      if (unauthorized && viewer && accessToken == null) {
         ApiErrorHandler.sessionExpired();
         throw ApiException(
           message: 'Session expired. Please login again.',
@@ -301,10 +323,7 @@ class ApiClient {
         );
       }
 
-      if (response.statusCode == 401 &&
-          authenticated &&
-          retry &&
-          accessToken == null) {
+      if (unauthorized && authenticated && retry && accessToken == null) {
         _log('🔄 Access token expired. Refreshing token...');
 
         final refreshed = await _refreshOnce();
@@ -339,6 +358,18 @@ class ApiClient {
         // Back to the login screen once (not an error page over the app)
         ApiErrorHandler.sessionExpired();
 
+        throw ApiException(
+          message: 'Session expired. Please login again.',
+          statusCode: 401,
+          type: ApiExceptionType.unauthorized,
+        );
+      }
+
+      // still "jwt expired" right after a refresh: the new token is no good
+      // either -> login, instead of showing "jwt expired" on the screen
+      if (_isTokenError(response) && authenticated && accessToken == null) {
+        _log('❌ Token still rejected after refresh');
+        ApiErrorHandler.sessionExpired();
         throw ApiException(
           message: 'Session expired. Please login again.',
           statusCode: 401,

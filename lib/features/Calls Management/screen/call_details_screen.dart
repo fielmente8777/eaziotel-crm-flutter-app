@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../controller/calls_controller.dart';
 import '../models/call_model.dart';
+import '../models/call_source.dart';
 import 'widgets/call_notes_section.dart';
 import 'widgets/call_status_widgets.dart';
 
@@ -278,22 +279,26 @@ class _CallDetailsScreenState extends State<CallDetailsScreen> {
             ],
           ),
           const SizedBox(height: 12),
+          // the guest's name over the number (web CallHeader)
           Text(
-            call.customerNumber.isEmpty ? '-' : call.customerNumber,
+            call.guestName ??
+                (call.customerNumber.isEmpty ? '-' : call.customerNumber),
             style: TextStyle(
               color: colors.text,
               fontSize: 20,
               fontWeight: FontWeight.w700,
             ),
           ),
-          if (call.callerName != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                call.callerName!,
-                style: TextStyle(color: colors.subText, fontSize: 13),
-              ),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              [
+                if (call.guestName != null) call.customerNumber,
+                CallSource.of(call.guestSource).label,
+              ].where((t) => t.isNotEmpty).join(' · '),
+              style: TextStyle(color: colors.subText, fontSize: 13),
             ),
+          ),
           const SizedBox(height: 12),
           CallBadge(outcome.label, callToneColor(outcome.tone)),
         ],

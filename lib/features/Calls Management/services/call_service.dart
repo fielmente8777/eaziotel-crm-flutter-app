@@ -5,7 +5,6 @@ import 'package:dio/dio.dart';
 import 'package:eazotel/core/api/api_clint_servic.dart';
 import 'package:eazotel/core/api/apiexception/api_exception.dart';
 import 'package:eazotel/core/local_storage/token_storage.dart';
-import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:eazotel/core/constants/api_base_url.dart';
 import 'package:eazotel/core/constants/api_endpoints.dart';
@@ -14,16 +13,22 @@ import '../models/balance_alert_model.dart';
 import '../models/call_model.dart';
 
 class CallService {
-  /// GETgetAll..&page=..&limit=..
+  /// GET getall?hid&page&limit[&search][&source=whatsapp,meta]
+  /// search = number / name / status; source = CallSource keys
   Future<CallsResponse> getCalls({
     required String hid,
     required int page,
     int limit = 20,
     String? search,
+    List<String> sources = const [],
   }) async {
-    final query = search == null || search.isEmpty
-        ? ''
-        : '&search=${Uri.encodeQueryComponent(search)}';
+    final query = StringBuffer();
+    if (search != null && search.isNotEmpty) {
+      query.write('&search=${Uri.encodeQueryComponent(search)}');
+    }
+    if (sources.isNotEmpty) {
+      query.write('&source=${Uri.encodeQueryComponent(sources.join(','))}');
+    }
 
     final response = await ApiClient.get(
       '${CallApiEndpoint.getAll}?hid=$hid&page=$page&limit=$limit$query',
@@ -31,14 +36,23 @@ class CallService {
       baseUrl: BaseUrl.production2,
     );
 
-    // Print full response in formatted JSON
-    final decodedResponse = jsonDecode(response.body);
-
-    const encoder = JsonEncoder.withIndent('  ');
-    debugPrint('API Response:\n${encoder.convert(decodedResponse)}');
-
     return CallsResponse.fromJson(
       jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+
+  /// PUT /api/v1/call/guest-name?hid {phone, name}: the name stays with
+  /// every call of that number (and its Exotel lead)
+  Future<void> saveGuestName({
+    required String hid,
+    required String phone,
+    required String name,
+  }) async {
+    await ApiClient.put(
+      '${CallApiEndpoint.guestName}?hid=$hid',
+      body: {'phone': phone, 'name': name},
+      authenticated: true,
+      baseUrl: BaseUrl.production2,
     );
   }
 
