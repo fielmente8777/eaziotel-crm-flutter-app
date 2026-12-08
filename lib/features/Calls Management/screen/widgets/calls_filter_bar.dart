@@ -5,6 +5,7 @@
 // ============================================================
 
 import 'package:eazotel/common/widgets/app_button.dart';
+import 'package:eazotel/common/widgets/app_motion.dart';
 import 'package:eazotel/utils/theme/custome_them/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -59,6 +60,7 @@ class _CallsFilterBarState extends State<CallsFilterBar> {
   Widget build(BuildContext context) {
     final c = widget.controller;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final text = isDark ? TAppColors.darkText : TAppColors.lightText;
     final subText = isDark
         ? TAppColors.darkSecondaryText
         : TAppColors.lightSecondaryText;
@@ -144,23 +146,132 @@ class _CallsFilterBarState extends State<CallsFilterBar> {
               }),
             ],
           ),
-          const SizedBox(height: 8),
+          // like Leads: "2 filters applied" · Clear all, then one chip per
+          // source with x (remove just that one)
+          Obx(() {
+            final picked = c.sources.toList();
+            return AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              curve: kEaseOut,
+              alignment: Alignment.topCenter,
+              child: picked.isEmpty
+                  ? const SizedBox(width: double.infinity, height: 8)
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              const Icon(
+                                Icons.filter_alt_rounded,
+                                size: 15,
+                                color: TAppColors.primary,
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  '${picked.length} filter'
+                                  '${picked.length == 1 ? '' : 's'} applied',
+                                  style: TextStyle(
+                                    color: text,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              AppButton(
+                                label: 'Clear all',
+                                variant: AppButtonVariant.text,
+                                size: AppButtonSize.small,
+                                color: TAppColors.error,
+                                onPressed: () => c.setSources(const []),
+                              ),
+                            ],
+                          ),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (final key in picked)
+                                  _ActiveChip(
+                                    source: CallSource.of(key),
+                                    onRemove: () => c.setSources(
+                                      picked.where((k) => k != key).toList(),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                        ],
+                      ),
+                    ),
+            );
+          }),
           Obx(() {
             final total = c.total.value;
-            final names = c.sources
-                .map((k) => CallSource.of(k).label)
-                .join(', ');
             return Text(
               c.isLoading.value
                   ? 'Loading...'
-                  : '$total ${total == 1 ? 'call' : 'calls'}'
-                        '${names.isEmpty ? '' : ' · $names'}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+                  : '$total ${total == 1 ? 'call' : 'calls'}',
               style: TextStyle(color: subText, fontSize: 12.5),
             );
           }),
         ],
+      ),
+    );
+  }
+}
+
+/// One applied source, × removes it (same look as the Leads filter chips)
+class _ActiveChip extends StatelessWidget {
+  const _ActiveChip({required this.source, required this.onRemove});
+
+  final CallSource source;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final text = isDark ? TAppColors.darkText : TAppColors.lightText;
+    final subText = isDark
+        ? TAppColors.darkSecondaryText
+        : TAppColors.lightSecondaryText;
+    final color = source.color ?? subText;
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Container(
+        padding: const EdgeInsets.only(left: 10),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(source.icon, size: 14, color: color),
+            const SizedBox(width: 4),
+            Text(
+              source.label,
+              style: TextStyle(
+                color: text,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            InkWell(
+              borderRadius: BorderRadius.circular(20),
+              onTap: onRemove,
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Icon(Icons.close_rounded, size: 15, color: subText),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
