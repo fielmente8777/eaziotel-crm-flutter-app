@@ -201,9 +201,21 @@ jobs:
         run: |
           EXTRA=""
           if [ "$ALLOW_ASSET_DIFFS" = "true" ]; then EXTRA="--allow-asset-diffs"; fi
-          shorebird patch android \
-            --release-version=${{ steps.v.outputs.version }} \
-            --track=staging $EXTRA
+          # Maven Central sometimes answers 429 to shared runners: wait and try again (max 3 tries).
+          for TRY in 1 2 3; do
+            set +e
+            shorebird patch android \
+              --release-version=${{ steps.v.outputs.version }} \
+              --track=staging $EXTRA 2>&1 | tee patch.log
+            CODE=${PIPESTATUS[0]}
+            set -e
+            if [ "$CODE" = "0" ]; then break; fi
+            if [ "$TRY" = "3" ] || ! grep -qE "status code 429|Too Many Requests|Could not GET|Could not HEAD|Read timed out" patch.log; then
+              exit "$CODE"
+            fi
+            echo "::warning::Network error from Maven (try $TRY), trying again in $((TRY * 90)) s"
+            sleep $((TRY * 90))
+          done
           echo "Shorebird staging patch for ${{ steps.v.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"
 
   # ==========================================================
